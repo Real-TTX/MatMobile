@@ -95,14 +95,15 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   app is open; once it is left, the handler of that background task runs as iOS would call it (the simulator has no `BGTaskScheduler`) – the run shows in
   the history as "Hintergrundaktualisierung".
 - Screenshots: the variables above → `scripts/mac.sh screenshots`, then `scripts/mac.sh fetch-screenshots` (PNGs, and `<name>-failed.png/.txt` of a step that
-  failed). The tour writes: three stars, three photos onto the list "Fotobuch Gardasee" (`SCREENSHOT_LIST` names another), an import left in its review
-  (cancel it with `POST import/{token}/cancel`). The viewer is a full-screen cover over the tab bar: close it before tapping a tab. Run tests and
+  failed). The tour writes: three stars, three photos onto the list "Fotobuch Gardasee" (`SCREENSHOT_LIST` names another), two imports left in their review
+  (the folder Inbox and the backup of the device: cancel them with `POST import/{token}/cancel`). New photos for the backup: `xcrun simctl addmedia` (a
+  copy of a sample with bytes appended has another hash). The viewer is a full-screen cover over the tab bar: close it before tapping a tab. Run tests and
   screenshots on a simulator of their own (`SIM_UDID`, the iPhone 18 Pro Max) – never on the one the person tries the app on (iPhone 18 Pro).
   `SCREENSHOT_ONLY=test3Scrubber` runs one test of `ScreenshotTests` (the scrubber, light and dark: it writes nothing). DEBUG hooks of the screenshots:
   `MATPHOTO_APPEARANCE=dark|light` (whatever the simulator is set to; `XCUIDevice.appearance` did not change it), `-ScrubberLinger <seconds>` (the
   handle stays that long after scrolling – XCUITest takes longer than a finger to find it).
 - Test stack on ve-docker-2 (`~/matmobile-test`, throwaway): MatPhoto (port 14830, image `matphoto:mobile-test` built from the MatPhoto worktree
-  `feature/app-api-mobile`), Postgres for MatPhoto's tests (`matmobile-test-pg`, 15433), a Samba share (`matmobile-test-nas`, port 14445, share `Data`,
+  `.claude/worktrees/app-api-mobile`, since 7.12. on `feature/device-backup`; its library "Beispiele" has the import folder `Imports`), Postgres for MatPhoto's tests (`matmobile-test-pg`, 15433), a Samba share (`matmobile-test-nas`, port 14445, share `Data`,
   user `matmobile`, its password in the scratchpad of the session). The sample folder of the test MatPhoto is `chmod -R a+rwX` (the container runs as uid
   1654; else `PUT …/marks` answers 500 "Der Server hat den Zugriff verweigert.").
 - CI: `.github/workflows/ios.yml` (macos-15, dispatch and pull requests; GitHub's macOS runners sometimes get no machine – dispatch again).

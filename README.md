@@ -16,22 +16,24 @@ HTTP client with the errors of the Mat APIs, multipart bodies for uploads and th
 </p>
 
 <p align="center">
-  <img src="docs/images/13-backup.png" width="190" alt="The backup to a MatPhoto and a NAS">
+  <img src="docs/images/13-backup.png" width="190" alt="The backup to a MatPhoto and a NAS: what waits in MatPhoto">
+  <img src="docs/images/13b-sort-review.png" width="190" alt="Sorting the backup into albums: the review of the import">
+  <img src="docs/images/15b-target-what.png" width="190" alt="What is backed up: albums of the iPhone, videos, screenshots">
   <img src="docs/images/14-history.png" width="190" alt="The runs of the backup">
-  <img src="docs/images/10b-import-review.png" width="190" alt="The import: the suggested albums">
-  <img src="docs/images/16-settings.png" width="190" alt="Connections: MatPhotos and NAS">
 </p>
 
 <p align="center">
-  <img src="docs/images/06-albums.png" width="190" alt="The albums">
-  <img src="docs/images/09-list.png" width="190" alt="A list">
+  <img src="docs/images/07b-add-menu.png" width="190" alt="One + in Albums and Lists: new album, new list, import">
+  <img src="docs/images/10b-import-review.png" width="190" alt="The import: the suggested albums">
+  <img src="docs/images/16-settings.png" width="190" alt="Connections: MatPhotos and NAS">
   <img src="docs/images/17-nas-setup.png" width="190" alt="Setting up a NAS">
-  <img src="docs/images/01-sign-in.png" width="190" alt="Connecting to a MatPhoto">
 </p>
 
 <p align="center">
   <img src="docs/images/02b-scrubber.png" width="190" alt="The scrubber: months and years at the right edge">
   <img src="docs/images/02c-scrubber-dark.png" width="190" alt="The scrubber in dark mode">
+  <img src="docs/images/09-list.png" width="190" alt="A list">
+  <img src="docs/images/01-sign-in.png" width="190" alt="Connecting to a MatPhoto">
 </p>
 
 The screenshots come from the UI test (`scripts/mac.sh screenshots`) against a test MatPhoto with generated sample photos and a test NAS.
