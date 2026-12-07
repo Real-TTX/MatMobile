@@ -5,7 +5,8 @@
 #   scripts/build.sh test          unit tests of MatKit and MatPhoto in the simulator
 #   scripts/build.sh run           builds, installs and starts MatPhoto in the simulator (the window of Simulator.app opens)
 #   scripts/build.sh screenshots   the UI tests walking through every screen; PNGs in build/screenshots
-#                                  (MATPHOTO_SERVER + MATPHOTO_TOKEN for the walk through a real MatPhoto)
+#                                  (MATPHOTO_SERVER + MATPHOTO_TOKEN for the walk through a real MatPhoto;
+#                                  SCREENSHOT_ONLY=test3Scrubber runs one test of ScreenshotTests)
 # SIM_UDID picks a simulator; else the newest iPhone (Pro) is taken.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -88,7 +89,8 @@ case "${1:-test}" in
     TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/screenshots" \
     TEST_RUNNER_MATPHOTO_SERVER="${MATPHOTO_SERVER:-}" TEST_RUNNER_MATPHOTO_TOKEN="${MATPHOTO_TOKEN:-}" \
     TEST_RUNNER_SCREENSHOT_LANGUAGE="${SCREENSHOT_LANGUAGE:-de}" TEST_RUNNER_SCREENSHOT_LOCALE="${SCREENSHOT_LOCALE:-de_DE}" \
-      xcode -scheme MatPhotoScreenshots -destination "id=$udid" -resultBundlePath build/screenshots.xcresult test
+      xcode -scheme MatPhotoScreenshots -destination "id=$udid" -resultBundlePath build/screenshots.xcresult \
+        ${SCREENSHOT_ONLY:+-only-testing:MatPhotoUITests/ScreenshotTests/$SCREENSHOT_ONLY} test
     ls build/screenshots
     ;;
   *)

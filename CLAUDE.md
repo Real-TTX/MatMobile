@@ -32,6 +32,15 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   sections, album folders, photos per album, `byID`, lists) built off the main thread from the libraries shown (`filter`: one library or all). Every change
   goes through `PhotoLibrary` (setMarks, setFavorite, move, trash, albums, lists, the trash): the answer goes into the snapshot, then a sync. `items(refs)`
   maps the answers of explore and people to the photos it has.
+- **Scrubber** (`App/Views/TimelineScrubber.swift`, in `PhotoBrowser`): the handle at the right edge of a grid of three screens or more with two months
+  or more, like Google Photos and the years of MatPhoto's web (`photos.js`, "scrubber"). `ScrubberTrack` reckons where each month starts from the rows of
+  each day (square tiles, the header of a day measured) – no layout of the grid, fine with tens of thousands of photos – and scales it to the content
+  measured; the months on the last screen share the end. `ScrubberState` (per grid, `@Observable`) gets the scroll geometry (iOS 18
+  `onScrollGeometryChange`, iOS 17 the frame of the grid in `.scrollView`); only the scrubber reads it, so the grid is not drawn again while scrolling.
+  Shown while scrolling and 1.5 s after; dragged, it jumps with `ScrollViewReader.scrollTo(<day id>, anchor: .top)` to the newest day of the month (a
+  `.selection` tick per month), with the month in a bubble and the years along the edge (tapped too; one too close to the one above is left out, the one
+  under the handle too). VoiceOver: adjustable (`newer`/`older` step over months sharing the end), actions newer/older year, always shown then. The
+  scroll indicator of the system is hidden where it is.
 - Views: tabs Photos · Albums (`CollectionsView`: albums | lists) · Explore · Backup · Settings, a `TabView` with a kept selection. `PhotoBrowser` (the grid of
   the timeline, an album, a list, a card of explore, a person: "Select" and the bottom bar – onto a list, `AlbumPicker` to move, the trash, off the list; the
   tab bar hides while choosing), `ViewerView` (the photo live from the library; heart, "…" menu), `InfoSheet` + `MarksSection` + `FacesSection`,
@@ -64,7 +73,8 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
 - The project is generated: `xcodegen generate` (`project.yml`); never commit `*.xcodeproj`.
 - **On the Mac mini** (`ssh mac-mini`, key `~/.ssh/mac-mini`, user `administrator`): from the PC `scripts/mac.sh <kit|build|test|run|screenshots>` copies the
   sources to `~/Development/MatMobile` and runs `scripts/build.sh` there; every `MATPHOTO_*`, `SCREENSHOT_*`, `SIM_UDID` and `LAUNCH_ARGS` goes along.
-  `run` opens the simulator on the Mac's screen (Xcode 27: DeviceHub, there is no Simulator.app any more).
+  `run` opens the simulator on the Mac's screen (Xcode 27: DeviceHub, there is no Simulator.app any more). A second checkout (a worktree) builds in a
+  folder of its own: `MAC_DIR=Development/MatMobile-<name>`.
 - The Mac mini has no Homebrew: XcodeGen is its release in `~/opt/xcodegen` behind the wrapper `~/bin/xcodegen` (a symlink loses its setting presets);
   `build.sh` puts `~/bin` on the PATH. Without a simulator runtime `build.sh build` still compiles (`generic/platform=iOS Simulator`).
 - **Test connections (DEBUG builds):** `MATPHOTO_SERVER` + `MATPHOTO_TOKEN` (a token of the device sign-in of a test MatPhoto with `admin@example.com` /
@@ -77,6 +87,9 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   failed). The tour writes: three stars, three photos onto the list "Fotobuch Gardasee" (`SCREENSHOT_LIST` names another), an import left in its review
   (cancel it with `POST import/{token}/cancel`). The viewer is a full-screen cover over the tab bar: close it before tapping a tab. Run tests and
   screenshots on a simulator of their own (`SIM_UDID`, the iPhone 18 Pro Max) – never on the one the person tries the app on (iPhone 18 Pro).
+  `SCREENSHOT_ONLY=test3Scrubber` runs one test of `ScreenshotTests` (the scrubber, light and dark: it writes nothing). DEBUG hooks of the screenshots:
+  `MATPHOTO_APPEARANCE=dark|light` (whatever the simulator is set to; `XCUIDevice.appearance` did not change it), `-ScrubberLinger <seconds>` (the
+  handle stays that long after scrolling – XCUITest takes longer than a finger to find it).
 - Test stack on ve-docker-2 (`~/matmobile-test`, throwaway): MatPhoto (port 14830, image `matphoto:mobile-test` built from the MatPhoto worktree
   `feature/app-api-mobile`), Postgres for MatPhoto's tests (`matmobile-test-pg`, 15433), a Samba share (`matmobile-test-nas`, port 14445, share `Data`,
   user `matmobile`, its password in the scratchpad of the session). The sample folder of the test MatPhoto is `chmod -R a+rwX` (the container runs as uid
