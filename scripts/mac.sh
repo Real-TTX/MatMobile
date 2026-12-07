@@ -20,7 +20,8 @@ tar --exclude=./.git --exclude=./build --exclude='*.xcodeproj' --exclude=.DS_Sto
   | ssh "$host" "mkdir -p $dir && cd $dir && rm -rf Apps Packages scripts project.yml && tar -xzf -"
 
 env_vars=""
-for name in MATPHOTO_SERVER MATPHOTO_TOKEN SIM_UDID SCREENSHOT_LANGUAGE SCREENSHOT_LOCALE; do
+# every MATPHOTO_* (the test MatPhoto, the test NAS, …), the simulator and the language of the screenshots
+for name in $(compgen -v | grep -E '^(MATPHOTO_|SCREENSHOT_|SIM_UDID$|LAUNCH_ARGS$)'); do
   if [ -n "${!name:-}" ]; then
     env_vars+="$name=$(printf '%q' "${!name}") "
   fi

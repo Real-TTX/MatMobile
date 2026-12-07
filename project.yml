@@ -18,6 +18,11 @@ settings:
 packages:
   MatKit:
     path: Packages/MatKit
+  # SMB2 in Swift (MIT): the backup onto a NAS without a server ("Light")
+  SMBClient:
+    url: https://github.com/kishikawakatsumi/SMBClient
+    # main of April 2026: sets the times of an uploaded file (0.3.1 of 2024 could not)
+    revision: 66eafaa6d17e034e8036dee4b3ebc1b52cb53919
 targets:
   MatPhoto:
     type: application
@@ -29,6 +34,7 @@ targets:
       - path: Apps/MatPhoto/Resources
     dependencies:
       - package: MatKit
+      - package: SMBClient
       - target: MatPhotoShare
     info:
       path: Apps/MatPhoto/App/Info.plist
@@ -43,12 +49,12 @@ targets:
         UIApplicationSupportsIndirectInputEvents: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        NSPhotoLibraryUsageDescription: MatPhoto backs up the photos and videos of this iPhone into your MatPhoto library.
-        NSLocalNetworkUsageDescription: MatPhoto connects to your server in the local network.
+        NSPhotoLibraryUsageDescription: MatPhoto backs up the photos and videos of this iPhone into your MatPhoto library or onto your NAS.
+        NSLocalNetworkUsageDescription: MatPhoto connects to your MatPhoto and your NAS in the local network.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UIBackgroundModes: [fetch, processing]
-        BGTaskSchedulerPermittedIdentifiers: [info.schmoldt.matphoto.backup.refresh, info.schmoldt.matphoto.backup.processing]
+        BGTaskSchedulerPermittedIdentifiers: [info.schmoldt.matphoto.backup.refresh, info.schmoldt.matphoto.backup.processing, "info.schmoldt.matphoto.backup.continued.*"]
         ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: Apps/MatPhoto/App/MatPhoto.entitlements

@@ -6,36 +6,81 @@ Guidance for working in this repository. Keep it in sync with the code.
 
 The iOS apps of the Mat family (native SwiftUI, iOS 17+). Each app talks to its server of the family through the server's API for apps with a token of the
 device sign-in; nothing here has its own backend. Shared code is the Swift package **MatKit** (`Packages/MatKit`): `MatServer` (addresses), `MatClient`
-(HTTP, `MatAPIError` from `{ "message", "field" }`), `DeviceSignIn` (`device/start` + `device/poll`, RFC 8628 in short), `KeychainStore`, `MultipartBody`
-(+ streaming `Writer`), `MatTheme`. MatKit has no UIKit and no localisation (the apps say its errors in their language).
+(HTTP: get/post/put/call/delete, `MatAPIError` from `{ "message", "field" }`), `DeviceSignIn` (`device/start` + `device/poll`, RFC 8628 in short),
+`KeychainStore`, `MultipartBody` (+ streaming `Writer`), `MatTheme`. MatKit has no UIKit and no localisation (the apps say its errors in their language).
 
 ### MatPhoto (`Apps/MatPhoto`)
 
-- Server contract: MatPhoto's `/api/apps/v1` (ThixPhoto `docs/MATPHOTO-API.md`; implemented in MatPhoto `Services/Apps/AppApiEndpoints.cs`). The app uses
-  `device/*`, `libraries`, `…/media` (pages of 1000), `…/changes?since=`, `…/albums`, `…/media/{id}/thumb|preview|original|play`, `POST …/media` (upload).
-- `Shared/` is compiled into the app **and** the share extension: `Account` (server in the app group's defaults, token in the keychain with the app group as access
-  group, falling back to the app's own keychain when unsigned), `PhotoAPI` + the models, `UploadBody`.
-- `App/Library/PhotoLibrary.swift`: snapshots per library (all media + revision + albums) in Application Support, a full load the first time, then the change
-  feed; `LibraryIndex` (timeline sections, album folders, photos per album) is built off the main thread. `ImagePipeline`: memory + disk (Caches) + network,
-  keyed by `pictureVersion`; a picture with `X-MatPhoto-Picture: undeveloped` is shown but never kept.
-- `App/Backup`: `BackupService` (one serial queue; background `URLSession` `info.schmoldt.matphoto.backup`, 3 at a time; PhotoKit originals streamed into a
-  multipart file in the app group's `Outbox`; `BackupLedger` append-only log of done files/assets per server+library, skipped assets with the reason;
-  401/403/404 stop until `resume()`, network/5xx retry after 60 s, 400/413/415 skip the asset), `BackupScheduler` (BGAppRefresh + BGProcessing).
-- `ShareExtension`: uploads in the foreground with progress (no background session), album remembered in the app group.
-- Strings: English keys in the code, German in `Resources/de.lproj` (app) and `ShareExtension/de.lproj` (extension), "du" like MatPhoto. Add every new
-  key to both German files that need it.
+- Server contract: MatPhoto's `/api/apps/v1` (ThixPhoto `docs/MATPHOTO-API.md`, MatPhoto `docs/APP-API.md` with its section for MatMobile; implemented in
+  MatPhoto `Services/Apps/AppApiEndpoints.cs`). The app uses `device/*`, `libraries`, `…/media` (pages of 1000), `…/changes?since=`, `…/albums`,
+  `…/media/{id}/thumb|preview|original|play`, `POST …/media` (upload); for an Editor `PUT …/media/{id}/marks` (EVERY part of the marks – what is left out is
+  emptied; `Marks` keeps them all), `POST …/media/move`, `…/media/trash`, `…/trash` (+ `restore`, `empty`), `POST …/albums` (+ `rename`, `trash`),
+  `…/collections` (MatPhoto's lists; `SmartFilter` keeps the filter as it came, `matches` evaluates it like MatPhoto); and the additions for MatMobile
+  (`App/Library/PhotoAPI+More.swift`): `PUT …/media/{id}/favorite` + `Media.favorite` (the heart shows only when the media has the field), `explore`,
+  `explore/media?scope=`, `people`, `people/{id}/media`, `PUT people/{id}`, `faces/{id}/picture|person|ignore`, `…/media/{id}/people`, `import/sources`,
+  `import/sources/{storage}/folders`, `POST import`, `import/{token}` (+ `items/{id}/thumb`, `decide` – errors name `group:<id>` –, `cancel`),
+  `import/history`. A 404 of them = an older MatPhoto: the view says it needs an update.
+- **Connections** (`Shared/Account.swift`, compiled into the app and the share extension): `Connection` (kind `matphoto` or `nas`, a name, the address; never a
+  secret) in the app group's defaults, the token (`token.<id>`) and the NAS password (`password.<id>`) in the keychain with the app group as access group
+  (falling back to the app's own keychain when unsigned). `Connections.currentID` = the MatPhoto shown. The single MatPhoto of version 0.1 is taken over
+  (`migrate`). `Account` (a MatPhoto with its token, `api`), `NASAccount` (host with an optional port, share, folder, user, password). `AppModel`
+  (`MatPhotoApp.swift`): the connections, the MatPhoto shown with its `PhotoLibrary`, `connected` (a sign-in: a new connection, or the one of that server and
+  account with the new token), `saved`, `remove` (with its targets). Only NAS: the tabs Backup and Settings. `ImagePipeline.namespace` = the connection
+  shown (two MatPhotos may both have a library "1" with a photo "47").
+- `App/Library/PhotoLibrary.swift`: snapshots per library (all media + revision + albums + lists, `schema` – an older one is loaded again once) in
+  Application Support per connection, a full load the first time, then the change feed (`collectionsChanged` → the lists again); `LibraryIndex` (timeline
+  sections, album folders, photos per album, `byID`, lists) built off the main thread from the libraries shown (`filter`: one library or all). Every change
+  goes through `PhotoLibrary` (setMarks, setFavorite, move, trash, albums, lists, the trash): the answer goes into the snapshot, then a sync. `items(refs)`
+  maps the answers of explore and people to the photos it has.
+- Views: tabs Photos · Albums (`CollectionsView`: albums | lists) · Explore · Backup · Settings, a `TabView` with a kept selection. `PhotoBrowser` (the grid of
+  the timeline, an album, a list, a card of explore, a person: "Select" and the bottom bar – onto a list, `AlbumPicker` to move, the trash, off the list; the
+  tab bar hides while choosing), `ViewerView` (the photo live from the library; heart, "…" menu), `InfoSheet` + `MarksSection` + `FacesSection`,
+  `AlbumsView` (`NewAlbumButton`, the context menu of a card, the import), `ListsView` + `ListDetailView`, `ExploreView` (`FavoritesCard`, `PeopleRow`,
+  `CardRow` → `ScopeView`, `PeopleView`, `PersonView`), `ImportStartView` → `ImportRunView` (polls every 2 s while MatPhoto works; the review keeps what the
+  person changed), `TrashView`, `LibrarySwitcher` (MatPhotos and libraries; only with two or more), `SettingsView` (connections, `ConnectionView`),
+  `NASSetupView` (+ `NASFolderPicker`). `ImagePipeline`: memory + disk (Caches) + network, keyed by `pictureVersion`; a picture with
+  `X-MatPhoto-Picture: undeveloped` is shown but never kept; `AuthImage`/`FaceImage` for pictures that are no photo of the library.
+- **Backup** (`App/Backup`): `BackupTarget`s (`BackupSettings.swift`: a library of a MatPhoto or a NAS, each with album, a folder per month, videos,
+  Wi-Fi only, since; the setting of 0.1 is taken over with its ledger), `BackupLedger` per target (append-only log of done files/assets, skipped assets
+  with the reason, numbers), `BackupHistory` (the runs: `BackupTrigger` app/manual/refresh/processing/continued/session, per target uploaded, duplicates,
+  failed, bytes, errors; a run in the background is kept at its start, even with nothing to do; 300 at most). `BackupService` (one serial queue):
+  MatPhoto through the background `URLSession` `info.schmoldt.matphoto.backup` – while the app is open up to `aheadFiles`/`aheadBytes` prepared ahead (the
+  session uploads them after the app was left; each finished upload wakes the app for the next), in the background a few; the units handed over are kept
+  in `inFlight` (the task list of the session comes late: a unit between read and handed over would be planned twice), the tasks of an earlier start are
+  taken over once; 401/403/404 stop until `resume()`, network/5xx retry after 60 s, 400/413/415 skip the asset. **NAS** (`NASBackup.swift`, SMBClient
+  pinned to a commit of its main – it sets the file times): one file after the other while there is time (open, the half minute after leaving through
+  `beginBackgroundTask`, a background task, a continued task), the original written by PhotoKit into a file with the time it was taken, uploaded under a
+  hidden name and renamed, the times set again; a file of that name and size there = the same photo (a duplicate), another size gets " (2)";
+  `NASError` reads SMBClient's English NT-status sentences. `BackupScheduler`: BGAppRefresh, BGProcessing, and "Back up now" as a
+  `BGContinuedProcessingTask` (iOS 26, `…backup.continued.<id>`, registered right before it is submitted; progress = units × 100). A notification after a
+  run in the background that uploaded (`BackupTargets.notify`).
+- `ShareExtension`: uploads in the foreground with progress (no background session) into a MatPhoto chosen among the connections; album remembered.
+- Strings: English keys in the code, German in `Resources/de.lproj` (app) and `ShareExtension/de.lproj` (extension), "du" like MatPhoto. Add every new key to
+  both German files that need it; never `Text(flag ? "a" : "b")` (ambiguous: `String(localized:)` in both branches). The same English word in two meanings
+  needs two keys ("Share" = Teilen, "Shared folder" = Freigabe).
 
 ## Build / test
 
 - The project is generated: `xcodegen generate` (`project.yml`); never commit `*.xcodeproj`.
-- **On the Mac mini** (`ssh mac-mini`, key `~/.ssh/mac-mini`): from the PC `scripts/mac.sh <kit|build|test|run|screenshots>` copies the sources to
-  `~/Development/MatMobile` and runs `scripts/build.sh` there. `run` opens the app in Simulator.app on the Mac's screen.
+- **On the Mac mini** (`ssh mac-mini`, key `~/.ssh/mac-mini`, user `administrator`): from the PC `scripts/mac.sh <kit|build|test|run|screenshots>` copies the
+  sources to `~/Development/MatMobile` and runs `scripts/build.sh` there; every `MATPHOTO_*`, `SCREENSHOT_*`, `SIM_UDID` and `LAUNCH_ARGS` goes along.
+  `run` opens the simulator on the Mac's screen (Xcode 27: DeviceHub, there is no Simulator.app any more).
 - The Mac mini has no Homebrew: XcodeGen is its release in `~/opt/xcodegen` behind the wrapper `~/bin/xcodegen` (a symlink loses its setting presets);
   `build.sh` puts `~/bin` on the PATH. Without a simulator runtime `build.sh build` still compiles (`generic/platform=iOS Simulator`).
-- Screenshots: `MATPHOTO_SERVER` + `MATPHOTO_TOKEN` (a token of the device sign-in of a test MatPhoto with `admin@example.com` / `Start12345`) →
-  `scripts/mac.sh screenshots`, then `scripts/mac.sh fetch-screenshots`. In DEBUG builds `Account.load()` takes the two variables (the app starts signed in);
-  `run` adds `MATPHOTO_KEEP=1`, so the account is saved (stays after a restart, the share extension sees it). A step of the UI tour that fails keeps
-  `<name>-failed.png` and `.txt` (the tree of elements). The viewer is a full-screen cover over the tab bar: close it before tapping a tab.
-- CI: `.github/workflows/ios.yml` (macos-15, dispatch and pull requests).
+- **Test connections (DEBUG builds):** `MATPHOTO_SERVER` + `MATPHOTO_TOKEN` (a token of the device sign-in of a test MatPhoto with `admin@example.com` /
+  `Start12345`) = the connection `test-matphoto`; `MATPHOTO_NAS_HOST` (with `:port`) + `_SHARE` + `_USER` + `_PASSWORD` (+ `_FOLDER`, `_NAME`) = `test-nas`;
+  `MATPHOTO_NAS_BACKUP=1` and `MATPHOTO_BACKUP_LIBRARY=<id>` make them targets of the backup; `MATPHOTO_KEEP=1` (`run` sets it) keeps all of it;
+  `MATPHOTO_RESET=1` starts as if nothing were connected (the sign-in test). `LAUNCH_ARGS="-SimulateBackground refresh"`: nothing is backed up while the
+  app is open; once it is left, the handler of that background task runs as iOS would call it (the simulator has no `BGTaskScheduler`) – the run shows in
+  the history as "Hintergrundaktualisierung".
+- Screenshots: the variables above → `scripts/mac.sh screenshots`, then `scripts/mac.sh fetch-screenshots` (PNGs, and `<name>-failed.png/.txt` of a step that
+  failed). The tour writes: three stars, three photos onto the list "Fotobuch Gardasee" (`SCREENSHOT_LIST` names another), an import left in its review
+  (cancel it with `POST import/{token}/cancel`). The viewer is a full-screen cover over the tab bar: close it before tapping a tab. Run tests and
+  screenshots on a simulator of their own (`SIM_UDID`, the iPhone 18 Pro Max) – never on the one the person tries the app on (iPhone 18 Pro).
+- Test stack on ve-docker-2 (`~/matmobile-test`, throwaway): MatPhoto (port 14830, image `matphoto:mobile-test` built from the MatPhoto worktree
+  `feature/app-api-mobile`), Postgres for MatPhoto's tests (`matmobile-test-pg`, 15433), a Samba share (`matmobile-test-nas`, port 14445, share `Data`,
+  user `matmobile`, its password in the scratchpad of the session). The sample folder of the test MatPhoto is `chmod -R a+rwX` (the container runs as uid
+  1654; else `PUT …/marks` answers 500 "Der Server hat den Zugriff verweigert.").
+- CI: `.github/workflows/ios.yml` (macos-15, dispatch and pull requests; GitHub's macOS runners sometimes get no machine – dispatch again).
 - TestFlight: `scripts/testflight.sh` on the Mac (App Store Connect API key, automatic signing).
 - App icon: `swift scripts/make-icon.swift <png>` draws MatPhoto's mark (from MatPhoto `docs/logo/matphoto-maskable.svg`) at 1024 px without alpha.

@@ -9,31 +9,44 @@ HTTP client with the errors of the Mat APIs, multipart bodies for uploads and th
 ## MatPhoto for iOS
 
 <p align="center">
-  <img src="docs/images/02-timeline.png" width="200" alt="The photos, day by day">
-  <img src="docs/images/03-viewer.png" width="200" alt="A photo in the viewer">
-  <img src="docs/images/05-albums.png" width="200" alt="The albums">
-  <img src="docs/images/07-backup.png" width="200" alt="The backup of the camera roll">
+  <img src="docs/images/02-timeline.png" width="190" alt="The photos, day by day">
+  <img src="docs/images/03-select.png" width="190" alt="Photos chosen: onto a list, into an album, into the trash">
+  <img src="docs/images/05-info.png" width="190" alt="Stars, flag and colour of a photo">
+  <img src="docs/images/11-explore.png" width="190" alt="Explore: favourites, places, types, years">
 </p>
 
 <p align="center">
-  <img src="docs/images/01-sign-in.png" width="200" alt="Connecting to a MatPhoto">
-  <img src="docs/images/04-info.png" width="200" alt="The info of a photo">
-  <img src="docs/images/06-album.png" width="200" alt="An album">
-  <img src="docs/images/08-settings.png" width="200" alt="The settings">
+  <img src="docs/images/13-backup.png" width="190" alt="The backup to a MatPhoto and a NAS">
+  <img src="docs/images/14-history.png" width="190" alt="The runs of the backup">
+  <img src="docs/images/10b-import-review.png" width="190" alt="The import: the suggested albums">
+  <img src="docs/images/16-settings.png" width="190" alt="Connections: MatPhotos and NAS">
 </p>
 
-The screenshots come from the UI test (`scripts/mac.sh screenshots`) against a test MatPhoto with generated sample photos.
+<p align="center">
+  <img src="docs/images/06-albums.png" width="190" alt="The albums">
+  <img src="docs/images/09-list.png" width="190" alt="A list">
+  <img src="docs/images/17-nas-setup.png" width="190" alt="Setting up a NAS">
+  <img src="docs/images/01-sign-in.png" width="190" alt="Connecting to a MatPhoto">
+</p>
+
+The screenshots come from the UI test (`scripts/mac.sh screenshots`) against a test MatPhoto with generated sample photos and a test NAS.
 
 | | |
 |---|---|
-| **Connect** | The address of your MatPhoto, then a code you allow in MatPhoto in the browser (signed in there as always, also through MatIdentity). The device appears under *Connected apps* in MatPhoto and is disconnected there. |
-| **Photos** | Every photo and video of the libraries you may see, day by day, newest first; loaded once and kept on the iPhone, then kept up to date through the change feed of MatPhoto. Thumbnails and previews come developed from the server. |
-| **Albums** | The folders of the libraries as albums, folders in folders. |
-| **Viewer** | Swiping, pinching and double tapping to zoom, videos played from the server, the info (date, camera, exposure, keywords, place on a map), sharing the original. |
-| **Backup** | The camera roll – all photos or only new ones, videos if you like, only over Wi-Fi if you like – into an album of a library (`Camera roll/2026.12`): originals, Live Photos with their video under the names the camera gave them, so MatPhoto pairs them. It runs in the background (an upload session of the system, background tasks); what MatPhoto has already is answered as a duplicate and counts as done. |
-| **Share** | *MatPhoto* in the share sheet of every app: the photos and videos shared go into an album you name. |
+| **Connections** | Several MatPhotos (servers or accounts) and NAS side by side (Settings). A MatPhoto: its address, then a code you allow in MatPhoto in the browser (signed in there as always, also through MatIdentity); the device appears under *Connected apps* in MatPhoto. A **NAS** ("MatPhoto Light"): a folder of a share over SMB, no server – a target of the backup that MatPhoto or ThixPhoto can open as a library later. |
+| **Photos** | Every photo and video of the MatPhoto shown – all its libraries together or the one chosen (the switch at the top left also changes the MatPhoto) –, day by day; loaded once and kept on the iPhone, then kept up to date through the change feed. Thumbnails and previews come developed from the server; a heart on the tile marks a favourite. |
+| **Select** | *Select* in every grid: the photos chosen go onto a list, into another album (or a new one) or into the trash; in a list they are taken off it. |
+| **Albums · Lists** | The folders of the libraries as albums, folders in folders – a new album (also inside one), renamed or into the trash by a long press – and MatPhoto's lists (smart lists by their filter), made, renamed and deleted here. |
+| **Import** | MatPhoto's smart import from the iPhone: a folder of a storage (the inbox, the camera roll the backup filled), the albums it suggests by time and place checked here – names, on or off, into an album there is already –, then imported; the recent imports. |
+| **Explore** | As in the web: the favourites, the people (named here, "who is this?"), places, countries, types (videos, screenshots, selfies …), cameras, years. |
+| **Viewer** | Swiping, zooming, videos, the heart, the info (stars, flag and colour, the people on the photo, date, camera, exposure, keywords, a map), sharing the original, moving it, onto a list, into the trash. |
+| **Trash** | Under Settings, per library: photos brought back, or the trash emptied. |
+| **Backup** | The camera roll to every **target** switched on – libraries of MatPhotos and NAS folders side by side –, into `Camera roll/2026.12`: originals, Live Photos with their video under the names the camera gave them; what is there already counts as done. MatPhoto through the upload session of iOS (many photos prepared while the app is open, uploaded after it was left; each upload wakes the app for the next ones); a NAS while the app runs, in the background time iOS gives and after *Back up now*, which goes on after the app was left (iOS 26: a continued task with its progress shown by iOS). Every run – why it started, when, what it did per target – is in the **history**; a message after a backup in the background if you like; warnings when Background App Refresh or Low Power Mode stop it. |
+| **Share** | *MatPhoto* in the share sheet of every app: the photos and videos shared go into an album you name (of the MatPhoto you choose). |
 
-Needs a MatPhoto with the API for apps (`/api/apps/v1`). Languages: English and German.
+Changing anything (marks, albums, lists, the import, the trash) needs the account to be an Editor of the library; the heart and the names of people need
+less, as in the web. Needs a MatPhoto with the API for apps (`/api/apps/v1`); favourites, people, explore and the import need the additions of MatPhoto's
+`docs/APP-API.md` ("MatMobile") – an older MatPhoto shows the rest and says what needs an update. Languages: English and German.
 
 ## Building
 
@@ -53,7 +66,7 @@ MATPHOTO_SERVER=http://… MATPHOTO_TOKEN=mpa_… scripts/mac.sh screenshots && 
 ```
 
 Trying the app yourself in the simulator: `MATPHOTO_SERVER=http://… MATPHOTO_TOKEN=mpa_… scripts/mac.sh run` installs and starts it signed in (without
-the two it starts at the sign-in). Simulator.app opens on the Mac's screen – a user must be signed in there; from Windows you see and use it through
+the two it starts at the sign-in). Simulator.app (from Xcode 27 on DeviceHub) opens on the Mac's screen – a user must be signed in there; from Windows you see and use it through
 Screen Sharing, which is VNC (`mac-mini:5900`, e.g. with RealVNC Viewer: `winget install RealVNC.VNCViewer`, signed in with the Mac's account).
 
 TestFlight: `scripts/testflight.sh` on the Mac (see the head of the script for the API key of App Store Connect it needs).

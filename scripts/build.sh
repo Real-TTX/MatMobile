@@ -60,15 +60,19 @@ case "${1:-test}" in
   run)
     xcode -scheme MatPhoto -destination "id=$udid" build
     xcrun simctl boot "$udid" 2>/dev/null || true
-    open "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$udid" \
+    # Xcode 27 has no Simulator.app any more: DeviceHub (Xcode.app/Contents/Applications) shows devices and simulators
+    sim_app="$(xcode-select -p)/Applications/Simulator.app"
+    [ -d "$sim_app" ] || sim_app="$(xcode-select -p)/../Applications/DeviceHub.app"
+    open "$sim_app" --args -CurrentDeviceUDID "$udid" \
       || echo "Simulator.app did not open (is someone signed in on the Mac?); the app runs in the simulator all the same" >&2
     xcrun simctl install "$udid" build/dd/Build/Products/Debug-iphonesimulator/MatPhoto.app
-    if [ -n "${MATPHOTO_SERVER:-}" ] && [ -n "${MATPHOTO_TOKEN:-}" ]; then
-      SIMCTL_CHILD_MATPHOTO_SERVER="$MATPHOTO_SERVER" SIMCTL_CHILD_MATPHOTO_TOKEN="$MATPHOTO_TOKEN" SIMCTL_CHILD_MATPHOTO_KEEP=1 \
-        xcrun simctl launch --terminate-running-process "$udid" info.schmoldt.matphoto
-    else
-      xcrun simctl launch --terminate-running-process "$udid" info.schmoldt.matphoto
-    fi
+    # every MATPHOTO_* goes to the app (SIMCTL_CHILD_), kept there (MATPHOTO_KEEP=1): it stays connected when started from the home screen
+    for name in $(compgen -v | grep -E '^MATPHOTO_'); do
+      export "SIMCTL_CHILD_$name=${!name}"
+    done
+    # LAUNCH_ARGS: e.g. "-SimulateBackground refresh" (a background task right after the start)
+    # shellcheck disable=SC2086
+    SIMCTL_CHILD_MATPHOTO_KEEP=1 xcrun simctl launch --terminate-running-process "$udid" info.schmoldt.matphoto ${LAUNCH_ARGS:-}
     echo "running on $udid"
     ;;
   screenshots)
@@ -77,6 +81,10 @@ case "${1:-test}" in
     # the backup screen as it looks once the photos are allowed (not the question of the system)
     xcrun simctl boot "$udid" 2>/dev/null || true
     xcrun simctl privacy "$udid" grant photos info.schmoldt.matphoto 2>/dev/null || true
+    # every MATPHOTO_* goes to the tests (TEST_RUNNER_), which hand it to the app
+    for name in $(compgen -v | grep -E '^MATPHOTO_'); do
+      export "TEST_RUNNER_$name=${!name}"
+    done
     TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/screenshots" \
     TEST_RUNNER_MATPHOTO_SERVER="${MATPHOTO_SERVER:-}" TEST_RUNNER_MATPHOTO_TOKEN="${MATPHOTO_TOKEN:-}" \
     TEST_RUNNER_SCREENSHOT_LANGUAGE="${SCREENSHOT_LANGUAGE:-de}" TEST_RUNNER_SCREENSHOT_LOCALE="${SCREENSHOT_LOCALE:-de_DE}" \

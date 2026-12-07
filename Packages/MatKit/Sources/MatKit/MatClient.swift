@@ -112,4 +112,18 @@ public final class MatClient: @unchecked Sendable {
         let (data, _) = try await send(request(path, method: "POST", json: try Self.encoder.encode(body)))
         return try Self.decoder.decode(T.self, from: data)
     }
+
+    public func put<Body: Encodable, T: Decodable>(_ path: String, body: Body, as type: T.Type = T.self) async throws -> T {
+        let (data, _) = try await send(request(path, method: "PUT", json: try Self.encoder.encode(body)))
+        return try Self.decoder.decode(T.self, from: data)
+    }
+
+    /// A request whose answer only counts by its status (`POST …/trash`, `DELETE …`): what it says is not read.
+    public func call<Body: Encodable>(_ path: String, method: String, body: Body) async throws {
+        try await send(request(path, method: method, json: try Self.encoder.encode(body)))
+    }
+
+    public func delete(_ path: String) async throws {
+        try await send(request(path, method: "DELETE"))
+    }
 }
