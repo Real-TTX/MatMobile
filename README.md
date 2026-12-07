@@ -16,16 +16,23 @@ HTTP client with the errors of the Mat APIs, multipart bodies for uploads and th
 </p>
 
 <p align="center">
-  <img src="docs/images/13-backup.png" width="190" alt="The backup to a MatPhoto and a NAS">
+  <img src="docs/images/13-backup.png" width="190" alt="The backup to a MatPhoto and a NAS: what waits in MatPhoto">
+  <img src="docs/images/13b-sort-review.png" width="190" alt="Sorting the backup into albums: the review of the import">
+  <img src="docs/images/15b-target-what.png" width="190" alt="What is backed up: albums of the iPhone, videos, screenshots">
   <img src="docs/images/14-history.png" width="190" alt="The runs of the backup">
-  <img src="docs/images/10b-import-review.png" width="190" alt="The import: the suggested albums">
-  <img src="docs/images/16-settings.png" width="190" alt="Connections: MatPhotos and NAS">
 </p>
 
 <p align="center">
-  <img src="docs/images/06-albums.png" width="190" alt="The albums">
-  <img src="docs/images/09-list.png" width="190" alt="A list">
+  <img src="docs/images/07b-add-menu.png" width="190" alt="One + in Albums and Lists: new album, new list, import">
+  <img src="docs/images/10b-import-review.png" width="190" alt="The import: the suggested albums">
+  <img src="docs/images/16-settings.png" width="190" alt="Connections: MatPhotos and NAS">
   <img src="docs/images/17-nas-setup.png" width="190" alt="Setting up a NAS">
+</p>
+
+<p align="center">
+  <img src="docs/images/02b-scrubber.png" width="190" alt="The scrubber: months and years at the right edge">
+  <img src="docs/images/02c-scrubber-dark.png" width="190" alt="The scrubber in dark mode">
+  <img src="docs/images/09-list.png" width="190" alt="A list">
   <img src="docs/images/01-sign-in.png" width="190" alt="Connecting to a MatPhoto">
 </p>
 
@@ -34,19 +41,20 @@ The screenshots come from the UI test (`scripts/mac.sh screenshots`) against a t
 | | |
 |---|---|
 | **Connections** | Several MatPhotos (servers or accounts) and NAS side by side (Settings). A MatPhoto: its address, then a code you allow in MatPhoto in the browser (signed in there as always, also through MatIdentity); the device appears under *Connected apps* in MatPhoto. A **NAS** ("MatPhoto Light"): a folder of a share over SMB, no server – a target of the backup that MatPhoto or ThixPhoto can open as a library later. |
-| **Photos** | Every photo and video of the MatPhoto shown – all its libraries together or the one chosen (the switch at the top left also changes the MatPhoto) –, day by day; loaded once and kept on the iPhone, then kept up to date through the change feed. Thumbnails and previews come developed from the server; a heart on the tile marks a favourite. |
+| **Photos** | Every photo and video of the MatPhoto shown – all its libraries together or the one chosen (the switch at the top left also changes the MatPhoto) –, day by day; loaded once and kept on the iPhone, then kept up to date through the change feed. Thumbnails and previews come developed from the server; a heart on the tile marks a favourite. A long grid has a **scrubber** at its right edge, as in Google Photos: the handle shows while you scroll; dragged, it jumps from month to month (a light tick each), with the month beside it and the years along the edge – a year is tapped too. With VoiceOver it is a control you swipe up and down, month by month. |
 | **Select** | *Select* in every grid: the photos chosen go onto a list, into another album (or a new one) or into the trash; in a list they are taken off it. |
-| **Albums · Lists** | The folders of the libraries as albums, folders in folders – a new album (also inside one), renamed or into the trash by a long press – and MatPhoto's lists (smart lists by their filter), made, renamed and deleted here. |
-| **Import** | MatPhoto's smart import from the iPhone: a folder of a storage (the inbox, the camera roll the backup filled), the albums it suggests by time and place checked here – names, on or off, into an album there is already –, then imported; the recent imports. |
+| **Albums · Lists** | The folders of the libraries as albums, folders in folders – renamed or into the trash by a long press – and MatPhoto's lists (smart lists by their filter), renamed and deleted here. One **+** at the top right: a new album, a new list, the import. |
+| **Import** | MatPhoto's smart import from the iPhone: what **waits** in your import folders (the backups of your devices, your uploads in the web) with one tap, or a folder of a storage; the albums it suggests by time and place checked here – names, on or off, into an album there is already –, then imported; the recent imports. |
 | **Explore** | As in the web: the favourites, the people (named here, "who is this?"), places, countries, types (videos, screenshots, selfies …), cameras, years. |
 | **Viewer** | Swiping, zooming, videos, the heart, the info (stars, flag and colour, the people on the photo, date, camera, exposure, keywords, a map), sharing the original, moving it, onto a list, into the trash. |
 | **Trash** | Under Settings, per library: photos brought back, or the trash emptied. |
-| **Backup** | The camera roll to every **target** switched on – libraries of MatPhotos and NAS folders side by side –, into `Camera roll/2026.12`: originals, Live Photos with their video under the names the camera gave them; what is there already counts as done. MatPhoto through the upload session of iOS (many photos prepared while the app is open, uploaded after it was left; each upload wakes the app for the next ones); a NAS while the app runs, in the background time iOS gives and after *Back up now*, which goes on after the app was left (iOS 26: a continued task with its progress shown by iOS). Every run – why it started, when, what it did per target – is in the **history**; a message after a backup in the background if you like; warnings when Background App Refresh or Low Power Mode stop it. |
+| **Backup** | The photos of the iPhone – all, or the albums you choose; videos and screenshots or not; from a date – to every **target** switched on: originals, Live Photos with their video under the names the camera gave them; what is there already counts as done. **MatPhoto** = its backup of devices: this iPhone (named in the app) backs up into the import folder of one library (`Imports/Backup <person> <device>`), where the photos **wait** until they are sorted into albums with the review of MatPhoto's import – here (*Sort into albums*), on the page Import in the web, or by MatPhoto itself (*Sort into albums by itself*). A **NAS** gets the same layout: `<folder>/Imports/Backup <device>/2026/2026.12`. MatPhoto through the upload session of iOS (many photos prepared while the app is open, uploaded after it was left; each upload wakes the app for the next ones); a NAS while the app runs, in the background time iOS gives and after *Back up now*, which goes on after the app was left (iOS 26: a continued task with its progress shown by iOS). Every run – why it started, when, what it did per target – is in the **history**; a message after a backup in the background if you like; warnings when Background App Refresh or Low Power Mode stop it. |
 | **Share** | *MatPhoto* in the share sheet of every app: the photos and videos shared go into an album you name (of the MatPhoto you choose). |
 
 Changing anything (marks, albums, lists, the import, the trash) needs the account to be an Editor of the library; the heart and the names of people need
 less, as in the web. Needs a MatPhoto with the API for apps (`/api/apps/v1`); favourites, people, explore and the import need the additions of MatPhoto's
-`docs/APP-API.md` ("MatMobile") – an older MatPhoto shows the rest and says what needs an update. Languages: English and German.
+`docs/APP-API.md` ("MatMobile") – an older MatPhoto shows the rest and says what needs an update; the backup into MatPhoto needs its backup of devices (MatPhoto `docs/DEVICE-BACKUP.md`).
+Languages: German and English (for every other language of the iPhone), chosen in the settings of iOS (Settings › Language in the app opens them).
 
 ## Building
 
