@@ -1,0 +1,90 @@
+#!/bin/bash
+# Runs on the Mac: generates the Xcode project and builds, tests or starts the app in the simulator.
+#   scripts/build.sh kit           MatKit's tests (swift test, no simulator)
+#   scripts/build.sh build         builds MatPhoto for the simulator
+#   scripts/build.sh test          unit tests of MatKit and MatPhoto in the simulator
+#   scripts/build.sh run           builds, installs and starts MatPhoto in the simulator (the window of Simulator.app opens)
+#   scripts/build.sh screenshots   the UI tests walking through every screen; PNGs in build/screenshots
+#                                  (MATPHOTO_SERVER + MATPHOTO_TOKEN for the walk through a real MatPhoto)
+# SIM_UDID picks a simulator; else the newest iPhone (Pro) is taken.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+export PATH="$HOME/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+
+command -v xcodegen >/dev/null || { echo "xcodegen is missing: brew install xcodegen (or its release in ~/bin)" >&2; exit 1; }
+
+icon=Apps/MatPhoto/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+[ -f "$icon" ] || swift scripts/make-icon.swift "$icon"
+
+xcodegen generate --quiet
+
+simulator() {
+  if [ -n "${SIM_UDID:-}" ]; then echo "$SIM_UDID"; return; fi
+  # the newest runtime lists last; its first iPhone Pro, else its first iPhone
+  local list
+  list=$(xcrun simctl list devices available)
+  local runtime
+  runtime=$(echo "$list" | grep -E '^-- iOS [0-9.]+ --$' | tail -1)
+  local devices
+  devices=$(echo "$list" | sed -n "/^$runtime\$/,/^-- /p" | grep -E '^\s+iPhone')
+  local line
+  line=$(echo "$devices" | grep -E 'iPhone [0-9]+ Pro \(' | head -1)
+  [ -n "$line" ] || line=$(echo "$devices" | head -1)
+  echo "$line" | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/'
+}
+
+pretty() {
+  if command -v xcbeautify >/dev/null; then xcbeautify --quiet; else grep -E 'error:|warning: .*\.swift|\*\* .* \*\*|Test Case .* (passed|failed)|Executed [0-9]+ test' || true; fi
+}
+
+xcode() {
+  set -o pipefail
+  xcodebuild -project MatMobile.xcodeproj -derivedDataPath build/dd "$@" 2>&1 | tee build/xcodebuild.log | pretty
+}
+
+mkdir -p build
+udid=$(simulator)
+case "${1:-test}" in
+  kit)
+    (cd Packages/MatKit && swift test 2>&1 | tail -25)
+    ;;
+  build)
+    # without a simulator (none installed yet) it still compiles for the platform
+    if [ -n "$udid" ]; then dest="id=$udid"; else dest="generic/platform=iOS Simulator"; fi
+    xcode -scheme MatPhoto -destination "$dest" build
+    ;;
+  test)
+    (cd Packages/MatKit && swift test 2>&1 | tail -5)
+    xcode -scheme MatPhoto -destination "id=$udid" test
+    ;;
+  run)
+    xcode -scheme MatPhoto -destination "id=$udid" build
+    xcrun simctl boot "$udid" 2>/dev/null || true
+    open "$(xcode-select -p)/Applications/Simulator.app" --args -CurrentDeviceUDID "$udid" \
+      || echo "Simulator.app did not open (is someone signed in on the Mac?); the app runs in the simulator all the same" >&2
+    xcrun simctl install "$udid" build/dd/Build/Products/Debug-iphonesimulator/MatPhoto.app
+    if [ -n "${MATPHOTO_SERVER:-}" ] && [ -n "${MATPHOTO_TOKEN:-}" ]; then
+      SIMCTL_CHILD_MATPHOTO_SERVER="$MATPHOTO_SERVER" SIMCTL_CHILD_MATPHOTO_TOKEN="$MATPHOTO_TOKEN" SIMCTL_CHILD_MATPHOTO_KEEP=1 \
+        xcrun simctl launch --terminate-running-process "$udid" info.schmoldt.matphoto
+    else
+      xcrun simctl launch --terminate-running-process "$udid" info.schmoldt.matphoto
+    fi
+    echo "running on $udid"
+    ;;
+  screenshots)
+    rm -rf build/screenshots build/screenshots.xcresult
+    mkdir -p build/screenshots
+    # the backup screen as it looks once the photos are allowed (not the question of the system)
+    xcrun simctl boot "$udid" 2>/dev/null || true
+    xcrun simctl privacy "$udid" grant photos info.schmoldt.matphoto 2>/dev/null || true
+    TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/screenshots" \
+    TEST_RUNNER_MATPHOTO_SERVER="${MATPHOTO_SERVER:-}" TEST_RUNNER_MATPHOTO_TOKEN="${MATPHOTO_TOKEN:-}" \
+    TEST_RUNNER_SCREENSHOT_LANGUAGE="${SCREENSHOT_LANGUAGE:-de}" TEST_RUNNER_SCREENSHOT_LOCALE="${SCREENSHOT_LOCALE:-de_DE}" \
+      xcode -scheme MatPhotoScreenshots -destination "id=$udid" -resultBundlePath build/screenshots.xcresult test
+    ls build/screenshots
+    ;;
+  *)
+    echo "unknown: $1" >&2
+    exit 2
+    ;;
+esac
