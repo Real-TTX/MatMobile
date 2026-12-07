@@ -16,7 +16,7 @@ key=~/.appstoreconnect/AuthKey_${ASC_KEY_ID}.p8
 build=${BUILD_NUMBER:-$(date -u +%Y%m%d%H%M)}
 
 icon=Apps/MatPhoto/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
-[ -f "$icon" ] || swift scripts/make-icon.swift "$icon"
+[ -f "$icon" ] || { echo "$icon is missing: it is ThixPhoto's branding/png/thixphoto-ios-1024.png (the mark of the photo family)" >&2; exit 1; }
 xcodegen generate --quiet
 
 auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")

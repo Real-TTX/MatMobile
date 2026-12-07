@@ -83,4 +83,4 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   1654; else `PUT …/marks` answers 500 "Der Server hat den Zugriff verweigert.").
 - CI: `.github/workflows/ios.yml` (macos-15, dispatch and pull requests; GitHub's macOS runners sometimes get no machine – dispatch again).
 - TestFlight: `scripts/testflight.sh` on the Mac (App Store Connect API key, automatic signing).
-- App icon: `swift scripts/make-icon.swift <png>` draws MatPhoto's mark (from MatPhoto `docs/logo/matphoto-maskable.svg`) at 1024 px without alpha.
+- App icon: the one mark of the photo family (ThixPhoto, MatPhoto, this app – the iris of a lens on a tile from evening orange to orchid). `AppIcon.png` is a COPY of ThixPhoto's `branding/png/thixphoto-ios-1024.png` (1024 px, full bleed, no alpha; drawn by its `tools/logo.js` + `render-icons.js`): never draw it here, copy it again when the mark changes.

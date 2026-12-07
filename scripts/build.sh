@@ -14,7 +14,7 @@ export PATH="$HOME/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 command -v xcodegen >/dev/null || { echo "xcodegen is missing: brew install xcodegen (or its release in ~/bin)" >&2; exit 1; }
 
 icon=Apps/MatPhoto/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
-[ -f "$icon" ] || swift scripts/make-icon.swift "$icon"
+[ -f "$icon" ] || { echo "$icon is missing: it is ThixPhoto's branding/png/thixphoto-ios-1024.png (the mark of the photo family)" >&2; exit 1; }
 
 xcodegen generate --quiet
 
