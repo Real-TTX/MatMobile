@@ -19,7 +19,10 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   (`App/Library/PhotoAPI+More.swift`): `PUT …/media/{id}/favorite` + `Media.favorite` (the heart shows only when the media has the field), `explore`,
   `explore/media?scope=`, `people`, `people/{id}/media`, `PUT people/{id}`, `faces/{id}/picture|person|ignore`, `…/media/{id}/people`, `import/sources`,
   `import/sources/{storage}/folders`, `POST import`, `import/{token}` (+ `items/{id}/thumb`, `decide` – errors name `group:<id>` –, `cancel`),
-  `import/history`. A 404 of them = an older MatPhoto: the view says it needs an update.
+  `import/history`, `import/waiting`; and MatPhoto's **backup of devices** (`App/Library/PhotoAPI+Backup.swift`, MatPhoto `docs/DEVICE-BACKUP.md`, every call
+  with the header `X-Mat-Device: <DeviceIdentity.id>`): `PUT|GET|PATCH backup/device`, `POST backup/known`, `POST backup/files` (multipart asset, resource
+  `photo|video|pairedVideo`, takenDate, modified, file → `waiting|there`), `POST backup/sort` (→ the token of an import). A 404 of them = an older MatPhoto:
+  the view says it needs an update. Ids may come as numbers (`decodeLoose`).
 - **Connections** (`Shared/Account.swift`, compiled into the app and the share extension): `Connection` (kind `matphoto` or `nas`, a name, the address; never a
   secret) in the app group's defaults, the token (`token.<id>`) and the NAS password (`password.<id>`) in the keychain with the app group as access group
   (falling back to the app's own keychain when unsigned). `Connections.currentID` = the MatPhoto shown. The single MatPhoto of version 0.1 is taken over
@@ -35,28 +38,36 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
 - Views: tabs Photos · Albums (`CollectionsView`: albums | lists) · Explore · Backup · Settings, a `TabView` with a kept selection. `PhotoBrowser` (the grid of
   the timeline, an album, a list, a card of explore, a person: "Select" and the bottom bar – onto a list, `AlbumPicker` to move, the trash, off the list; the
   tab bar hides while choosing), `ViewerView` (the photo live from the library; heart, "…" menu), `InfoSheet` + `MarksSection` + `FacesSection`,
-  `AlbumsView` (`NewAlbumButton`, the context menu of a card, the import), `ListsView` + `ListDetailView`, `ExploreView` (`FavoritesCard`, `PeopleRow`,
-  `CardRow` → `ScopeView`, `PeopleView`, `PersonView`), `ImportStartView` → `ImportRunView` (polls every 2 s while MatPhoto works; the review keeps what the
-  person changed), `TrashView`, `LibrarySwitcher` (MatPhotos and libraries; only with two or more), `SettingsView` (connections, `ConnectionView`),
+  `AlbumsView` + `ListsView` (one "+" at the top right: `CollectionsAddMenu` – new album, new list, import; `NewAlbumButton` inside a
+  folder; the context menu of a card), `ListDetailView`, `ExploreView` (`FavoritesCard`, `PeopleRow`,
+  `CardRow` → `ScopeView`, `PeopleView`, `PersonView`), `ImportStartView` ("Waiting for you": the import folders of the person from `import/waiting`, one tap = an import of that folder) →
+  `ImportRunView` (polls every 2 s while MatPhoto works; the review keeps what the person changed), `TrashView`, `LibrarySwitcher` (MatPhotos and libraries; only with two or more), `SettingsView` (connections, `ConnectionView`),
   `NASSetupView` (+ `NASFolderPicker`). `ImagePipeline`: memory + disk (Caches) + network, keyed by `pictureVersion`; a picture with
   `X-MatPhoto-Picture: undeveloped` is shown but never kept; `AuthImage`/`FaceImage` for pictures that are no photo of the library.
-- **Backup** (`App/Backup`): `BackupTarget`s (`BackupSettings.swift`: a library of a MatPhoto or a NAS, each with album, a folder per month, videos,
-  Wi-Fi only, since; the setting of 0.1 is taken over with its ledger), `BackupLedger` per target (append-only log of done files/assets, skipped assets
+- **Backup** (`App/Backup`): `DeviceIdentity` (a stable id in the keychain – it outlives a reinstall –, the name of the device, `folderName` for a NAS).
+  `BackupTarget`s (`BackupSettings.swift`: this device in a library of a MatPhoto – one per MatPhoto – or a NAS, each with the albums of Photos chosen
+  (empty = all), videos, screenshots, Wi-Fi only, since; `album`/`monthly` of 0.2 are only read; every field may be missing in an older setting), `BackupLedger` per target (append-only log of done files/assets, skipped assets
   with the reason, numbers), `BackupHistory` (the runs: `BackupTrigger` app/manual/refresh/processing/continued/session, per target uploaded, duplicates,
-  failed, bytes, errors; a run in the background is kept at its start, even with nothing to do; 300 at most). `BackupService` (one serial queue):
-  MatPhoto through the background `URLSession` `info.schmoldt.matphoto.backup` – while the app is open up to `aheadFiles`/`aheadBytes` prepared ahead (the
+  failed, bytes, errors; a run in the background is kept at its start, even with nothing to do; 300 at most). `BackupService` (one serial queue; `forEachAsset`: all photos or those
+  of the albums chosen, newest first): MatPhoto first registers the device (`PUT backup/device`, again when the choice or the name changed; 403/404/409
+  of an upload register it once more, then stop with MatPhoto's message), asks once per target what MatPhoto has (`backup/known` in pieces of 1000,
+  `ledger.knownChecked`: a new installation uploads nothing twice), then uploads to `backup/files` through the background `URLSession` `info.schmoldt.matphoto.backup` – while the app is open up to `aheadFiles`/`aheadBytes` prepared ahead (the
   session uploads them after the app was left; each finished upload wakes the app for the next), in the background a few; the units handed over are kept
   in `inFlight` (the task list of the session comes late: a unit between read and handed over would be planned twice), the tasks of an earlier start are
   taken over once; 401/403/404 stop until `resume()`, network/5xx retry after 60 s, 400/413/415 skip the asset. **NAS** (`NASBackup.swift`, SMBClient
-  pinned to a commit of its main – it sets the file times): one file after the other while there is time (open, the half minute after leaving through
-  `beginBackgroundTask`, a background task, a continued task), the original written by PhotoKit into a file with the time it was taken, uploaded under a
+  pinned to a commit of its main – it sets the file times): one file after the other into `<folder>/Imports/Backup <device>/<YYYY>/<YYYY.MM>` (MatPhoto's layout of import folders) while there
+  is time (open, the half minute after leaving through `beginBackgroundTask`, a background task, a continued task), the original written by PhotoKit into a file with the time it was taken, uploaded under a
   hidden name and renamed, the times set again; a file of that name and size there = the same photo (a duplicate), another size gets " (2)";
   `NASError` reads SMBClient's English NT-status sentences. `BackupScheduler`: BGAppRefresh, BGProcessing, and "Back up now" as a
   `BGContinuedProcessingTask` (iOS 26, `…backup.continued.<id>`, registered right before it is submitted; progress = units × 100). A notification after a
   run in the background that uploaded (`BackupTargets.notify`).
 - `ShareExtension`: uploads in the foreground with progress (no background session) into a MatPhoto chosen among the connections; album remembered.
-- Strings: English keys in the code, German in `Resources/de.lproj` (app) and `ShareExtension/de.lproj` (extension), "du" like MatPhoto. Add every new key to
-  both German files that need it; never `Text(flag ? "a" : "b")` (ambiguous: `String(localized:)` in both branches). The same English word in two meanings
+- Views of the device backup (`DeviceBackupViews.swift`): `DeviceNameSection`, `WaitingRow` + `SortBackupSheet` (`backup/sort` → `ImportRunView`),
+  `AlbumSelectionView` (albums and smart albums of Photos); the backup page shows "Waiting in MatPhoto" per MatPhoto target (`refreshDevices`).
+- Strings: English keys in the code, German in `Resources/de.lproj` (app) and `ShareExtension/de.lproj` (extension), "du" like MatPhoto. English is the
+  development language and the fallback of every other language; plurals in `Localizable.stringsdict` of `en.lproj` and `de.lproj` ("1 photo", "1 Foto");
+  Settings › Language opens the settings of iOS. `node scripts/check-strings.mjs` lists the texts of the code without a German key – run it before a commit.
+  Add every new key to both German files that need it; never `Text(flag ? "a" : "b")` (ambiguous: `String(localized:)` in both branches). The same English word in two meanings
   needs two keys ("Share" = Teilen, "Shared folder" = Freigabe).
 
 ## Build / test
