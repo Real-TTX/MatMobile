@@ -29,12 +29,17 @@ HTTP client with the errors of the Mat APIs, multipart bodies for uploads and th
   <img src="docs/images/01-sign-in.png" width="190" alt="Connecting to a MatPhoto">
 </p>
 
+<p align="center">
+  <img src="docs/images/02b-scrubber.png" width="190" alt="The scrubber: months and years at the right edge">
+  <img src="docs/images/02c-scrubber-dark.png" width="190" alt="The scrubber in dark mode">
+</p>
+
 The screenshots come from the UI test (`scripts/mac.sh screenshots`) against a test MatPhoto with generated sample photos and a test NAS.
 
 | | |
 |---|---|
 | **Connections** | Several MatPhotos (servers or accounts) and NAS side by side (Settings). A MatPhoto: its address, then a code you allow in MatPhoto in the browser (signed in there as always, also through MatIdentity); the device appears under *Connected apps* in MatPhoto. A **NAS** ("MatPhoto Light"): a folder of a share over SMB, no server – a target of the backup that MatPhoto or ThixPhoto can open as a library later. |
-| **Photos** | Every photo and video of the MatPhoto shown – all its libraries together or the one chosen (the switch at the top left also changes the MatPhoto) –, day by day; loaded once and kept on the iPhone, then kept up to date through the change feed. Thumbnails and previews come developed from the server; a heart on the tile marks a favourite. |
+| **Photos** | Every photo and video of the MatPhoto shown – all its libraries together or the one chosen (the switch at the top left also changes the MatPhoto) –, day by day; loaded once and kept on the iPhone, then kept up to date through the change feed. Thumbnails and previews come developed from the server; a heart on the tile marks a favourite. A long grid has a **scrubber** at its right edge, as in Google Photos: the handle shows while you scroll; dragged, it jumps from month to month (a light tick each), with the month beside it and the years along the edge – a year is tapped too. With VoiceOver it is a control you swipe up and down, month by month. |
 | **Select** | *Select* in every grid: the photos chosen go onto a list, into another album (or a new one) or into the trash; in a list they are taken off it. |
 | **Albums · Lists** | The folders of the libraries as albums, folders in folders – renamed or into the trash by a long press – and MatPhoto's lists (smart lists by their filter), renamed and deleted here. One **+** at the top right: a new album, a new list, the import. |
 | **Import** | MatPhoto's smart import from the iPhone: what **waits** in your import folders (the backups of your devices, your uploads in the web) with one tap, or a folder of a storage; the albums it suggests by time and place checked here – names, on or off, into an album there is already –, then imported; the recent imports. |
