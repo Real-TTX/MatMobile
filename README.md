@@ -12,7 +12,7 @@ HTTP client with the errors of the Mat APIs, multipart bodies for uploads and th
   <img src="docs/images/02-timeline.png" width="190" alt="The photos, day by day">
   <img src="docs/images/03-select.png" width="190" alt="Photos chosen: onto a list, into an album, into the trash">
   <img src="docs/images/05-info.png" width="190" alt="Stars, flag and colour of a photo">
-  <img src="docs/images/11-explore.png" width="190" alt="Explore: favourites, places, types, years">
+  <img src="docs/images/11-explore.png" width="190" alt="Explore: favourites, places, countries, types – every heading opens all of it">
 </p>
 
 <p align="center">
@@ -25,7 +25,7 @@ HTTP client with the errors of the Mat APIs, multipart bodies for uploads and th
 <p align="center">
   <img src="docs/images/07b-add-menu.png" width="190" alt="One + in Albums and Lists: new album, new list, import">
   <img src="docs/images/10b-import-review.png" width="190" alt="The import: the suggested albums">
-  <img src="docs/images/16-settings.png" width="190" alt="Connections: MatPhotos and NAS">
+  <img src="docs/images/12b-places-all.png" width="190" alt="Explore: a tap on Places shows all of them">
   <img src="docs/images/17-nas-setup.png" width="190" alt="Setting up a NAS">
 </p>
 
@@ -45,7 +45,7 @@ The screenshots come from the UI test (`scripts/mac.sh screenshots`) against a t
 | **Select** | *Select* in every grid: the photos chosen go onto a list, into another album (or a new one) or into the trash; in a list they are taken off it. |
 | **Albums · Lists** | The folders of the libraries as albums, folders in folders – renamed or into the trash by a long press – and MatPhoto's lists (smart lists by their filter), renamed and deleted here. One **+** at the top right: a new album, a new list, the import. |
 | **Import** | MatPhoto's smart import from the iPhone: what **waits** in your import folders (the backups of your devices, your uploads in the web) with one tap, or a folder of a storage; the albums it suggests by time and place checked here – names, on or off, into an album there is already –, then imported; the recent imports. |
-| **Explore** | As in the web: the favourites, the people (named here, "who is this?"), places, countries, types (videos, screenshots, selfies …), cameras, years. |
+| **Explore** | As in the web: the favourites, the people (named here, "who is this?"), places, countries, types (videos, screenshots, selfies …), years, cameras. A tap on a heading ("Places ›") shows all of them in a grid, with a search where there are many. |
 | **Viewer** | Swiping, zooming, videos, the heart, the info (stars, flag and colour, the people on the photo, date, camera, exposure, keywords, a map), sharing the original, moving it, onto a list, into the trash. |
 | **Trash** | Under Settings, per library: photos brought back, or the trash emptied. |
 | **Backup** | The photos of the iPhone – all, or the albums you choose; videos and screenshots or not; from a date – to every **target** switched on: originals, Live Photos with their video under the names the camera gave them; what is there already counts as done. **MatPhoto** = its backup of devices: this iPhone (named in the app) backs up into the import folder of one library (`Imports/Backup <person> <device>`), where the photos **wait** until they are sorted into albums with the review of MatPhoto's import – here (*Sort into albums*), on the page Import in the web, or by MatPhoto itself (*Sort into albums by itself*). A **NAS** gets the same layout: `<folder>/Imports/Backup <device>/2026/2026.12`. MatPhoto through the upload session of iOS (many photos prepared while the app is open, uploaded after it was left; each upload wakes the app for the next ones); a NAS while the app runs, in the background time iOS gives and after *Back up now*, which goes on after the app was left (iOS 26: a continued task with its progress shown by iOS). Every run – why it started, when, what it did per target – is in the **history**; a message after a backup in the background if you like; warnings when Background App Refresh or Low Power Mode stop it. |
