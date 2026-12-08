@@ -91,7 +91,9 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
 - **Test connections (DEBUG builds):** `MATPHOTO_SERVER` + `MATPHOTO_TOKEN` (a token of the device sign-in of a test MatPhoto with `admin@example.com` /
   `Start12345`) = the connection `test-matphoto`; `MATPHOTO_NAS_HOST` (with `:port`) + `_SHARE` + `_USER` + `_PASSWORD` (+ `_FOLDER`, `_NAME`) = `test-nas`;
   `MATPHOTO_NAS_BACKUP=1` and `MATPHOTO_BACKUP_LIBRARY=<id>` make them targets of the backup; `MATPHOTO_KEEP=1` (`run` sets it) keeps all of it;
-  `MATPHOTO_RESET=1` starts as if nothing were connected (the sign-in test). `LAUNCH_ARGS="-SimulateBackground refresh"`: nothing is backed up while the
+  `MATPHOTO_RESET=1` starts as if nothing were connected (the sign-in test). `MATPHOTO_CONNECTION_ID=<id>` (+ `MATPHOTO_ACCOUNT`) adds the MatPhoto as a
+  connection of its own beside the test MatPhoto and shows it: a real one (photo.schmoldt.it) with the token of a device sign-in the person allowed in
+  the web (`device/start` with client `matphoto-ios`, the person opens the link, `device/poll`) – never print or keep that token. `LAUNCH_ARGS="-SimulateBackground refresh"`: nothing is backed up while the
   app is open; once it is left, the handler of that background task runs as iOS would call it (the simulator has no `BGTaskScheduler`) – the run shows in
   the history as "Hintergrundaktualisierung".
 - Screenshots: the variables above → `scripts/mac.sh screenshots`, then `scripts/mac.sh fetch-screenshots` (PNGs, and `<name>-failed.png/.txt` of a step that
