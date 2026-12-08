@@ -94,8 +94,8 @@ case "${1:-test}" in
     # the backup screen as it looks once the photos are allowed (not the question of the system)
     xcrun simctl boot "$udid" 2>/dev/null || true
     xcrun simctl privacy "$udid" grant photos info.schmoldt.matphoto 2>/dev/null || true
-    # every MATPHOTO_* goes to the tests (TEST_RUNNER_), which hand it to the app
-    for name in $(compgen -v | grep -E '^MATPHOTO_'); do
+    # every MATPHOTO_* goes to the tests (TEST_RUNNER_), which hand it to the app; every SCREENSHOT_* too (SCREENSHOT_PEOPLE=1: test4People)
+    for name in $(compgen -v | grep -E '^(MATPHOTO_|SCREENSHOT_)'); do
       export "TEST_RUNNER_$name=${!name}"
     done
     TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/screenshots" \

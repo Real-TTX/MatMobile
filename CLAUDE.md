@@ -48,7 +48,7 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   the timeline, an album, a list, a card of explore, a person: "Select" and the bottom bar – onto a list, `AlbumPicker` to move, the trash, off the list; the
   tab bar hides while choosing), `ViewerView` (the photo live from the library; heart, "…" menu), `InfoSheet` + `MarksSection` + `FacesSection`,
   `AlbumsView` + `ListsView` (one "+" at the top right: `CollectionsAddMenu` – new album, new list, import; `NewAlbumButton` inside a
-  folder; the context menu of a card), `ListDetailView`, `ExploreView` (`FavoritesCard`, `PeopleRow`, every heading an `ExploreHeading` – title and chevron – that opens all of it: `PeopleView`, `ExploreAllView` (a grid, a search with more than 12, `explore?all=true` for places, countries and cameras); MatPhoto's order, countries only with two or more;
+  folder; the context menu of a card), `ListDetailView`, `ExploreView` (`FavoritesCard`, `PeopleRow`, every heading an `ExploreHeading` – title and chevron – that opens all of it: `PeopleView` (a grid of `PersonCard`s like all places – the face square, the name, the number –, a search with more than 12), `ExploreAllView` (a grid, a search with more than 12, `explore?all=true` for places, countries and cameras); MatPhoto's order, countries only with two or more;
   `CardRow` → `ScopeView`, `PeopleView`, `PersonView`), `ImportStartView` ("Waiting for you": the import folders of the person from `import/waiting`, one tap = an import of that folder) →
   `ImportRunView` (polls every 2 s while MatPhoto works; the review keeps what the person changed), `TrashView`, `LibrarySwitcher` (MatPhotos and libraries; only with two or more), `SettingsView` (connections, `ConnectionView`),
   `NASSetupView` (+ `NASFolderPicker`). `ImagePipeline`: memory + disk (Caches) + network, keyed by `pictureVersion`; a picture with
@@ -103,7 +103,7 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   (the folder Inbox and the backup of the device: cancel them with `POST import/{token}/cancel`). New photos for the backup: `xcrun simctl addmedia` (a
   copy of a sample with bytes appended has another hash). The viewer is a full-screen cover over the tab bar: close it before tapping a tab. Run tests and
   screenshots on a simulator of their own (`SIM_UDID`, the iPhone 18 Pro Max) – never on the one the person tries the app on (iPhone 18 Pro).
-  `SCREENSHOT_ONLY=test3Scrubber` runs one test of `ScreenshotTests` (the scrubber, light and dark: it writes nothing). DEBUG hooks of the screenshots:
+  `SCREENSHOT_ONLY=test3Scrubber` runs one test of `ScreenshotTests` (the scrubber, light and dark: it writes nothing). `SCREENSHOT_ONLY=test4People SCREENSHOT_PEOPLE=1` (every `SCREENSHOT_*` goes to the tests) opens Explore → People with the connections the app has – the one way to look at the grid of people (the test MatPhoto finds no faces): it writes nothing, its screens are a person's own photos – delete them, never into the docs. DEBUG hooks of the screenshots:
   `MATPHOTO_APPEARANCE=dark|light` (whatever the simulator is set to; `XCUIDevice.appearance` did not change it), `-ScrubberLinger <seconds>` (the
   handle stays that long after scrolling – XCUITest takes longer than a finger to find it).
 - Test stack on ve-docker-2 (`~/matmobile-test`, throwaway): MatPhoto (port 14830, image `matphoto:mobile-test` built from the MatPhoto worktree
