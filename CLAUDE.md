@@ -95,7 +95,9 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   app is open; once it is left, the handler of that background task runs as iOS would call it (the simulator has no `BGTaskScheduler`) – the run shows in
   the history as "Hintergrundaktualisierung".
 - Screenshots: the variables above → `scripts/mac.sh screenshots`, then `scripts/mac.sh fetch-screenshots` (PNGs, and `<name>-failed.png/.txt` of a step that
-  failed). The tour writes: three stars, three photos onto the list "Fotobuch Gardasee" (`SCREENSHOT_LIST` names another), two imports left in their review
+  failed). Without `SIM_UDID`, `build`/`run` take the newest iPhone Pro and `test`/`screenshots` the newest iPhone Pro Max; `test` and `screenshots` shut
+  their simulator down again when they booted it (`SIM_KEEP=1` keeps it running). The Mac lists the runtime iOS 27.2 twice (two builds; the first only
+  with an iPhone Duo): every section of the newest name counts. The tour writes: three stars, three photos onto the list "Fotobuch Gardasee" (`SCREENSHOT_LIST` names another), two imports left in their review
   (the folder Inbox and the backup of the device: cancel them with `POST import/{token}/cancel`). New photos for the backup: `xcrun simctl addmedia` (a
   copy of a sample with bytes appended has another hash). The viewer is a full-screen cover over the tab bar: close it before tapping a tab. Run tests and
   screenshots on a simulator of their own (`SIM_UDID`, the iPhone 18 Pro Max) – never on the one the person tries the app on (iPhone 18 Pro).
