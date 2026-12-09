@@ -115,6 +115,6 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   number, no `MATPHOTO_*` of the DEBUG hooks in the binary) – run it after a change of `project.yml` or of a DEBUG hook; `scripts/mac.sh testflight` = signed
   (automatic signing with the team key of App Store Connect, `-allowProvisioningUpdates`) and uploaded (`scripts/testflight.sh`). Over SSH the login
   keychain is locked: the script uses `matmobile-build.keychain` (its own password in `~/.appstoreconnect/keychain-password`) as the default while it
-  runs. The key (`~/.appstoreconnect/private_keys/AuthKey_<id>.p8`) is put there by the person, never by an agent; `matmobile.env` holds TEAM_ID and
+  runs. The key (`~/.appstoreconnect/private_keys/AuthKey_<id>.p8`) lies only there (chmod 600) – never in the repo, a log or a chat, never print it; `matmobile.env` holds TEAM_ID and
   ASC_ISSUER_ID. A new use of an API with a required reason (UserDefaults, free space, file times, uptime …) goes into the privacy manifests.
 - App icon: the one mark of the photo family (ThixPhoto, MatPhoto, this app – the iris of a lens on a tile from evening orange to orchid). `AppIcon.png` is a COPY of ThixPhoto's `branding/png/thixphoto-ios-1024.png` (1024 px, full bleed, no alpha; drawn by its `tools/logo.js` + `render-icons.js`): never draw it here, copy it again when the mark changes.

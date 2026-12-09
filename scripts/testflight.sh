@@ -7,7 +7,7 @@
 # Needs once for testflight (docs/RELEASE.md):
 #   - the Apple Developer Program; the app in App Store Connect with the bundle ID info.schmoldt.matphoto
 #   - a team key of the App Store Connect API (Users and Access → Integrations → App Store Connect API, role Admin: it makes the
-#     certificates and registers the identifiers) as ~/.appstoreconnect/private_keys/AuthKey_<KEYID>.p8 – put there by the person, never by an agent
+#     certificates and registers the identifiers) as ~/.appstoreconnect/private_keys/AuthKey_<KEYID>.p8 – only there (chmod 600), never in the repo, a log or a chat
 #   - ~/.appstoreconnect/matmobile.env with TEAM_ID=… and ASC_ISSUER_ID=… (ASC_KEY_ID only with two keys there): ids, no secret
 # BUILD_NUMBER sets the build; else the time in UTC as <yyyymmdd>.<hhmm> without leading zeros (20261209.930) – rising with every upload.
 set -euo pipefail

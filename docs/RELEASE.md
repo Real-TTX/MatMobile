@@ -6,26 +6,36 @@ TestFlight first: the app on the person's iPhone and on up to 100 testers of the
 
 1. **Apple Developer Program** (99 € a year): fastest in the app "Apple Developer" on the iPhone; the Apple ID needs two-factor authentication.
    As a person the store names that person as the seller; a company needs a D-U-N-S number. Apple confirms within about two days.
-2. **The app in App Store Connect**: Apps → "+" → New App: iOS, the name (unique in the whole store – when "MatPhoto" is taken, e.g.
-   "MatPhoto – Fotos"; the home screen still says MatPhoto), primary language German, bundle ID `info.schmoldt.matphoto` (if it is not offered yet:
-   the first `testflight` registers it, then create the app), SKU e.g. `matphoto-ios`.
-3. **A team key of the App Store Connect API**: Users and Access → Integrations → App Store Connect API → Team Keys → "+", role **Admin** (it makes the
-   certificates and registers the identifiers of the app, the share extension and the app group). The `.p8` downloads only once. The person puts it on the
-   Mac themselves, from the PC:
+2. **Identifiers** (developer.apple.com → Certificates, Identifiers & Profiles, the team chosen at the top right – an Apple ID may be in several):
+   - the App ID `info.schmoldt.matphoto` (Identifiers → "+" → App IDs → App, explicit) with the capability App Groups;
+   - the App Group `group.info.schmoldt.matphoto` (Identifiers → "+" → App Groups; the field puts `group.` in front itself), then in both App IDs –
+     the app's and `info.schmoldt.matphoto.share`, which the first `testflight` registers – App Groups → Configure → tick it → Save. The key cannot:
+     without it the profiles lack the group ("doesn't match the entitlements file's value for … application-groups");
+   - **a device**: automatic signing archives for development first and wants a device of the team ("Your team has no devices"). The Mac mini
+     itself is one (Devices → "+", platform macOS, its Provisioning UDID from `system_profiler SPHardwareDataType`): an Apple silicon Mac counts for
+     iOS profiles. (`CODE_SIGN_IDENTITY="Apple Distribution"` with automatic signing is refused as "conflicting provisioning settings".)
+3. **The app in App Store Connect**: Apps → "+" → New App: iOS, the name (unique in the whole store – when "MatPhoto" is taken, e.g.
+   "MatPhoto – Fotos"; the home screen still says MatPhoto), primary language German, bundle ID `info.schmoldt.matphoto`, SKU e.g. `matphoto-ios`,
+   full access.
+4. **A team key of the App Store Connect API**: Users and Access → Integrations → App Store Connect API (the first time: request access, agreeing to
+   its terms) → Team Keys → "+", role **Admin** (it makes the certificates, registers the share extension and makes the profiles). The `.p8` downloads only once (Brave keeps it as
+   an unconfirmed `….tmp` in Downloads until "Keep" is clicked: that file is the key). It goes onto the Mac and nowhere else (not into the repo, a
+   log or a chat), from the PC:
 
    ```powershell
    scp $HOME\Downloads\AuthKey_XXXXXXXXXX.p8 mac-mini:.appstoreconnect/private_keys/
    ```
 
-4. **`~/.appstoreconnect/matmobile.env` on the Mac** – ids, no secret (the Team ID: developer.apple.com → Account → Membership; the Issuer ID: above the
+5. **`~/.appstoreconnect/matmobile.env` on the Mac** – ids, no secret (the Team ID: developer.apple.com → Account → Membership; the Issuer ID: above the
    list of keys):
 
    ```
    TEAM_ID=XXXXXXXXXX
    ASC_ISSUER_ID=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+   ASC_KEY_ID=XXXXXXXXXX
    ```
 
-5. **TestFlight** on the iPhone (App Store). The holder of the account is an internal tester of every build; others: App Store Connect → the app →
+6. **TestFlight** on the iPhone (App Store). The holder of the account is an internal tester of every build; others: App Store Connect → the app →
    TestFlight → Internal Testing (people of the team) or External Testing (anybody with a link, after a short Beta App Review).
 
 ## Every upload
