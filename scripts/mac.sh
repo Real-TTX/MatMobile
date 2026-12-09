@@ -1,6 +1,6 @@
 #!/bin/bash
 # From the PC (Git Bash): copies this folder to the Mac (MAC_HOST, default mac-mini) and runs scripts/build.sh there with the same arguments.
-#   scripts/mac.sh test
+#   scripts/mac.sh test                  (APP=ThixDo scripts/mac.sh test: ThixDo)
 #   MATPHOTO_SERVER=http://… MATPHOTO_TOKEN=mpa_… scripts/mac.sh screenshots
 #   scripts/mac.sh archive | testflight   MatPhoto in Release: checked, or signed and uploaded to TestFlight (docs/RELEASE.md)
 #   scripts/mac.sh fetch-screenshots     copies build/screenshots of the Mac into build/screenshots here
@@ -22,7 +22,7 @@ tar --exclude=./.git --exclude=./build --exclude='*.xcodeproj' --exclude=.DS_Sto
 
 env_vars=""
 # every MATPHOTO_* (the test MatPhoto, the test NAS, …), the simulator and the language of the screenshots
-for name in $(compgen -v | grep -E '^(MATPHOTO_|SCREENSHOT_|SIM_UDID$|SIM_KEEP$|LAUNCH_ARGS$)'); do
+for name in $(compgen -v | grep -E '^(MATPHOTO_|THIXDO_|SCREENSHOT_|SIM_UDID$|SIM_KEEP$|LAUNCH_ARGS$|APP$|TEST_ONLY$)'); do
   if [ -n "${!name:-}" ]; then
     env_vars+="$name=$(printf '%q' "${!name}") "
   fi
