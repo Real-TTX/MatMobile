@@ -65,6 +65,30 @@ public struct MultipartBody: Sendable {
             try handle.write(contentsOf: data)
         }
 
+        /// The content of a file as the file part, read a piece at a time (4 MB, each piece released at once: a video of gigabytes never fills
+        /// the memory); answers the number of bytes.
+        @discardableResult
+        public func append(contentsOf file: URL) throws -> Int64 {
+            let input = try FileHandle(forReadingFrom: file)
+            defer { try? input.close() }
+            var total: Int64 = 0
+            while true {
+                let done: Bool = try autoreleasepool {
+                    guard let piece = try input.read(upToCount: 4 * 1024 * 1024), !piece.isEmpty else {
+                        return true
+                    }
+
+                    try handle.write(contentsOf: piece)
+                    total += Int64(piece.count)
+                    return false
+                }
+
+                if done {
+                    return total
+                }
+            }
+        }
+
         /// Writes the end; answers the length of the body.
         @discardableResult
         public func finish() throws -> Int64 {
