@@ -70,6 +70,17 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   `NASError` reads SMBClient's English NT-status sentences. `BackupScheduler`: BGAppRefresh, BGProcessing, and "Back up now" as a
   `BGContinuedProcessingTask` (iOS 26, `…backup.continued.<id>`, registered right before it is submitted; progress = units × 100). A notification after a
   run in the background that uploaded (`BackupTargets.notify`).
+- **Rejected** (MatPhoto `docs/INBOX-RULES.md`, step 1: "Abgelehnt" = a throwaway photo, not kept): `Media.isRejected` = `marks.flag == "reject"`;
+  `marks.rejectedAt` (MatPhoto's moment of the rejection, its timer counts from it; nil from an older MatPhoto or for a reject of Lightroom) is decoded
+  and sent back by `PUT …/marks` only while the flag stays `reject` (`Marks.encode`; `setRejected` leaves the new moment to MatPhoto); `Library.rejectedTrashDays`
+  (0 = off, nil = an older MatPhoto). Rejected photos leave the memories: `LibraryIndex.sections` (the timeline) and `favorites` leave them out
+  (`LibraryIndex.rejected` has them, newest first), the covers of albums and lists skip them, Explore's cards and a person's photos are filtered on the
+  device too (`LibraryIndex.memories`: an older MatPhoto still sends them; a photo rejected meanwhile goes at once). Albums and lists show them dimmed
+  (`PhotoBrowser(dimRejected:)`, `ThumbnailTile`); `RejectedToggle` ("Hide rejected", `@AppStorage albums.hideRejected`, one setting for every album and
+  list) only where the grid has a rejected photo; a smart list filtered by flag reject shows them as they are. "Reject" / "Undo rejection" (`RejectButton`)
+  in the context menu of every tile and the viewer's "…" menu, a thumbs-down in the viewer's bar (an Editor). `RejectedView` (Settings › Libraries,
+  below the trash): the rejected photos of the libraries shown from the index on the device (not `explore/media?scope=rejected`: the app has every
+  photo), what MatPhoto's timer does (`RejectedTimer.lines`), "Move all to the trash" (asks first; `media/trash` of the photos of writable libraries).
 - `ShareExtension`: uploads in the foreground with progress (no background session) into a MatPhoto chosen among the connections; album remembered.
 - Views of the device backup (`DeviceBackupViews.swift`): `DeviceNameSection`, `WaitingRow` + `SortBackupSheet` (`backup/sort` → `ImportRunView`),
   `AlbumSelectionView` (albums and smart albums of Photos); the backup page shows "Waiting in MatPhoto" per MatPhoto target (`refreshDevices`).
