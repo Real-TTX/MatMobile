@@ -7,7 +7,7 @@ Guidance for working in this repository. Keep it in sync with the code.
 The iOS apps of the Mat family (native SwiftUI, iOS 17+). Each app talks to its server of the family through the server's API for apps with a token of the
 device sign-in; nothing here has its own backend. Shared code is the Swift package **MatKit** (`Packages/MatKit`): `MatServer` (addresses), `MatClient`
 (HTTP: get/post/put/call/delete, `MatAPIError` from `{ "message", "field" }`), `DeviceSignIn` (`device/start` + `device/poll`, RFC 8628 in short),
-`KeychainStore`, `MultipartBody` (+ streaming `Writer`), `MatTheme`. MatKit has no UIKit and no localisation (the apps say its errors in their language).
+`KeychainStore`, `MultipartBody` (+ streaming `Writer`), `MatTheme` (`orchid` #b81f8a only as a FILL with white on it; `orchidText` for text, symbols and the tint – #7d0e5c light, #ff9ad8 dark: readable on the glass of iOS 26; the asset AccentColor the same, the launch screen `LaunchBackground` #b81f8a). MatKit has no UIKit and no localisation (the apps say its errors in their language).
 
 ### MatPhoto (`Apps/MatPhoto`)
 
