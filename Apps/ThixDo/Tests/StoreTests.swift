@@ -129,9 +129,12 @@ final class CloudStoreTests: XCTestCase {
         let store = store()
         await store.sync()
         XCTAssertEqual(store.state, .ok)
-        XCTAssertEqual(store.data.projects.values.filter(\.isInbox).count, 1)
+        XCTAssertEqual(store.data.projects.values.filter(\.isInbox).map(\.id), ["inbox"])
+        XCTAssertEqual(store.data.inbox?.id, "inbox")
+        XCTAssertEqual(store.data.inbox?.name, "Eingang")
         XCTAssertNotNil(store.data.settings)
         XCTAssertEqual(cloud.all("projects").count, 1)
+        XCTAssertEqual(cloud.record("projects", "inbox")?["isInbox"], true)
         XCTAssertNotNil(cloud.record("settings", "settings"))
 
         // a second device sees them and makes none
@@ -139,6 +142,54 @@ final class CloudStoreTests: XCTestCase {
         await other.sync()
         XCTAssertEqual(other.data.projects.count, 1)
         XCTAssertEqual(cloud.all("projects").count, 1)
+    }
+
+    func testTwoDevicesStartingTheListAtOnceWriteTheSameInbox() async throws {
+        let store = store()
+        // the other device read the empty cloud too and pushes its inbox right before this one
+        let cloud = self.cloud!
+        let theirs = DoProject.new(name: "Eingang", isInbox: true, sortOrder: 0, by: "ANNA-PC", now: Date().addingTimeInterval(-1)).json
+        cloud.beforePush = { cloud.put("projects", DoProject.inboxID, theirs, updatedAt: Date().addingTimeInterval(-1)) }
+        await store.sync()
+        XCTAssertEqual(store.state, .ok)
+        XCTAssertEqual(cloud.all("projects").count, 1)
+        XCTAssertEqual(store.data.projects.count, 1)
+        XCTAssertEqual(store.data.inbox?.id, "inbox")
+        let id = try XCTUnwrap(store.quickAdd("Milch kaufen"))
+        await store.sync()
+        XCTAssertEqual(cloud.record("tasks", id)?["projectId"], "inbox")
+    }
+
+    func testAnotherInboxGivesItsTasksToTheInboxAndGoes() async throws {
+        // an older client wrote an inbox of its own, with a task (in a section of it)
+        var legacy = DoProject.new(name: "Eingang", sortOrder: 0, by: "OLD-PC")
+        legacy.fields["isInbox"] = true
+        legacy.sections = [DoSection(id: "s1", name: "Später", sortOrder: 0)]
+        var task = DoTask.new(content: "Altes Ding", projectId: legacy.id, by: "OLD-PC")
+        task.sectionId = "s1"
+        cloud.put("projects", legacy.id, legacy.json)
+        cloud.put("tasks", task.id, task.json)
+
+        let store = store()
+        await store.sync()
+        XCTAssertEqual(store.state, .ok)
+        XCTAssertEqual(store.data.projects.keys.sorted(), ["inbox"])
+        XCTAssertEqual(store.data.tasks[task.id]?.projectId, "inbox")
+        XCTAssertNil(store.data.tasks[task.id]?.sectionId)
+        XCTAssertEqual(cloud.record("tasks", task.id)?["projectId"], "inbox")
+        XCTAssertTrue(cloud.item("projects", legacy.id)?.isDeleted == true)
+        XCTAssertEqual(cloud.all("projects").count, 1)
+        XCTAssertEqual(store.pending, 0)
+    }
+
+    func testAMatDoInboxKeepsMatDosNumber() {
+        var data = ListData()
+        var inbox = DoProject.new(name: "Inbox", isInbox: true, sortOrder: 0, by: "server")
+        inbox.fields["id"] = "2"
+        data.projects["2"] = inbox
+        XCTAssertEqual(data.inbox?.id, "2")
+        XCTAssertTrue(data.adoptStrayInboxes(device: "iPhone").projects.isEmpty)
+        XCTAssertNotNil(data.projects["2"])
     }
 
     func testQuickAddGoesUpWithItsLabelAndCheckOffsComeDown() async throws {

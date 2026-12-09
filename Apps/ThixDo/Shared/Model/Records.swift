@@ -140,9 +140,13 @@ struct DoProject: Record, Identifiable {
         set { fields["sections"] = .array(newValue.map { .object($0.fields) }) }
     }
 
+    /// The fixed id of the inbox of a ThixCloud (and folder) list (FORMAT.md): two devices that start a new list at once write the same record.
+    static let inboxID = "inbox"
+
+    /// A new project; the inbox of a ThixCloud list has the id `inbox`.
     static func new(name: String, color: String = "#808080", isInbox: Bool = false, sortOrder: Int, by device: String, now: Date = Date()) -> DoProject {
         DoProject(fields: [
-            "id": .string(Format.newID()), "revision": 1, "updatedAt": .string(ISODate.format(now)), "updatedBy": .string(device),
+            "id": .string(isInbox ? inboxID : Format.newID()), "revision": 1, "updatedAt": .string(ISODate.format(now)), "updatedBy": .string(device),
             "name": .string(name), "color": .string(color), "parentId": .null, "isInbox": .bool(isInbox), "isFavorite": false, "isArchived": false,
             "sortOrder": .int(Int64(sortOrder)), "sections": .array([]), "teamId": .null, "teamName": .null, "formatVersion": .int(Int64(Format.version)),
         ])

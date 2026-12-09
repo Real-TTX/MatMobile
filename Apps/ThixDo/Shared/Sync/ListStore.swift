@@ -463,12 +463,19 @@ final class ListStore {
         try await push(client)
     }
 
-    /// A new ThixCloud list gets its inbox and the keywords of a new MatDo account – once the cloud was read (an empty list), never twice.
+    /// A ThixCloud list has its inbox `inbox` (FORMAT.md) and the keywords of a new MatDo account – made once the cloud was read without them (two devices
+    /// that do it at once write the same record); another project with `isInbox` gives its tasks to `inbox` and goes.
     private func ensureBasics() {
-        if snapshot.data.inbox == nil {
+        if snapshot.data.projects[DoProject.inboxID] == nil {
             let inbox = DoProject.new(name: "Eingang", isInbox: true, sortOrder: 0, by: device, now: now())
             snapshot.data.projects[inbox.id] = inbox
             snapshot.dirty[ListSnapshot.key("projects", inbox.id)] = now()
+        }
+
+        let adopted = snapshot.data.adoptStrayInboxes(now: now(), device: device)
+        dirty("tasks", adopted.tasks)
+        for project in adopted.projects {
+            snapshot.dirty[ListSnapshot.key("projects", project)] = now()
         }
 
         if snapshot.data.settings == nil {

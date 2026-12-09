@@ -110,8 +110,10 @@ The task app of the Thix family, the phone sister of MatDo and of ThixDo on the 
   the live marks ask `POST parse` 350 ms after typing and fall back to the local parser. Feed: `changes?since=`, `full: true` replaces everything, else the
   newer revision wins, `deleted` removes. **ThixCloud**: items of app `do` (`projects`, `labels`, `tasks`, `settings`; `libraries` only kept): pull
   (`allChanges`), then push the dirty items; an item changed here and there is merged on the pull; a push that lost gets `current`, is merged against its
-  base and pushed again with an `updatedAt` after the winner's; a delete is a tombstone. A new list gets its inbox ("Eingang") and MatDo's default keywords
-  once the cloud was read empty (`ensureBasics`; should two devices do it at once, the oldest inbox counts). Live while in front: MatDo `events` (SSE) + every
+  base and pushed again with an `updatedAt` after the winner's; a delete is a tombstone. The inbox of a ThixCloud list has the fixed id `inbox`
+  (FORMAT.md; stored name "Eingang", shown in the language of the app): made, with MatDo's default keywords, once the cloud was read without them
+  (`ensureBasics`; two devices that do it at once write the same record); another project with `isInbox` (by hand, an older client) gives its tasks to
+  `inbox` – without their sections – and goes (`ListData.adoptStrayInboxes`). A MatDo list keeps MatDo's inbox (its number). Live while in front: MatDo `events` (SSE) + every
   30 s, the cloud's long poll; at the start, on returning to the app, by pull to refresh and after every change.
 - **Views** (`App/Views`): tabs Heute (overdue with "Auf heute verschieben" + today) · Demnächst (14 days) · Eingang · Projekte (projects with sections,
   sub-tasks indented and foldable, labels, filters, Erledigt) · Suche (text + filter chips: priority, date, label, project, completed); the list switcher at the

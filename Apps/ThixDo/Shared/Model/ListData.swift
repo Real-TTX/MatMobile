@@ -49,9 +49,33 @@ struct ListData: Codable, Equatable, Sendable {
     var tasks: [String: DoTask] = [:]
     var settings: DoSettings?
 
-    /// The inbox (the oldest one, should two devices have made one each).
+    /// The inbox: the project `inbox` of a ThixCloud list, else the one with `isInbox` (MatDo's, with its number).
     var inbox: DoProject? {
-        projects.values.filter(\.isInbox).min { ($0.sortOrder, $0.id) < ($1.sortOrder, $1.id) }
+        projects[DoProject.inboxID] ?? projects.values.filter(\.isInbox).min { ($0.sortOrder, $0.id) < ($1.sortOrder, $1.id) }
+    }
+
+    /// A ThixCloud list keeps the project `inbox` (FORMAT.md): another project with `isInbox` (written by hand or by an older client) gives its tasks to it –
+    /// they lose its sections – and goes. Answers the ids of the tasks moved and of the projects removed.
+    mutating func adoptStrayInboxes(now: Date = Date(), device: String) -> (tasks: [String], projects: [String]) {
+        guard projects[DoProject.inboxID] != nil else {
+            return ([], [])
+        }
+
+        let strays = projects.values.filter { $0.isInbox && $0.id != DoProject.inboxID }.map(\.id)
+        var moved: [String] = []
+        for stray in strays {
+            for (key, var task) in tasks where task.projectId == stray {
+                task.projectId = DoProject.inboxID
+                task.sectionId = nil
+                task.stamp(by: device, at: now)
+                tasks[key] = task
+                moved.append(key)
+            }
+
+            projects.removeValue(forKey: stray)
+        }
+
+        return (moved, strays)
     }
 
     /// The sub-tasks of a task, any depth.
