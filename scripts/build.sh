@@ -7,6 +7,8 @@
 #   scripts/build.sh screenshots   the UI tests walking through every screen; PNGs in build/screenshots
 #                                  (MATPHOTO_SERVER + MATPHOTO_TOKEN for the walk through a real MatPhoto;
 #                                  SCREENSHOT_ONLY=test3Scrubber runs one test of ScreenshotTests)
+#   scripts/build.sh archive       MatPhoto as it ships: an unsigned Release archive and a look at it (scripts/testflight.sh)
+#   scripts/build.sh testflight    the same signed and uploaded to TestFlight (docs/RELEASE.md)
 # SIM_UDID picks a simulator; else build and run take the newest iPhone Pro (the one a person tries the app on), test and
 # screenshots the newest iPhone Pro Max – and shut it down again when they booted it (SIM_KEEP=1 keeps it running).
 set -euo pipefail
@@ -104,6 +106,9 @@ case "${1:-test}" in
       xcode -scheme MatPhotoScreenshots -destination "id=$udid" -resultBundlePath build/screenshots.xcresult \
         ${SCREENSHOT_ONLY:+-only-testing:MatPhotoUITests/ScreenshotTests/$SCREENSHOT_ONLY} test
     ls build/screenshots
+    ;;
+  archive|testflight)
+    bash scripts/testflight.sh "$1"
     ;;
   *)
     echo "unknown: $1" >&2

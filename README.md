@@ -77,7 +77,8 @@ Trying the app yourself in the simulator: `MATPHOTO_SERVER=http://… MATPHOTO_T
 the two it starts at the sign-in). Simulator.app (from Xcode 27 on DeviceHub) opens on the Mac's screen – a user must be signed in there; from Windows you see and use it through
 Screen Sharing, which is VNC (`mac-mini:5900`, e.g. with RealVNC Viewer: `winget install RealVNC.VNCViewer`, signed in with the Mac's account).
 
-TestFlight: `scripts/testflight.sh` on the Mac (see the head of the script for the API key of App Store Connect it needs).
+TestFlight: `scripts/mac.sh archive` checks MatPhoto as it ships (Release, unsigned), `scripts/mac.sh testflight` signs and uploads it – the account,
+the API key of App Store Connect and every step: [docs/RELEASE.md](docs/RELEASE.md).
 
 | | |
 |---|---|

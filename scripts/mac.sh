@@ -2,6 +2,7 @@
 # From the PC (Git Bash): copies this folder to the Mac (MAC_HOST, default mac-mini) and runs scripts/build.sh there with the same arguments.
 #   scripts/mac.sh test
 #   MATPHOTO_SERVER=http://… MATPHOTO_TOKEN=mpa_… scripts/mac.sh screenshots
+#   scripts/mac.sh archive | testflight   MatPhoto in Release: checked, or signed and uploaded to TestFlight (docs/RELEASE.md)
 #   scripts/mac.sh fetch-screenshots     copies build/screenshots of the Mac into build/screenshots here
 set -euo pipefail
 cd "$(dirname "$0")/.."
