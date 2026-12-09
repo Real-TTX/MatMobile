@@ -1,11 +1,11 @@
 #!/bin/bash
-# Runs on the Mac (from the PC: scripts/mac.sh archive | testflight): MatPhoto as it ships, in Release.
+# Runs on the Mac (from the PC: [APP=ThixDo] scripts/mac.sh archive | testflight): the app (APP, default MatPhoto) as it ships, in Release.
 #   archive      an unsigned Release archive and a look at what it holds (the privacy manifests, one build number, no DEBUG hook):
 #                needs no account – run it before an upload, and after a change of project.yml
 #   testflight   the same signed (automatic signing through the API key of App Store Connect, no certificate by hand) and uploaded
 #                to TestFlight; App Store Connect takes some 5–15 minutes before the build shows in TestFlight
 # Needs once for testflight (docs/RELEASE.md):
-#   - the Apple Developer Program; the app in App Store Connect with the bundle ID info.schmoldt.matphoto
+#   - the Apple Developer Program; the app in App Store Connect with its bundle ID (info.schmoldt.matphoto, info.schmoldt.thixdo)
 #   - a team key of the App Store Connect API (Users and Access → Integrations → App Store Connect API, role Admin: it makes the
 #     certificates and registers the identifiers) as ~/.appstoreconnect/private_keys/AuthKey_<KEYID>.p8 – only there (chmod 600), never in the repo, a log or a chat
 #   - ~/.appstoreconnect/matmobile.env with TEAM_ID=… and ASC_ISSUER_ID=… (ASC_KEY_ID only with two keys there): ids, no secret
@@ -14,12 +14,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 export PATH="$HOME/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 mode=${1:-testflight}
+app=${APP:-MatPhoto}
 asc=~/.appstoreconnect
 
 case "$mode" in archive|testflight) ;; *) echo "unknown: $mode (archive or testflight)" >&2; exit 2 ;; esac
 command -v xcodegen >/dev/null || { echo "xcodegen is missing: brew install xcodegen (or its release in ~/bin)" >&2; exit 1; }
-icon=Apps/MatPhoto/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
-[ -f "$icon" ] || { echo "$icon is missing: it is ThixPhoto's branding/png/thixphoto-ios-1024.png (the mark of the photo family)" >&2; exit 1; }
+icon=Apps/$app/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+[ -f "$icon" ] || { echo "$icon is missing (CLAUDE.md: the icon of $app)" >&2; exit 1; }
 
 stamp=$(date -u +%Y%m%d%H%M)
 build=${BUILD_NUMBER:-${stamp:0:8}.$((10#${stamp:8:4}))}
@@ -60,10 +61,10 @@ build_keychain() {
 }
 
 xcodegen generate --quiet
-rm -rf build/MatPhoto.xcarchive build/export
+rm -rf build/$app.xcarchive build/export
 mkdir -p build
-archive=(-project MatMobile.xcodeproj -scheme MatPhoto -configuration Release -destination 'generic/platform=iOS'
-         -derivedDataPath build/dd-release -archivePath build/MatPhoto.xcarchive CURRENT_PROJECT_VERSION="$build")
+archive=(-project MatMobile.xcodeproj -scheme "$app" -configuration Release -destination 'generic/platform=iOS'
+         -derivedDataPath build/dd-release -archivePath build/$app.xcarchive CURRENT_PROJECT_VERSION="$build")
 
 if [ "$mode" = archive ]; then
   run build/archive.log archive "${archive[@]}" CODE_SIGNING_ALLOWED=NO
@@ -87,27 +88,32 @@ else
   run build/archive.log archive "${archive[@]}" DEVELOPMENT_TEAM="$TEAM_ID" "${auth[@]}"
 fi
 
-# what ships: both bundles with their privacy manifest, one build number, none of the DEBUG hooks of the tests
-app=build/MatPhoto.xcarchive/Products/Applications/MatPhoto.app
-appex=$app/PlugIns/MatPhotoShare.appex
-for bundle in "$app" "$appex"; do
+
+# what ships: every bundle with its privacy manifest, one build number, none of the DEBUG hooks of the tests
+main=build/$app.xcarchive/Products/Applications/$app.app
+bundles=("$main")
+case "$app" in
+  MatPhoto) bundles+=("$main/PlugIns/MatPhotoShare.appex"); hooks='MATPHOTO_(TOKEN|SERVER|RESET)' ;;
+  ThixDo) hooks='THIXDO_(MATDO_TOKEN|MATDO_SERVER|CLOUD_TOKEN|DEMO|RESET)|demo\.thixdo\.invalid' ;;
+esac
+for bundle in "${bundles[@]}"; do
   [ -f "$bundle/PrivacyInfo.xcprivacy" ] || { echo "no PrivacyInfo.xcprivacy in $bundle" >&2; exit 1; }
   plutil -lint -s "$bundle/PrivacyInfo.xcprivacy"
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$bundle/Info.plist")" = "$build" ] || { echo "$bundle is not build $build" >&2; exit 1; }
 done
-if strings "$app/MatPhoto" | grep -qE 'MATPHOTO_(TOKEN|SERVER|RESET)'; then
-  echo "the Release binary reads the test variables MATPHOTO_*: a DEBUG hook outside #if DEBUG" >&2; exit 1
+if strings "$main/$app" | grep -qE "$hooks"; then
+  echo "the Release binary reads the test variables of $app: a DEBUG hook outside #if DEBUG" >&2; exit 1
 fi
-version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")
+version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$main/Info.plist")
 
 if [ "$mode" = archive ]; then
-  echo "archive of MatPhoto $version ($build) is fine – unsigned, not uploaded"
+  echo "archive of $app $version ($build) is fine – unsigned, not uploaded"
   exit 0
 fi
 
 sed "s/TEAM_ID/$TEAM_ID/" scripts/ExportOptions.plist > build/ExportOptions.plist
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kc_pw" "$kc" >/dev/null 2>&1 || true
-run build/upload.log -exportArchive -archivePath build/MatPhoto.xcarchive -exportOptionsPlist build/ExportOptions.plist \
+run build/upload.log -exportArchive -archivePath build/$app.xcarchive -exportOptionsPlist build/ExportOptions.plist \
   -exportPath build/export "${auth[@]}"
 grep -E 'Upload succeeded|Uploaded|EXPORT SUCCEEDED' build/upload.log | sort -u || true
-echo "uploaded MatPhoto $version ($build) – in TestFlight once App Store Connect has processed it (some 5–15 minutes)"
+echo "uploaded $app $version ($build) – in TestFlight once App Store Connect has processed it (some 5–15 minutes)"

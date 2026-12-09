@@ -12,6 +12,13 @@ public enum MatTheme {
     /// #7d0e5c on light (10:1 on white), a light pink #ff9ad8 on dark (11:1 on black). On the glass of iOS 26 (tab bar, toolbars, sheets) the
     /// photos shine through: #b81f8a alone was hard to read there, in dark mode above all.
     public static let orchidText = Color(light: 0x7D0E5C, dark: 0xFF9AD8)
+
+    /// The accent of the task family (MatDo, ThixDo) as a FILL: MatDo's red #d03d33 with white on it (4.6:1) – the add button, a badge.
+    public static let doRed = Color(hex: 0xD03D33)
+
+    /// The red for TEXT, symbols and the tint: #a8261e on light (7.2:1 on white), #ff8f85 on dark (8.3:1 on black) – readable on the glass of iOS 26,
+    /// where #d03d33 alone was too weak on dark.
+    public static let doRedText = Color(light: 0xA8261E, dark: 0xFF8F85)
 }
 
 public extension Color {

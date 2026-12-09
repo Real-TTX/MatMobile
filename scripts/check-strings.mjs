@@ -1,10 +1,11 @@
-// The texts of the MatPhoto code (Text, Button, Label, String(localized:) …) that have no German translation; an interpolation matches any format
-// specifier of the key (%lld, %@). Run before a commit: node scripts/check-strings.mjs [Apps/MatPhoto]
+// The texts of the code of the apps (Text, Button, Label, String(localized:) …) that have no German translation; an interpolation matches any format
+// specifier of the key (%lld, %@). Run before a commit: node scripts/check-strings.mjs [Apps/MatPhoto] (without an argument: every app)
 import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = process.argv[2] ?? join(dirname(fileURLToPath(import.meta.url)), '..', 'Apps', 'MatPhoto');
+const apps = join(dirname(fileURLToPath(import.meta.url)), '..', 'Apps');
+const roots = process.argv[2] ? [process.argv[2]] : readdirSync(apps).map((name) => join(apps, name)).filter((path) => statSync(path).isDirectory());
 
 function keysOf(file) {
   const keys = new Set();
@@ -44,11 +45,13 @@ function toPattern(literal) {
 }
 
 let missing = 0;
+for (const root of roots) {
 for (const [folder, tables] of [
   ['App', ['Resources/de.lproj/Localizable.strings', 'Resources/de.lproj/Localizable.stringsdict']],
   ['Shared', ['Resources/de.lproj/Localizable.strings', 'Resources/de.lproj/Localizable.stringsdict']],
   ['ShareExtension', ['ShareExtension/de.lproj/Localizable.strings', 'ShareExtension/de.lproj/Localizable.stringsdict']],
 ]) {
+  if (!existsSync(join(root, folder))) continue;
   const keys = [...tables.map((t) => [...keysOf(join(root, t))]).flat()];
   const seen = new Set();
   for (const file of swiftFiles(join(root, folder))) {
@@ -61,9 +64,10 @@ for (const [folder, tables] of [
       if (!keys.some((k) => pattern.test(k))) {
         missing++;
         const line = text.slice(0, m.index).split('\n').length;
-        console.log(`${file.slice(root.length + 1)}:${line}: ${literal}`);
+        console.log(`${relative(process.cwd(), file)}:${line}: ${literal}`);
       }
     }
   }
+}
 }
 console.log(`${missing} without German (placeholders such as photo.example.com may be meant)`);
