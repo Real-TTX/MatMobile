@@ -130,6 +130,8 @@ final class ScreenshotTests: XCTestCase {
             sleep(1)
         }
 
+        app.swipeUp()
+        sleep(1)
         let completed = app.descendants(matching: .any).matching(identifier: "completed").firstMatch
         if completed.waitForExistence(timeout: 3) {
             completed.tap()

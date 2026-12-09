@@ -76,6 +76,10 @@ case "${1:-test}" in
     udid=$(simulator "Pro Max")
     shut_down_after "$udid"
     (cd Packages/MatKit && swift test 2>&1 | tail -5)
+    # the test servers of the app go to its unit tests too (ThixDo: LiveMatDoTests)
+    for name in $(compgen -v | grep -E "^$prefix"); do
+      export "TEST_RUNNER_$name=${!name}"
+    done
     xcode -scheme "$app" -destination "id=$udid" ${TEST_ONLY:+-only-testing:${app}Tests/$TEST_ONLY} test
     ;;
   run)

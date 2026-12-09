@@ -336,9 +336,19 @@ final class RecurrenceTests: XCTestCase {
     }
 
     func testDescribe() {
-        XCTAssertEqual(RecurrenceText.describe("w:1:1", locale: Locale(identifier: "en")), "Every Monday")
-        XCTAssertEqual(RecurrenceText.describe("w:1:1,4", locale: Locale(identifier: "en")), "Every Monday and Thursday")
-        XCTAssertEqual(RecurrenceText.describe("m:1:1x1", locale: Locale(identifier: "en")), "Every first Monday of the month")
+        // the words follow the language the tests run in (that of the simulator), the days the locale given – MatDo's texts
+        if Bundle.main.preferredLocalizations.first == "de" {
+            let de = Locale(identifier: "de")
+            XCTAssertEqual(RecurrenceText.describe("w:1:1", locale: de), "Jeden Montag")
+            XCTAssertEqual(RecurrenceText.describe("w:1:1,3,5", locale: de), "Jeden Montag, Mittwoch und Freitag")
+            XCTAssertEqual(RecurrenceText.describe("m:1:Lx5", locale: de), "Jeden letzten Freitag im Monat")
+            XCTAssertEqual(RecurrenceText.describe("m:1:L", locale: de), "Jeden Monat am letzten Tag")
+        } else {
+            let en = Locale(identifier: "en")
+            XCTAssertEqual(RecurrenceText.describe("w:1:1", locale: en), "Every Monday")
+            XCTAssertEqual(RecurrenceText.describe("w:1:1,4", locale: en), "Every Monday and Thursday")
+            XCTAssertEqual(RecurrenceText.describe("m:1:1x1", locale: en), "Every first Monday of the month")
+        }
     }
 
     func testDaysAreCountedLikeDotNet() {

@@ -7,7 +7,7 @@ Guidance for working in this repository. Keep it in sync with the code.
 The iOS apps of the Mat family (native SwiftUI, iOS 17+). Each app talks to its server of the family through the server's API for apps with a token of the
 device sign-in; nothing here has its own backend. Shared code is the Swift package **MatKit** (`Packages/MatKit`): `MatServer` (addresses), `MatClient`
 (HTTP: get/post/put/call/delete, `MatAPIError` from `{ "message", "field" }`), `DeviceSignIn` (`device/start` + `device/poll`, RFC 8628 in short),
-`KeychainStore`, `MultipartBody` (+ streaming `Writer`), `MatTheme` (`orchid` #b81f8a only as a FILL with white on it; `orchidText` for text, symbols and the tint – #7d0e5c light, #ff9ad8 dark: readable on the glass of iOS 26; the asset AccentColor the same, the launch screen `LaunchBackground` #b81f8a). MatKit has no UIKit and no localisation (the apps say its errors in their language).
+`KeychainStore`, `MultipartBody` (+ streaming `Writer`), `MatTheme` (`orchid` #b81f8a only as a FILL with white on it; `orchidText` for text, symbols and the tint – #7d0e5c light, #ff9ad8 dark: readable on the glass of iOS 26; the asset AccentColor the same, the launch screen `LaunchBackground` #b81f8a; the task family: `doRed` #d03d33 as a fill, `doRedText` #a8261e light / #ff8f85 dark), `JSONValue` (any JSON kept as it came: unknown fields survive, whole numbers stay `Int64` – MatDo's revisions are ticks –, `null` is written, for a `PATCH`), `ISODate` (moments of .NET with seven digits of a second), and **`MatCloudClient`** – MatCloud's protocol for an app without a module of its own (MatCloud `src/MatCloud.Contract`, `docs/CONTRACT.md`): the sign-in in the browser for ONE app (`startLink` → `code` + `verificationUrl`, `waitForLink` polls `link/poll` until `Approved`/`Denied`/`Expired`), `account`, `logout`, the general sync (`changes`/`allChanges` – `latest` is the revision of the last item of a set –, `wait` (long poll ≤ 30 s), `push` cut into batches of ≤ 200 items and ≤ 24 MB, data over 2,000,000 characters left out), every request with `X-MatCloud-Protocol: 1` and the user agent `<App>/<version> (ios)`. MatKit has no UIKit and no localisation (the apps say its errors in their language).
 
 ### MatPhoto (`Apps/MatPhoto`)
 
@@ -79,6 +79,55 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   Add every new key to both German files that need it; never `Text(flag ? "a" : "b")` (ambiguous: `String(localized:)` in both branches). The same English word in two meanings
   needs two keys ("Share" = Teilen, "Shared folder" = Freigabe).
 
+### ThixDo (`Apps/ThixDo`)
+
+The task app of the Thix family, the phone sister of MatDo and of ThixDo on the desktop. The shared docs are ThixDo's `docs/CONCEPT.md`, `FORMAT.md`
+(the records = cloud items = MatDo's bodies) and `MATDO-API.md` (MatDo's `/api/apps/v1`; MatDo `docs/APP-API.md`). Bundle `info.schmoldt.thixdo`, app group
+`group.info.schmoldt.thixdo`, MatCloud app id `do` (contract 1.26.0, branch `register-thixdo` of MatCloud), MatDo client `thixdo-ios`. No extension.
+
+- **Connections** (`Shared/Account.swift`): kind `matcloud` (one list per cloud account; the address defaults to https://cloud.thixapps.de and may be another
+  cloud) or `matdo` (a server). Name, address and account in the app group's defaults; the token in the keychain (`token.<id>`, the app group as access
+  group); never a secret in anything that syncs. `Connections.deviceName` (Settings › This device) is `updatedBy` of what this iPhone saves.
+- **Records** (`Shared/Model`): `DoProject`, `DoLabel`, `DoTask`, `DoSettings` keep the JSON they came as (`fields: [String: JSONValue]`) and read it
+  through typed properties – a newer client's fields survive; `formatVersion` above 1 = shown, not changed. `LocalDate`/`LocalTime` are the floating days and
+  times of MatDo, pure arithmetic (`dayNumber` as .NET's). `ListData` = a list (projects, labels, tasks, settings) with MatDo's rules of a check-off
+  (`TaskService.CompleteAsync`: a repeating task moves on with its deadline, opens its sub-tasks, is completed past its end; every check-off a `completions`
+  entry, newest first, 100 at most), reopen (the newest one back), delete and move (sub-tasks along), `setDue` (none clears time and repetition).
+  `Merge.merge(base:mine:theirs:)` = CONCEPT.md › Conflicts (what this save changed against its base wins, the rest from the newer version, `comments`/
+  `completions` by their ids).
+- **Parser** (`Shared/Parsing`): `QuickAddParser` and `Recurrence` are PORTS of MatDo's `Services/Parsing/QuickAddParser.cs` and `Services/Recurrence.cs`
+  (change all three: MatDo, ThixDo desktop `ThixDo.Core/Parsing`, here). The patterns are MatDo's, written as .NET patterns: `NetRegex` gives the groups that
+  share a name in .NET (`bang`, `wdows`, `mday` …) names of their own for ICU and reads them back as one; positions are UTF-16 offsets as in C#.
+  `Tests/QuickAddParserTests.swift` carries MatDo's `QuickAddParserTests` and `RecurrenceTests` with the same expected results (Monday 19 Oct 2026, 10:00).
+  `RecurrenceText` = MatDo's `Recurrence.Describe` (its texts `Recurrence.*` as keys), `DayText` the dates in words.
+- **Store** (`Shared/Sync/ListStore.swift`, one per connection, all of them loaded): a snapshot in Application Support/Lists/<id>.json (`ListSnapshot`:
+  the records; MatDo: cursor, queue, `idMap`, `me`; ThixCloud: `latest`, `bases`, `dirty`). Every change is made locally at once (it works offline) and then
+  synced. **MatDo**: the queue of calls (`PendingOp`: method, path, body) replayed in order before the feed is read – a record made here has the id
+  `local-<clientId>` until MatDo answers (later calls with that id are sent with MatDo's number); creates carry a `clientId` (`POST tasks`, `tasks/quick`), so
+  a lost answer never makes a task twice; a network failure, 408, 429 or 5xx stops the queue (sent again later), another 4xx drops the change with MatDo's
+  message (alert "Nicht gesichert") and reads the whole list again; 401 = the list is signed out (`SyncState.signedOut`, the token is deleted, an alert
+  offers the sign-in). The quick add of a MatDo list is MatDo's (`POST tasks/quick` with the page's defaults; the task shown at once is the local parser's);
+  the live marks ask `POST parse` 350 ms after typing and fall back to the local parser. Feed: `changes?since=`, `full: true` replaces everything, else the
+  newer revision wins, `deleted` removes. **ThixCloud**: items of app `do` (`projects`, `labels`, `tasks`, `settings`; `libraries` only kept): pull
+  (`allChanges`), then push the dirty items; an item changed here and there is merged on the pull; a push that lost gets `current`, is merged against its
+  base and pushed again with an `updatedAt` after the winner's; a delete is a tombstone. A new list gets its inbox ("Eingang") and MatDo's default keywords
+  once the cloud was read empty (`ensureBasics`; should two devices do it at once, the oldest inbox counts). Live while in front: MatDo `events` (SSE) + every
+  30 s, the cloud's long poll; at the start, on returning to the app, by pull to refresh and after every change.
+- **Views** (`App/Views`): tabs Heute (overdue with "Auf heute verschieben" + today) · Demnächst (14 days) · Eingang · Projekte (projects with sections,
+  sub-tasks indented and foldable, labels, filters, Erledigt) · Suche (text + filter chips: priority, date, label, project, completed); the list switcher at the
+  top left with two lists or more, the gear opens the settings. "+" on every list opens `QuickAddView` with the page's defaults (`QuickDefaults`; the text
+  wins): `MarkedTextView` (a UITextView: the parser's marks behind the text), chips below, Return adds and stays open for the next one. `TaskRow`: the check in
+  the priority's colour (a repeating task moves on), swipe right = complete, left = tomorrow / delete, long press = `TaskMenu` (date, priority, move,
+  delete). `TaskDetailView` edits a draft and sends only the fields that changed (`DueEditor`: quick days, calendar, time, `RepeatEditor` – MatDo's presets
+  and a rule of one's own; deadline, priority, labels, project/section/parent, the assignee of a MatDo team project via `projects/{id}/members`, sub-tasks,
+  comments, history). `CompletedView` (Erledigt) lists the check-offs; the newest one of a task can be taken back. Empty lists offer the first task.
+- **Reminders** (`App/Reminders.swift`): local notifications for the nearest 60 tasks with a time of all lists, category `task` with the actions
+  "Erledigt"/"Morgen" (handled in `AppDelegate`; a tap opens the task); the number on the icon (opt-in) = due today and overdue. Planned again a second after
+  every change and when the app goes to the background.
+- Strings: as MatPhoto (English keys, `Resources/de.lproj`, plurals in the stringsdicts); `check-strings.mjs` checks every app.
+- Decisions: one ThixCloud list per cloud account (FORMAT.md); a MatDo list never makes projects from the text (`allowNewProjects` false, as MatDo's dialog);
+  label names have no spaces (MatDo makes them `-`); the inbox is shown as "Eingang"/"Inbox" whatever its stored name; no reorder by drag yet.
+
 ## Build / test
 
 - The project is generated: `xcodegen generate` (`project.yml`); never commit `*.xcodeproj`.
@@ -110,6 +159,21 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   `.claude/worktrees/app-api-mobile`, since 7.12. on `feature/device-backup`; its library "Beispiele" has the import folder `Imports`), Postgres for MatPhoto's tests (`matmobile-test-pg`, 15433), a Samba share (`matmobile-test-nas`, port 14445, share `Data`,
   user `matmobile`, its password in the scratchpad of the session). The sample folder of the test MatPhoto is `chmod -R a+rwX` (the container runs as uid
   1654; else `PUT …/marks` answers 500 "Der Server hat den Zugriff verweigert.").
+- **ThixDo**: every command of `build.sh`/`mac.sh` takes `APP=ThixDo` (default MatPhoto): `APP=ThixDo scripts/mac.sh test|screenshots|run|archive`
+  (`TEST_ONLY=<class>` runs one class of the unit tests). Its own simulator on the Mac mini: "ThixDo iPhone 18 Pro Max"
+  (`SIM_UDID=DF678547-21C8-433A-894E-191D9E3EF725`); a worktree builds in `MAC_DIR=Development/MatMobile-<name>`. DEBUG hooks (`Shared/Account.swift`):
+  `THIXDO_DEMO=1` = the list "Privat" in ThixCloud served by `DemoCloud` (a MatCloud in memory, `Shared/Debug/FakeServer.swift`, with sample tasks around
+  today – the screenshots); `THIXDO_MATDO_SERVER` + `THIXDO_MATDO_TOKEN` = the connection `test-matdo` (the token of a device sign-in of a test MatDo:
+  `node scripts/test-token.mjs <MatDo> thixdo-ios "<device name>"` in the MatDo repository – it signs in as `admin@example.com` / `Start12345`; never print
+  or commit the token, keep it in the scratchpad); `THIXDO_CLOUD_SERVER` + `THIXDO_CLOUD_TOKEN` a test cloud; `THIXDO_SHOW=<id>` shows that list;
+  `THIXDO_RESET=1` starts as if nothing were connected; `THIXDO_KEEP=1` (`run` sets it) keeps them; `THIXDO_APPEARANCE=dark|light`; `THIXDO_NO_ASK=1` asks
+  no permission for notifications (the screenshots). `test` hands the `THIXDO_*` to the unit tests: `LiveMatDoTests` then runs a quick add, change, comment,
+  check-off, reopen and delete against the test MatDo (skipped without). The unit tests talk to `FakeCloud` and `FakeMatDo` (`Tests/FakeMatDo.swift`) through
+  `FakeServerProtocol` (offline, a lost answer, a push that loses, a revoked token). The tour (`UITests/ScreenshotTests.swift`): welcome, then the demo list
+  light (`test2Tour`: Heute, quick add, Demnächst, a task, its date, the menu, Eingang, Projekte, a project, Erledigt, Suche, settings) and dark, and the test
+  MatDo (`test4MatDo`, skipped without it; it ADDS a task there each run). Test MatDo of the MatDo agent: http://10.10.238.204:14860 (9.12.2026).
+- ThixDo's icon: MatDo's mark (`MatDo/docs/logo/matdo-mark.svg`: two checks and two lines on #d03d33), drawn at 1024 px full bleed without alpha with
+  CoreGraphics on the Mac (9.12.2026). It becomes a COPY of ThixDo's `branding/png/thixdo-ios-1024.png` once ThixDo has it – then never draw it here.
 - CI: `.github/workflows/ios.yml` (macos-15, dispatch and pull requests; GitHub's macOS runners sometimes get no machine – dispatch again).
 - **Release** (`docs/RELEASE.md`): `scripts/mac.sh archive` = an unsigned Release archive checked (both bundles with `PrivacyInfo.xcprivacy`, one build
   number, no `MATPHOTO_*` of the DEBUG hooks in the binary) – run it after a change of `project.yml` or of a DEBUG hook; `scripts/mac.sh testflight` = signed
