@@ -85,3 +85,4 @@ the API key of App Store Connect and every step: [docs/RELEASE.md](docs/RELEASE.
 | Bundle | `info.schmoldt.matphoto`, share extension `info.schmoldt.matphoto.share`, app group `group.info.schmoldt.matphoto` |
 | iOS | 17 and later, iPhone and iPad |
 | Device sign-in | `client: "matphoto-ios"` |
+| Maker | Matthias Schmoldt · [matthix.de](https://matthix.de) ([Impressum](https://matthix.de/impressum), [Datenschutz](https://matthix.de/datenschutz)) – the seller in the App Store, its copyright, support and marketing URL |

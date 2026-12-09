@@ -16,7 +16,9 @@ TestFlight first: the app on the person's iPhone and on up to 100 testers of the
      iOS profiles. (`CODE_SIGN_IDENTITY="Apple Distribution"` with automatic signing is refused as "conflicting provisioning settings".)
 3. **The app in App Store Connect**: Apps → "+" → New App: iOS, the name (unique in the whole store – when "MatPhoto" is taken, e.g.
    "MatPhoto – Fotos"; the home screen still says MatPhoto), primary language German, bundle ID `info.schmoldt.matphoto`, SKU e.g. `matphoto-ios`,
-   full access.
+   full access. The maker everywhere is **Matthias Schmoldt · matthix.de** (as the app's Settings and `NSHumanReadableCopyright` say): the version's
+   Copyright `2026 Matthias Schmoldt`, Support URL `https://matthix.de/kontakt`, Marketing URL `https://matthix.de`; TestFlight → Test Information:
+   feedback `hi@matthix.de`, marketing URL `https://matthix.de`. The seller of an individual's account is the person's legal name.
 4. **A team key of the App Store Connect API**: Users and Access → Integrations → App Store Connect API (the first time: request access, agreeing to
    its terms) → Team Keys → "+", role **Admin** (it makes the certificates, registers the share extension and makes the profiles). The `.p8` downloads only once (Brave keeps it as
    an unconfirmed `….tmp` in Downloads until "Keep" is clicked: that file is the key). It goes onto the Mac and nowhere else (not into the repo, a

@@ -40,6 +40,7 @@ targets:
       path: Apps/MatPhoto/App/Info.plist
       properties:
         CFBundleDisplayName: MatPhoto
+        NSHumanReadableCopyright: © Matthias Schmoldt · matthix.de
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: en
@@ -81,6 +82,7 @@ targets:
       path: Apps/MatPhoto/ShareExtension/Info.plist
       properties:
         CFBundleDisplayName: MatPhoto
+        NSHumanReadableCopyright: © Matthias Schmoldt · matthix.de
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: en
