@@ -127,6 +127,48 @@ case "${1:-test}" in
         ${SCREENSHOT_ONLY:+-only-testing:${app}UITests/ScreenshotTests/$SCREENSHOT_ONLY} test
     ls build/screenshots
     ;;
+  widget-shots)
+    # MatPhoto's widgets on the home screen, light and dark (WidgetScreenshotTests): the app fills their feed from the test MatPhoto, the test adds them
+    # through the editing of the home screen. It changes the home screen and the language of the simulator: only on one of its own (SIM_UDID), never on
+    # the one a person tries the app on. WIDGET_TESTS=shots only photographs what is there (the widgets stay on the home screen).
+    [ -n "${SIM_UDID:-}" ] || { echo "widget-shots needs SIM_UDID: a simulator of its own" >&2; exit 2; }
+    udid=$SIM_UDID
+    rm -rf build/screenshots build/widgets-*.xcresult
+    mkdir -p build/screenshots
+    # adding them starts from a home screen as it comes (the simulator is erased: it is one of their own)
+    if [ "${WIDGET_TESTS:-add}" = add ]; then
+      xcrun simctl shutdown "$udid" 2>/dev/null || true
+      xcrun simctl erase "$udid"
+    fi
+    xcrun simctl boot "$udid" 2>/dev/null || true
+    # the widgets speak the language of the system: German (once, then the simulator starts again)
+    lang=${SCREENSHOT_LANGUAGE:-de}
+    if ! xcrun simctl spawn "$udid" defaults read -g AppleLanguages 2>/dev/null | grep -q "\"\\?$lang"; then
+      xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array "$lang"
+      xcrun simctl spawn "$udid" defaults write -g AppleLocale "${SCREENSHOT_LOCALE:-de_DE}"
+      xcrun simctl shutdown "$udid"; xcrun simctl boot "$udid"; sleep 20
+    fi
+    shut_down_after "$udid"
+    xcrun simctl privacy "$udid" grant photos "$bundle" 2>/dev/null || true
+    for name in $(compgen -v | grep -E "^($prefix|SCREENSHOT_)"); do
+      export "TEST_RUNNER_$name=${!name}"
+    done
+    export TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/screenshots"
+    status=0
+    if [ "${WIDGET_TESTS:-add}" = add ]; then
+      xcrun simctl ui "$udid" appearance light
+      xcode -scheme MatPhotoScreenshots -destination "id=$udid" -resultBundlePath build/widgets-add.xcresult \
+        -only-testing:MatPhotoUITests/WidgetScreenshotTests/test1AddWidgets test || status=1
+    fi
+    for look in light dark; do
+      xcrun simctl ui "$udid" appearance "$look"
+      TEST_RUNNER_SCREENSHOT_SUFFIX="$look" xcode -scheme MatPhotoScreenshots -destination "id=$udid" -resultBundlePath "build/widgets-$look.xcresult" \
+        -only-testing:MatPhotoUITests/WidgetScreenshotTests/test2Shot test || status=1
+    done
+    xcrun simctl ui "$udid" appearance light
+    ls build/screenshots
+    exit $status
+    ;;
   archive|testflight)
     APP="$app" bash scripts/testflight.sh "$1"
     ;;

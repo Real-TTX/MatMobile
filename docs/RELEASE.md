@@ -8,8 +8,9 @@ TestFlight first: the app on the person's iPhone and on up to 100 testers of the
    As a person the store names that person as the seller; a company needs a D-U-N-S number. Apple confirms within about two days.
 2. **Identifiers** (developer.apple.com → Certificates, Identifiers & Profiles, the team chosen at the top right – an Apple ID may be in several):
    - the App ID `info.schmoldt.matphoto` (Identifiers → "+" → App IDs → App, explicit) with the capability App Groups;
-   - the App Group `group.info.schmoldt.matphoto` (Identifiers → "+" → App Groups; the field puts `group.` in front itself), then in both App IDs –
-     the app's and `info.schmoldt.matphoto.share`, which the first `testflight` registers – App Groups → Configure → tick it → Save. The key cannot:
+   - the App Group `group.info.schmoldt.matphoto` (Identifiers → "+" → App Groups; the field puts `group.` in front itself), then in every App ID –
+     the app's, `info.schmoldt.matphoto.share` and `info.schmoldt.matphoto.widgets` (the widgets, since 10.12.2026), which the first `testflight` registers
+     (or made by hand beforehand: App IDs → App, explicit, capability App Groups) – App Groups → Configure → tick it → Save. The key cannot:
      without it the profiles lack the group ("doesn't match the entitlements file's value for … application-groups");
    - **a device**: automatic signing archives for development first and wants a device of the team ("Your team has no devices"). The Mac mini
      itself is one (Devices → "+", platform macOS, its Provisioning UDID from `system_profiler SPHardwareDataType`): an Apple silicon Mac counts for
@@ -21,7 +22,7 @@ TestFlight first: the app on the person's iPhone and on up to 100 testers of the
    Information keeps feedback `hi@matthix.de` and marketing URL `https://matthix.de` (once set it cannot be empty; only the testers see it). The
    seller of an individual's account is the person's legal name.
 4. **A team key of the App Store Connect API**: Users and Access → Integrations → App Store Connect API (the first time: request access, agreeing to
-   its terms) → Team Keys → "+", role **Admin** (it makes the certificates, registers the share extension and makes the profiles). The `.p8` downloads only once (Brave keeps it as
+   its terms) → Team Keys → "+", role **Admin** (it makes the certificates, registers the share extension and the widgets and makes the profiles). The `.p8` downloads only once (Brave keeps it as
    an unconfirmed `….tmp` in Downloads until "Keep" is clicked: that file is the key). It goes onto the Mac and nowhere else (not into the repo, a
    log or a chat), from the PC:
 
@@ -61,7 +62,7 @@ App Store Connect processes a build for some 5–15 minutes; then it is in TestF
 
 ## The privacy manifests
 
-`Apps/MatPhoto/Resources/PrivacyInfo.xcprivacy` (the app) and `Apps/MatPhoto/ShareExtension/PrivacyInfo.xcprivacy`: no tracking, no data collected (the
+`Apps/MatPhoto/Resources/PrivacyInfo.xcprivacy` (the app), `Apps/MatPhoto/ShareExtension/PrivacyInfo.xcprivacy` and `Apps/MatPhoto/Widgets/PrivacyInfo.xcprivacy`: no tracking, no data collected (the
 photos go only to the person's own MatPhoto or NAS, never to the maker), and the reasons of the APIs with a required reason it uses – UserDefaults
 (`CA92.1`, the app group `1C8F.1`), the free space (`E174.1`), the time of a file in the container (`C617.1`). A new use of such an API goes in there,
 else App Store Connect warns or refuses.

@@ -31,11 +31,13 @@ targets:
       - path: Apps/MatPhoto/App
         excludes: ["Info.plist", "*.entitlements"]
       - path: Apps/MatPhoto/Shared
+      - path: Apps/MatPhoto/WidgetShared
       - path: Apps/MatPhoto/Resources
     dependencies:
       - package: MatKit
       - package: SMBClient
       - target: MatPhotoShare
+      - target: MatPhotoWidgets
     info:
       path: Apps/MatPhoto/App/Info.plist
       properties:
@@ -56,6 +58,10 @@ targets:
           NSAllowsLocalNetworking: true
         UIBackgroundModes: [fetch, processing]
         BGTaskSchedulerPermittedIdentifiers: [info.schmoldt.matphoto.backup.refresh, info.schmoldt.matphoto.backup.processing, "info.schmoldt.matphoto.backup.continued.*"]
+        # a tap on a widget: matphoto://photo?connection=…&library=…&media=…, matphoto://backup (WidgetLink)
+        CFBundleURLTypes:
+          - CFBundleURLName: info.schmoldt.matphoto
+            CFBundleURLSchemes: [matphoto]
         ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: Apps/MatPhoto/App/MatPhoto.entitlements
@@ -106,6 +112,44 @@ targets:
         PRODUCT_NAME: MatPhotoShare
         TARGETED_DEVICE_FAMILY: "1,2"
         APPLICATION_EXTENSION_API_ONLY: YES
+
+  # the widgets of MatPhoto: memories, a photo (by chance, favorites, an album) and the backup – they read what the app leaves in the app group
+  MatPhotoWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Apps/MatPhoto/Widgets
+        excludes: ["Info.plist", "*.entitlements"]
+      - path: Apps/MatPhoto/WidgetShared
+      - path: Apps/MatPhoto/Shared
+    dependencies:
+      - package: MatKit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: Apps/MatPhoto/Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: MatPhoto
+        NSHumanReadableCopyright: © Matthias Schmoldt
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        CFBundleAllowMixedLocalizations: true
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Apps/MatPhoto/Widgets/MatPhotoWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.info.schmoldt.matphoto]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.matphoto.widgets
+        PRODUCT_NAME: MatPhotoWidgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
 
   MatPhotoTests:
     type: bundle.unit-test
@@ -205,6 +249,7 @@ schemes:
       targets:
         MatPhoto: all
         MatPhotoShare: all
+        MatPhotoWidgets: all
     run:
       config: Debug
     test:

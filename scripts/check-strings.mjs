@@ -34,7 +34,7 @@ const interpolation = String.raw`\\\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)`;
 const interpolations = new RegExp(interpolation);
 
 // call sites whose first string literal is a LocalizedStringKey (SwiftUI) or a localized String
-const call = new RegExp(String.raw`(?:\bText|\bButton|\bLabel|\bToggle|\bSection|\bLabeledContent|\bTextField|\bSecureField|\bPicker|\bMenu|\bContentUnavailableView|\.navigationTitle|\.alert|\.confirmationDialog|\.accessibilityLabel|\.accessibilityHint|\.accessibilityValue|String\(localized:|LocalizedStringKey\(|\bStepper|\bDatePicker|\bLink|\bProgressView|\bchoose|\.badge|\bGroupBox|\bDisclosureGroup|\.help|\.searchable\(text:[^,]+,\s*prompt:)\s*\(?\s*"((?:`
+const call = new RegExp(String.raw`(?:\bText|\bButton|\bLabel|\bToggle|\bSection|\bLabeledContent|\bTextField|\bSecureField|\bPicker|\bMenu|\bContentUnavailableView|\.navigationTitle|\.alert|\.confirmationDialog|\.accessibilityLabel|\.accessibilityHint|\.accessibilityValue|String\(localized:|LocalizedStringKey\(|\bStepper|\bDatePicker|\bLink|\bProgressView|\bchoose|\.badge|\bGroupBox|\bDisclosureGroup|\.help|\.configurationDisplayName\(|\.description\(|IntentDescription\(|DisplayRepresentation\(title:|Parameter\(title:|LocalizedStringResource =|TypeDisplayRepresentation =|\.searchable\(text:[^,]+,\s*prompt:)\s*\(?\s*"((?:`
   + interpolation + String.raw`|[^"\\]|\\.)*)"`, 'g');
 
 function toPattern(literal) {
@@ -50,6 +50,10 @@ for (const [folder, tables] of [
   ['App', ['Resources/de.lproj/Localizable.strings', 'Resources/de.lproj/Localizable.stringsdict']],
   ['Shared', ['Resources/de.lproj/Localizable.strings', 'Resources/de.lproj/Localizable.stringsdict']],
   ['ShareExtension', ['ShareExtension/de.lproj/Localizable.strings', 'ShareExtension/de.lproj/Localizable.stringsdict']],
+  ['Widgets', ['Widgets/de.lproj/Localizable.strings', 'Widgets/de.lproj/Localizable.stringsdict']],
+  // the configuration of the widgets is compiled into the app too: its texts in both
+  ['WidgetShared', ['Widgets/de.lproj/Localizable.strings']],
+  ['WidgetShared', ['Resources/de.lproj/Localizable.strings']],
 ]) {
   if (!existsSync(join(root, folder))) continue;
   const keys = [...tables.map((t) => [...keysOf(join(root, t))]).flat()];

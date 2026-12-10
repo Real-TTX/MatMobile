@@ -81,6 +81,22 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   in the context menu of every tile and the viewer's "…" menu, a thumbs-down in the viewer's bar (an Editor). `RejectedView` (Settings › Libraries,
   below the trash): the rejected photos of the libraries shown from the index on the device (not `explore/media?scope=rejected`: the app has every
   photo), what MatPhoto's timer does (`RejectedTimer.lines`), "Move all to the trash" (asks first; `media/trash` of the photos of writable libraries).
+- **Widgets** (`Widgets/`, extension `info.schmoldt.matphoto.widgets`, app group `group.info.schmoldt.matphoto`): "An diesem Tag" (`MatPhotoMemories`:
+  small/medium/large, lock screen rectangular/inline – words only, photos are one colour there), "Foto" (`MatPhotoPhoto`, an `AppIntentConfiguration`:
+  `PhotoWidgetIntent` in `WidgetShared/` – by chance, favorites or an album, `AlbumEntity` from the feed – compiled into the app too, which reads the
+  albums the widgets show through `WidgetCenter.getCurrentConfigurations`) and "Sicherung" (`MatPhotoBackup`: small/medium, lock screen circular/
+  rectangular/inline). They read what the app leaves in the app group (`Shared/WidgetData.swift`, `Widgets/` in the container): `feed.json`
+  (`PhotoFeed` of the MatPhoto shown: memories of the next 8 days – that day of the year in earlier years, else the week around it, at most 6 spread over
+  the years, favorites and stars first –, 12 favorites, 12 by chance, every album with a few photos; `DailyPick` = a choice that changes once a day,
+  FNV-1a), the pictures (`Pictures/<sha of connection/library/media/pictureVersion>.jpg`, a preview made ≤ 1024 px) and `backup.json` (`BackupSummary`,
+  written by `BackupService.publish` through `BackupWidgetFeed` when it changed, a reload at most every 10 s). `WidgetFeed` (app) makes the feed 3 s after
+  every change of the index (`PhotoLibrary.onChange`), flushes it when the app is left, prepares the pictures (from `ImagePipeline`, three at a time),
+  removes the others and reloads the timelines; no MatPhoto → the feed is removed ("Nicht verbunden"). Only a photo of an album the app has not prepared
+  is fetched by the widget itself (`WidgetPictures.fetch`, the token of the keychain group, ≤ 6 in ≤ 8 s). Timelines: an entry per hour for **6 hours**
+  (a day of large photos made a timeline archive of 13 MB, which WidgetKit refuses: the placeholder shows), each picture decoded no larger than its cell
+  (`WidgetImage.load(filling:)` – more pixels than the cell are refused as well). A tap opens `matphoto://photo?connection=…&library=…&media=…` (the
+  viewer over the tabs, among the photos of the timeline, once the library has the photo; another MatPhoto is shown first) or `matphoto://backup`
+  (`WidgetLink`, `CFBundleURLTypes`). Strings in `Widgets/de.lproj` (+ stringsdicts); the texts of the intent also in the app's.
 - `ShareExtension`: uploads in the foreground with progress (no background session) into a MatPhoto chosen among the connections; album remembered.
 - Views of the device backup (`DeviceBackupViews.swift`): `DeviceNameSection`, `WaitingRow` + `SortBackupSheet` (`backup/sort` → `ImportRunView`),
   `AlbumSelectionView` (albums and smart albums of Photos); the backup page shows "Waiting in MatPhoto" per MatPhoto target (`refreshDevices`).
@@ -170,6 +186,13 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
   `SCREENSHOT_ONLY=test3Scrubber` runs one test of `ScreenshotTests` (the scrubber, light and dark: it writes nothing). `SCREENSHOT_ONLY=test4People SCREENSHOT_PEOPLE=1` (every `SCREENSHOT_*` goes to the tests) opens Explore → People with the connections the app has – the one way to look at the grid of people (the test MatPhoto finds no faces): it writes nothing, its screens are a person's own photos – delete them, never into the docs. DEBUG hooks of the screenshots:
   `MATPHOTO_APPEARANCE=dark|light` (whatever the simulator is set to; `XCUIDevice.appearance` did not change it), `-ScrubberLinger <seconds>` (the
   handle stays that long after scrolling – XCUITest takes longer than a finger to find it).
+- **Widgets** on the home screen: `SIM_UDID=D6F57B3A-2B8B-4939-8667-B0ACA7332BBA` ("MatPhoto Widgets iPhone 18 Pro Max", only for this: it is ERASED,
+  set to German and its home screen changed) `MATPHOTO_SERVER=… MATPHOTO_TOKEN=… MATPHOTO_KEEP=1 MATPHOTO_BACKUP_LIBRARY=1 MATPHOTO_WIDGET_DAY=2026-12-24
+  scripts/mac.sh widget-shots` (`WidgetScreenshotTests`): the app fills the feed, the test adds the widgets through the editing of the home screen
+  (`SCREENSHOT_WIDGETS=1,3,6;2,7;4,5` – the pages of the gallery per page of the home screen), sets the top one of the last page to the album
+  `SCREENSHOT_ALBUM` (Gardasee), taps the small photo (the viewer must open), then light and dark (`simctl ui appearance`); `WIDGET_TESTS=shots` only
+  photographs. `MATPHOTO_KEEP=1` is needed: the widget reads the connection from the app group. `MATPHOTO_WIDGET_DAY` (DEBUG) gives the memories of
+  that day as today's (the test MatPhoto has no photo near every day). The lock screen is not photographed (no automation for its editing yet).
 - Test stack on ve-docker-2 (`~/matmobile-test`, throwaway): MatPhoto (port 14830, image `matphoto:mobile-test` built from the MatPhoto worktree
   `.claude/worktrees/app-api-mobile`, since 7.12. on `feature/device-backup`; its library "Beispiele" has the import folder `Imports`), Postgres for MatPhoto's tests (`matmobile-test-pg`, 15433), a Samba share (`matmobile-test-nas`, port 14445, share `Data`,
   user `matmobile`, its password in the scratchpad of the session). The sample folder of the test MatPhoto is `chmod -R a+rwX` (the container runs as uid
@@ -190,7 +213,7 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
 - MatDo's icon: MatDo's mark (`MatDo/docs/logo/matdo-mark.svg`: two checks and two lines on #d03d33), drawn at 1024 px full bleed without alpha with
   CoreGraphics on the Mac (9.12.2026). Once MatDo has an iOS icon of its own in its branding, `AppIcon.png` becomes a COPY of it – then never draw it here.
 - CI: `.github/workflows/ios.yml` (macos-15, dispatch and pull requests; GitHub's macOS runners sometimes get no machine – dispatch again).
-- **Release** (`docs/RELEASE.md`): `scripts/mac.sh archive` = an unsigned Release archive checked (both bundles with `PrivacyInfo.xcprivacy`, one build
+- **Release** (`docs/RELEASE.md`): `scripts/mac.sh archive` = an unsigned Release archive checked (every bundle – app, share extension, widgets – with `PrivacyInfo.xcprivacy`, one build
   number, no `MATPHOTO_*` / `MATDO_*` of the DEBUG hooks in the binary) – run it after a change of `project.yml` or of a DEBUG hook; `scripts/mac.sh testflight` = signed
   (automatic signing with the team key of App Store Connect, `-allowProvisioningUpdates`) and uploaded (`scripts/testflight.sh`). Over SSH the login
   keychain is locked: the script uses `matmobile-build.keychain` (its own password in `~/.appstoreconnect/keychain-password`) as the default while it
