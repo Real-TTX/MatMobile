@@ -62,6 +62,10 @@ struct MainView: View {
             } message: {
                 Text(store.message ?? "")
             }
+            .onChange(of: model.route) { _, route in
+                follow(route)
+            }
+            .onAppear { follow(model.route) }
             .onChange(of: model.openTask?.task) { _, task in
                 if let task {
                     openID = task
@@ -75,6 +79,30 @@ struct MainView: View {
                 #endif
                 _ = await Reminders.requestPermission()
                 Reminders.shared.scheduleSoon()
+            }
+        }
+    }
+
+    /// Where a widget, a control or Siri sent the app: a tab, the quick add, a task (a sheet open is closed first).
+    private func follow(_ route: AppModel.Route?) {
+        guard let route else { return }
+        model.route = nil
+        let covered = settings || openID != nil || quickDefaults != nil
+        settings = false
+        openID = nil
+        quickDefaults = nil
+        Task {
+            if covered {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+            }
+
+            switch route {
+            case .tab(let name):
+                tab = name
+            case .add:
+                quickDefaults = tab == "today" ? QuickDefaults(dueDate: LocalDate.today()) : QuickDefaults()
+            case .task(let id):
+                openID = id
             }
         }
     }

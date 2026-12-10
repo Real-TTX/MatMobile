@@ -9,7 +9,7 @@ final class ScreenshotTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(reset: Bool = false, appearance: String = "light", show: String? = nil) -> XCUIApplication {
+    private func launch(reset: Bool = false, appearance: String = "light", show: String? = nil, gallery: Int? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(\(environment["SCREENSHOT_LANGUAGE"] ?? "de"))", "-AppleLocale", environment["SCREENSHOT_LOCALE"] ?? "de_DE"]
         // no question of the system over the list
@@ -30,6 +30,10 @@ final class ScreenshotTests: XCTestCase {
         }
 
         app.launchEnvironment["MATDO_APPEARANCE"] = appearance
+        if let gallery {
+            app.launchEnvironment["MATDO_WIDGET_GALLERY"] = "\(gallery)"
+        }
+
         app.launch()
         return app
     }
@@ -92,6 +96,19 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.buttons["deleteList"].waitForExistence(timeout: 5))
         sleep(1)
         shot(app, "16-local-list" + suffix)
+    }
+
+    /// The widgets as the extension draws them (the app's gallery of them, fed from the demo list): home screen and lock screen, light and dark.
+    func test7Widgets() throws {
+        for (appearance, suffix) in [("light", ""), ("dark", "-dark")] {
+            for (page, name) in [(1, "17-widgets"), (2, "18-widgets-lock")] {
+                let app = launch(appearance: appearance, show: "demo-cloud", gallery: page)
+                XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "widgetGallery").firstMatch.waitForExistence(timeout: 20))
+                sleep(3)
+                shot(app, name + suffix)
+                app.terminate()
+            }
+        }
     }
 
     func test2Tour() throws {

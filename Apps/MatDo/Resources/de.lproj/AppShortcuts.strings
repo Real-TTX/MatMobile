@@ -1,0 +1,5 @@
+/* The phrases of Siri (App/Shortcuts.swift), German: every phrase names the app. */
+"Add a task to ${applicationName}" = "Aufgabe zu ${applicationName} hinzufügen";
+"New task in ${applicationName}" = "Neue Aufgabe in ${applicationName}";
+"Show today in ${applicationName}" = "Heute in ${applicationName} zeigen";
+"What is due today in ${applicationName}" = "Was ist heute in ${applicationName} fällig";

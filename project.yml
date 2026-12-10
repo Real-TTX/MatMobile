@@ -144,6 +144,7 @@ targets:
       - path: Apps/MatDo/Resources
     dependencies:
       - package: MatKit
+      - target: MatDoWidgets
     info:
       path: Apps/MatDo/App/Info.plist
       properties:
@@ -162,6 +163,10 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         ITSAppUsesNonExemptEncryption: false
+        # the links of the widgets: matdo://today, matdo://add, matdo://task/<id>?list=<id> …
+        CFBundleURLTypes:
+          - CFBundleURLName: info.schmoldt.matdo
+            CFBundleURLSchemes: [matdo]
     entitlements:
       path: Apps/MatDo/App/MatDo.entitlements
       properties:
@@ -173,6 +178,43 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1,2"
+
+  # The widgets of MatDo (home screen, lock screen, StandBy, the controls): they read the snapshot the app writes into the app group
+  MatDoWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: Apps/MatDo/Widgets
+        excludes: ["Info.plist", "*.entitlements"]
+      - path: Apps/MatDo/Shared/Widget
+      - path: Apps/MatDo/Shared/Model/LocalDate.swift
+    dependencies:
+      - package: MatKit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: Apps/MatDo/Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: MatDo
+        NSHumanReadableCopyright: © Matthias Schmoldt
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        CFBundleAllowMixedLocalizations: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Apps/MatDo/Widgets/MatDoWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.info.schmoldt.matdo]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.matdo.widgets
+        PRODUCT_NAME: MatDoWidgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) MATDO_WIDGETS
 
   MatDoTests:
     type: bundle.unit-test
@@ -225,6 +267,7 @@ schemes:
     build:
       targets:
         MatDo: all
+        MatDoWidgets: all
     run:
       config: Debug
     test:

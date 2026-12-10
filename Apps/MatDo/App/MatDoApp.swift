@@ -12,6 +12,7 @@ struct MatDoApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
+                .onOpenURL { model.open($0) }
                 .tint(MatTheme.doRedText)
                 .preferredColorScheme(Self.appearance)
         }
@@ -74,10 +75,52 @@ final class AppModel {
     private(set) var currentID: String?
     /// A task to open (a tap on a notification).
     var openTask: (connection: String, task: String)?
+    /// Where a widget, a control or Siri wants the app (MainView goes there and clears it).
+    var route: Route?
     private var active = false
+
+    enum Route: Equatable {
+        case tab(String)
+        case add
+        case task(String)
+    }
 
     init() {
         reload()
+        WidgetSync.shared.observe()
+        applyWidgetActions()
+    }
+
+    /// The links of the widgets: `matdo://today|upcoming|inbox|add`, `matdo://task/<id>`, `matdo://project/<id>`, `matdo://label/<id>`, `?list=<id>`.
+    func open(_ url: URL) {
+        guard url.scheme == WidgetLink.scheme, let host = url.host() else { return }
+        let list = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "list" }?.value
+        let id = url.pathComponents.dropFirst().first
+        switch host {
+        case "add": route(.add, list: list)
+        case "task": if let id { route(.task(id), list: list) }
+        case "today", "upcoming", "inbox": route(.tab(host), list: list)
+        case "project", "label": route(.tab("projects"), list: list)
+        default: break
+        }
+    }
+
+    func route(_ route: Route, list: String?) {
+        if let list, stores[list] != nil, list != currentID {
+            show(list)
+        }
+
+        self.route = route
+    }
+
+    /// The check-offs made in a widget: through the stores (their rules, their sync), then the widgets again.
+    func applyWidgetActions() {
+        let actions = WidgetFeed.take()
+        if !actions.isEmpty {
+            WidgetSync.apply(actions, stores: stores)
+        }
+
+        WidgetSync.shared.updateSoon()
     }
 
     var current: ListStore? {
@@ -89,7 +132,10 @@ final class AppModel {
         for connection in connections where stores[connection.id]?.connection != connection {
             stores[connection.id]?.stopLive()
             let store = ListStore(connection: connection, folder: ListStore.folder(for: connection.kind))
-            store.onChange = { Reminders.shared.scheduleSoon() }
+            store.onChange = {
+                Reminders.shared.scheduleSoon()
+                WidgetSync.shared.updateSoon()
+            }
             stores[connection.id] = store
         }
 
@@ -101,6 +147,7 @@ final class AppModel {
         let wanted = Connections.currentID.flatMap { id in connections.first { $0.id == id } } ?? connections.first
         currentID = wanted?.id
         Reminders.shared.scheduleSoon()
+        WidgetSync.shared.updateSoon()
     }
 
     func show(_ id: String) {
@@ -108,6 +155,7 @@ final class AppModel {
         current?.stopLive()
         currentID = id
         Connections.currentID = id
+        WidgetSync.shared.updateSoon()
         if active {
             current?.startLive()
         }
@@ -204,6 +252,7 @@ final class AppModel {
 
     func becameActive() {
         active = true
+        applyWidgetActions()
         current?.startLive()
         for store in stores.values where store !== current {
             Task { await store.sync() }
@@ -217,6 +266,7 @@ final class AppModel {
         }
 
         Reminders.shared.schedule()
+        WidgetSync.shared.update()
     }
 
     func handleNotification(connection: String, task: String, action: String) {
@@ -237,6 +287,19 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        #if DEBUG
+        if let page = ProcessInfo.processInfo.environment["MATDO_WIDGET_GALLERY"].flatMap(Int.init), !model.connections.isEmpty {
+            WidgetGallery(page: page)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+
+    @ViewBuilder
+    private var content: some View {
         if model.connections.isEmpty {
             WelcomeView()
         } else {

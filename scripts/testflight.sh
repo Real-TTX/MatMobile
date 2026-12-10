@@ -94,16 +94,19 @@ main=build/$app.xcarchive/Products/Applications/$app.app
 bundles=("$main")
 case "$app" in
   MatPhoto) bundles+=("$main/PlugIns/MatPhotoShare.appex"); hooks='MATPHOTO_(TOKEN|SERVER|RESET)' ;;
-  MatDo) hooks='MATDO_(TOKEN|SERVER|CLOUD_TOKEN|DEMO|RESET)|demo\.matdo\.invalid' ;;
+  MatDo) bundles+=("$main/PlugIns/MatDoWidgets.appex"); hooks='MATDO_(TOKEN|SERVER|CLOUD_TOKEN|DEMO|RESET|WIDGET_GALLERY)|demo\.matdo\.invalid' ;;
 esac
 for bundle in "${bundles[@]}"; do
   [ -f "$bundle/PrivacyInfo.xcprivacy" ] || { echo "no PrivacyInfo.xcprivacy in $bundle" >&2; exit 1; }
   plutil -lint -s "$bundle/PrivacyInfo.xcprivacy"
   [ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$bundle/Info.plist")" = "$build" ] || { echo "$bundle is not build $build" >&2; exit 1; }
 done
-if strings "$main/$app" | grep -qE "$hooks"; then
-  echo "the Release binary reads the test variables of $app: a DEBUG hook outside #if DEBUG" >&2; exit 1
-fi
+for binary in "$main/$app" "${bundles[@]:1}"; do
+  [ -d "$binary" ] && binary="$binary/$(basename "$binary" .appex)"
+  if strings "$binary" | grep -qE "$hooks"; then
+    echo "the Release binary $(basename "$binary") reads the test variables of $app: a DEBUG hook outside #if DEBUG" >&2; exit 1
+  fi
+done
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$main/Info.plist")
 
 if [ "$mode" = archive ]; then

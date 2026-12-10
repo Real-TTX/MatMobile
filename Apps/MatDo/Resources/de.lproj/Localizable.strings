@@ -242,3 +242,27 @@
 "They go into ThixCloud; this list is deleted from the iPhone afterwards." = "Sie kommen in die ThixCloud; diese Liste wird danach vom iPhone gelöscht.";
 "Not moved" = "Nicht übertragen";
 "ThixCloud could not be reached. Nothing was changed – please try again with a network." = "Die ThixCloud war nicht erreichbar. Es wurde nichts geändert – bitte versuch es mit Netz noch einmal.";
+
+/* Widgets, controls, Siri (Shared/Widget, App/Shortcuts.swift) */
+"List" = "Liste";
+"Project or label" = "Projekt oder Label";
+"View" = "Ansicht";
+"Today, upcoming, the inbox, a project or a label of one of your lists." = "Heute, Demnächst, der Eingang, ein Projekt oder ein Label einer deiner Listen.";
+"Show" = "Zeigen";
+"Complete task" = "Aufgabe erledigen";
+"Task" = "Aufgabe";
+"Opens MatDo's quick add." = "Öffnet die Schnelleingabe von MatDo.";
+"Show today" = "Heute zeigen";
+"Opens MatDo on Today." = "Öffnet MatDo auf Heute.";
+"Open MatDo to start a list." = "Öffne MatDo, um eine Liste anzulegen.";
+"Nothing due today." = "Heute ist nichts fällig.";
+"No tasks." = "Keine Aufgaben.";
+"+ %lld more" = "+ %lld weitere";
+"%lld overdue" = "%lld überfällig";
+"Complete %@" = "%@ erledigen";
+"Adds a task to MatDo, read as the quick add reads it: dates, times, repetitions, #project, @label, p1–p4." = "Fügt MatDo eine Aufgabe hinzu, gelesen wie in der Schnelleingabe: Daten, Uhrzeiten, Wiederholungen, #Projekt, @Label, p1–p4.";
+"What should MatDo add?" = "Was soll MatDo hinzufügen?";
+"Added “%@” to %@." = "„%1$@“ zu %2$@ hinzugefügt.";
+"Open MatDo once and start a list first." = "Öffne MatDo einmal und lege zuerst eine Liste an.";
+"The task has no text." = "Die Aufgabe hat keinen Text.";
+
