@@ -49,6 +49,8 @@ struct ListSnapshot: Codable, Sendable {
     var dirty: [String: Date] = [:]
     /// The other lists of the person (`libraries`), as they came.
     var libraries: [String: JSONValue] = [:]
+    /// The sync with ThixCloud was just switched on: after the first pull the settings and the inbox go up if the cloud has none.
+    var linkBasics = false
 
     init() {}
 
@@ -65,6 +67,7 @@ struct ListSnapshot: Codable, Sendable {
         bases = try c.decodeIfPresent([String: JSONValue].self, forKey: .bases) ?? [:]
         dirty = try c.decodeIfPresent([String: Date].self, forKey: .dirty) ?? [:]
         libraries = try c.decodeIfPresent([String: JSONValue].self, forKey: .libraries) ?? [:]
+        linkBasics = try c.decodeIfPresent(Bool.self, forKey: .linkBasics) ?? false
     }
 
     static func key(_ collection: String, _ id: String) -> String {

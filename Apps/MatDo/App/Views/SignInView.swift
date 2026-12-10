@@ -5,7 +5,7 @@ import SwiftUI
 /// The first start: where the tasks live – on this iPhone (one tap, no account), in ThixCloud or on a MatDo server.
 struct WelcomeView: View {
     @Environment(AppModel.self) private var model
-    @State private var kind: Connection.Kind?
+    @State private var target: SignInTarget?
 
     var body: some View {
         NavigationStack {
@@ -39,50 +39,63 @@ struct WelcomeView: View {
                     .listRowBackground(MatTheme.doRed)
                     .accessibilityIdentifier("startLocal")
                 } footer: {
-                    Text("No account: your tasks stay on this iPhone. Later you can connect ThixCloud or a MatDo – and move the list into ThixCloud.")
+                    Text("No account: your tasks stay on this iPhone. You can switch on the sync with ThixCloud later.")
                 }
 
                 Section {
                     Button {
-                        kind = .matcloud
+                        target = .cloud(listID: nil)
                     } label: {
-                        Label("ThixCloud", systemImage: "icloud")
+                        Label("Sign in with ThixCloud", systemImage: "icloud")
                     }
                     .accessibilityIdentifier("chooseCloud")
                 } footer: {
-                    Text("The cloud of the Thix apps: your tasks on the iPhone and with ThixDo on your computers.")
+                    Text("A list on this iPhone that syncs with ThixCloud: the same tasks as with ThixDo on your computers.")
                 }
 
                 Section {
                     Button {
-                        kind = .matdo
+                        target = .matdo
                     } label: {
-                        Label("MatDo server", systemImage: "server.rack")
+                        Label("Connect a MatDo server", systemImage: "server.rack")
                     }
                     .accessibilityIdentifier("chooseMatDo")
                 } footer: {
                     Text("Your own MatDo – with teams, its quick add and its keywords.")
                 }
             }
-            .sheet(item: Binding(get: { kind.map(KindBox.init) }, set: { kind = $0?.kind })) { box in
-                SignInView(kind: box.kind, server: nil) { kind = nil }
+            .sheet(item: $target) { target in
+                SignInView(target: target, server: nil) { self.target = nil }
             }
         }
     }
 }
 
-private struct KindBox: Identifiable {
-    let kind: Connection.Kind
-    var id: String { kind.rawValue }
+/// What a sign-in is for: the sync of a list on this iPhone with ThixCloud (`listID` nil: a new list, synced from the start), or a MatDo server.
+enum SignInTarget: Hashable, Identifiable {
+    case cloud(listID: String?)
+    case matdo
+
+    var id: String {
+        switch self {
+        case .cloud(let listID): return "cloud." + (listID ?? "new")
+        case .matdo: return "matdo"
+        }
+    }
 }
 
-/// Connecting a list: the address (the cloud filled in), then the code the person confirms in the browser (signed in there as always, also through
+/// Signing in: the address (the cloud filled in), then the code the person confirms in the browser (signed in there as always, also through
 /// MatIdentity) – the app never sees a password. ThixCloud: MatCloud's sign-in in the browser for app `do`; MatDo: its `device/start` + `device/poll`.
 struct SignInView: View {
     @Environment(AppModel.self) private var model
-    let kind: Connection.Kind
+    let target: SignInTarget
     let server: URL?
     let onDone: () -> Void
+
+    private var isCloud: Bool {
+        if case .cloud = target { return true }
+        return false
+    }
 
     @State private var address = ""
     @State private var code: String?
@@ -100,7 +113,7 @@ struct SignInView: View {
                     codeSection(code)
                 } else {
                     Section {
-                        TextField(kind == .matcloud ? "cloud.thixapps.de" : "do.example.com", text: $address)
+                        TextField(isCloud ? "cloud.thixapps.de" : "do.example.com", text: $address)
                             .textContentType(.URL)
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)
@@ -118,9 +131,9 @@ struct SignInView: View {
                         .disabled(busy || MatServer.normalize(address) == nil)
                         .accessibilityIdentifier("connect")
                     } header: {
-                        Text(kind == .matcloud ? String(localized: "Address of the cloud") : String(localized: "Address of your MatDo"))
+                        Text(isCloud ? String(localized: "Address of the cloud") : String(localized: "Address of your MatDo"))
                     } footer: {
-                        Text(kind == .matcloud ? String(localized: "You allow this iPhone in the cloud in the browser. The app never sees your password.")
+                        Text(isCloud ? String(localized: "You allow this iPhone in the cloud in the browser. The app never sees your password.")
                                                : String(localized: "You allow this iPhone in MatDo in the browser. The app never sees your password."))
                     }
                 }
@@ -132,7 +145,7 @@ struct SignInView: View {
                     }
                 }
             }
-            .navigationTitle(kind == .matcloud ? String(localized: "ThixCloud") : String(localized: "MatDo"))
+            .navigationTitle(isCloud ? String(localized: "ThixCloud") : String(localized: "MatDo"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -145,7 +158,7 @@ struct SignInView: View {
             .onAppear {
                 if let server {
                     address = MatServer.display(server)
-                } else if kind == .matcloud && address.isEmpty {
+                } else if isCloud && address.isEmpty {
                     address = MatServer.display(URL(string: Connection.defaultCloud)!)
                 }
             }
@@ -167,7 +180,7 @@ struct SignInView: View {
                     .font(.system(size: 36, weight: .semibold, design: .monospaced))
                     .textSelection(.enabled)
                     .accessibilityIdentifier("userCode")
-                Text(kind == .matcloud ? String(localized: "Sign in to the cloud, check that it shows this code and allow the iPhone. The app goes on by itself.")
+                Text(isCloud ? String(localized: "Sign in to the cloud, check that it shows this code and allow the iPhone. The app goes on by itself.")
                                        : String(localized: "Open MatDo, check that it shows this code and allow the iPhone. The app goes on by itself."))
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -181,7 +194,7 @@ struct SignInView: View {
             Button {
                 showPage = true
             } label: {
-                Label(kind == .matcloud ? String(localized: "Open the cloud") : String(localized: "Open MatDo"), systemImage: "safari")
+                Label(isCloud ? String(localized: "Open the cloud") : String(localized: "Open MatDo"), systemImage: "safari")
             }
             .accessibilityIdentifier("openPage")
 
@@ -203,19 +216,19 @@ struct SignInView: View {
         waiting = Task {
             defer { busy = false }
             do {
-                if kind == .matcloud {
+                if isCloud {
                     let client = MatCloudClient(server: server, token: nil, userAgent: ListStore.userAgent, session: session(server))
                     let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
                     let start = try await client.startLink(app: Connection.cloudApp, deviceName: deviceName, appVersion: version)
                     begin(server, code: start.code, page: start.verificationUrl)
                     let login = try await client.waitForLink(start)
-                    finish(server, token: login.token, account: login.account.displayName.isEmpty ? login.account.userName : login.account.displayName)
+                    await finish(server, token: login.token, account: login.account.displayName.isEmpty ? login.account.userName : login.account.displayName)
                 } else {
                     let client = MatClient(baseURL: MatDoAPI.apiBase(server), token: nil, session: session(server))
                     let start = try await DeviceSignIn.start(client, app: Connection.matdoClient, deviceName: deviceName)
                     begin(server, code: start.userCode, page: start.verificationUrl)
                     let token = try await DeviceSignIn.waitForToken(client, start: start)
-                    finish(server, token: token.token, account: token.accountName ?? "")
+                    await finish(server, token: token.token, account: token.accountName ?? "")
                 }
             } catch is CancellationError {
                 return
@@ -224,9 +237,9 @@ struct SignInView: View {
             } catch CloudSignInError.denied {
                 reset(String(localized: "The sign-in was refused in the browser."))
             } catch let failure as MatAPIError where failure.status == 404 {
-                reset(kind == .matcloud ? String(localized: "There is no cloud at this address.")
+                reset(isCloud ? String(localized: "There is no cloud at this address.")
                                         : String(localized: "There is no MatDo at this address (or it is too old for the app)."))
-            } catch let failure as MatAPIError where kind == .matcloud && failure.field == "app" {
+            } catch let failure as MatAPIError where isCloud && failure.field == "app" {
                 reset(String(localized: "This cloud does not know MatDo yet."))
             } catch {
                 reset(error.localizedDescription)
@@ -255,10 +268,24 @@ struct SignInView: View {
         showPage = self.page != nil
     }
 
-    private func finish(_ server: URL, token: String, account: String) {
+    private func finish(_ server: URL, token: String, account: String) async {
         showPage = false
-        model.connected(kind: kind, server: server, token: token, accountName: account)
-        onDone()
+        switch target {
+        case .matdo:
+            model.connectedMatDo(server: server, token: token, accountName: account)
+            onDone()
+        case .cloud(let listID):
+            do {
+                try await model.linkCloud(listID: listID, server: server, token: token, accountName: account)
+                onDone()
+            } catch AppModel.LinkError.accountTaken(let name) {
+                // one cloud list per account: this sign-in is not needed – signed out again at once
+                try? await MatCloudClient(server: server, token: token, userAgent: ListStore.userAgent, session: session(server)).logout()
+                reset(String(localized: "“\(name)” already syncs with this account – an account has one cloud list. Switch the sync off there first."))
+            } catch {
+                reset(error.localizedDescription)
+            }
+        }
     }
 
     private func reset(_ message: String) {

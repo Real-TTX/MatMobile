@@ -48,7 +48,7 @@ struct MainView: View {
                 SettingsView()
             }
             .sheet(isPresented: $signingIn) {
-                SignInView(kind: store.connection.kind, server: store.connection.serverURL) { signingIn = false }
+                SignInView(target: store.isCloud ? .cloud(listID: store.connection.id) : .matdo, server: store.connection.serverURL) { signingIn = false }
             }
             .alert(String(localized: "Sign in again"), isPresented: Binding(get: { store.state == .signedOut && !signingIn && !settings }, set: { _ in })) {
                 Button("Sign in") { signingIn = true }
@@ -158,7 +158,7 @@ struct ListSwitcher: View {
                 }
             } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: current.connection.kind.symbol)
+                    Image(systemName: current.connection.symbol)
                     Text(current.connection.name)
                         .lineLimit(1)
                     Image(systemName: "chevron.down")

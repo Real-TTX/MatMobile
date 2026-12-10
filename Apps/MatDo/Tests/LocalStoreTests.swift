@@ -101,40 +101,104 @@ final class LocalStoreTests: XCTestCase {
         XCTAssertTrue(self.store().data.tasks.isEmpty)
     }
 
-    func testMovingIntoThixCloudJoinsProjectsAndLabelsAndPushesEverything() async throws {
+    func testSwitchingTheSyncOnPushesTheListAndBringsTheCloudListDown() async throws {
         let cloud = FakeCloud()
-        FakeServerProtocol.register(cloud, host: "cloud.local-move.test")
-        defer { FakeServerProtocol.unregister(host: "cloud.local-move.test") }
-        let target = ListStore(connection: Connection(id: "c-move", kind: .matcloud, name: "ThixCloud", server: "https://cloud.local-move.test", accountName: "Anna"),
-                               session: FakeServerProtocol.session(), folder: nil, token: { "tok" })
-        target.today = { LocalDate(2026, 10, 19)! }
-        await target.sync()
-        let work = target.addProject(name: "Arbeit", color: "#1565c0")
-        target.addLabel(name: "telefon", color: "#808080")
-        await target.sync()
+        let host = "cloud.local-link.test"
+        FakeServerProtocol.register(cloud, host: host)
+        defer { FakeServerProtocol.unregister(host: host) }
+        // the account's cloud list: its inbox, a task of ThixDo on the PC, keywords of its own
+        cloud.put("projects", DoProject.inboxID, DoProject.new(name: "Eingang", isInbox: true, sortOrder: 0, by: "ANNA-PC").json)
+        let pc = DoTask.new(content: "Vom PC", projectId: DoProject.inboxID, by: "ANNA-PC")
+        cloud.put("tasks", pc.id, pc.json)
+        var settings = DoSettings.defaults(by: "ANNA-PC")
+        settings.fields["marker"] = "the account's"
+        cloud.put("settings", "settings", .object(settings.fields))
 
         let local = store()
-        let localWork = local.addProject(name: "arbeit", color: "#ff0000")
-        local.addSection(localWork, name: "Kunden")
-        let section = try XCTUnwrap(local.data.projects[localWork]?.sections.first?.id)
-        let inInbox = try XCTUnwrap(local.quickAdd("Mama anrufen @telefon"))
-        let inWork = try XCTUnwrap(local.quickAdd("Angebot schreiben", defaults: QuickDefaults(projectId: localWork, sectionId: section)))
+        let mine = try XCTUnwrap(local.quickAdd("Hecke schneiden @garten"))
         let garden = local.addProject(name: "Garten", color: "#2e7d32")
-        let inGarden = try XCTUnwrap(local.quickAdd("Hecke schneiden", defaults: QuickDefaults(projectId: garden)))
+        await local.prepareCloudLink()
 
-        XCTAssertEqual(target.adopt(local.data), 3)
-        await target.sync()
-        XCTAssertEqual(target.state, .ok)
-        XCTAssertEqual(target.pending, 0)
-        XCTAssertEqual(cloud.record("tasks", inInbox)?["projectId"], "inbox")
-        XCTAssertEqual(cloud.record("tasks", inWork)?["projectId"], .string(work), "the project of the same name is joined")
-        let joined = try XCTUnwrap(target.data.projects[work]?.sections.first)
-        XCTAssertEqual(joined.name, "Kunden")
-        XCTAssertEqual(cloud.record("tasks", inWork)?["sectionId"], .string(joined.id))
-        XCTAssertEqual(cloud.record("tasks", inGarden)?["projectId"], .string(garden))
+        // the same list with the sync on (AppModel.linkCloud makes it so)
+        var linked = connection
+        linked.server = "https://\(host)"
+        linked.accountName = "Anna"
+        XCTAssertTrue(linked.syncsWithCloud)
+        let synced = ListStore(connection: linked, session: FakeServerProtocol.session(), folder: folder, token: { "tok" })
+        synced.today = { LocalDate(2026, 10, 19)! }
+        XCTAssertTrue(synced.isCloud)
+        await synced.sync()
+        XCTAssertEqual(synced.state, .ok)
+        XCTAssertEqual(synced.pending, 0)
+        XCTAssertEqual(cloud.record("tasks", mine)?["content"], "Hecke schneiden")
+        XCTAssertEqual(cloud.record("tasks", mine)?["projectId"], "inbox")
         XCTAssertNotNil(cloud.record("projects", garden))
-        XCTAssertEqual(cloud.all("labels").count, 1, "the label of the same name is joined")
-        XCTAssertEqual(cloud.record("tasks", inInbox)?["labels"]?.array?.first, cloud.all("labels").first?["id"])
+        XCTAssertEqual(cloud.all("labels").count, 1)
+        XCTAssertEqual(synced.data.tasks[pc.id]?.content, "Vom PC", "the cloud list comes down")
+        XCTAssertEqual(cloud.record("settings", "settings")?["marker"], "the account's", "the keywords of the account stay")
+        XCTAssertEqual(synced.data.settings?.fields["marker"], "the account's")
         XCTAssertEqual(cloud.all("projects").filter { $0["isInbox"] == true }.count, 1)
+
+        // switched off again: the list stays here, nothing of the cloud's sync is kept, no network
+        await synced.dropCloudState()
+        let off = store()
+        XCTAssertFalse(off.isCloud)
+        XCTAssertEqual(off.data.tasks.count, 2)
+        XCTAssertTrue(off.snapshotForTests.bases.isEmpty)
+        XCTAssertEqual(off.snapshotForTests.latest, 0)
+        FakeServerProtocol.unregister(host: host)
+        await off.sync()
+        XCTAssertEqual(off.state, .ok)
+    }
+
+    func testANewListWithTheSyncOnWaitsForTheCloudsInboxAndKeywords() async throws {
+        let cloud = FakeCloud()
+        let host = "cloud.local-new.test"
+        FakeServerProtocol.register(cloud, host: host)
+        defer { FakeServerProtocol.unregister(host: host) }
+        var settings = DoSettings.defaults(by: "ANNA-PC")
+        settings.fields["marker"] = "the account's"
+        cloud.put("settings", "settings", .object(settings.fields))
+        let linked = Connection(id: "local-new", kind: .local, name: "ThixCloud", server: "https://\(host)", accountName: "Anna")
+        let store = ListStore(connection: linked, session: FakeServerProtocol.session(), folder: folder, token: { "tok" })
+        XCTAssertNil(store.data.settings, "nothing made before the cloud was read")
+        await store.sync()
+        XCTAssertEqual(store.data.settings?.fields["marker"], "the account's")
+        XCTAssertEqual(store.data.inbox?.id, "inbox")
+        XCTAssertEqual(cloud.all("projects").count, 1)
+    }
+
+    func testAThixCloudListOfVersion01BecomesAListOnThisIPhoneWithTheSyncOn() throws {
+        let json = #"[{"id":"c-1","kind":"matcloud","name":"ThixCloud","server":"https://cloud.thixapps.de","accountName":"Anna"},"#
+            + #"{"id":"m-1","kind":"matdo","name":"Firma","server":"https://do.example.com"}]"#
+        let list = try JSONDecoder().decode([Connection].self, from: Data(json.utf8))
+        XCTAssertEqual(list[0].kind, .local)
+        XCTAssertTrue(list[0].syncsWithCloud)
+        XCTAssertTrue(list[0].wasCloudList)
+        XCTAssertEqual(list[0].accountName, "Anna")
+        XCTAssertEqual(list[1].kind, .matdo)
+        XCTAssertFalse(list[1].wasCloudList)
+        let again = try JSONDecoder().decode([Connection].self, from: JSONEncoder().encode(list))
+        XCTAssertEqual(again[0].kind, .local)
+        XCTAssertFalse(again[0].wasCloudList, "saved as a list on this iPhone")
+
+        // its snapshot moves into the folder of the lists on this iPhone (no second download)
+        let old = folder.appendingPathComponent("old", isDirectory: true)
+        let new = folder.appendingPathComponent("new", isDirectory: true)
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: old.appendingPathComponent(ListStore.fileName("c-1")))
+        ListStore.moveSnapshot(of: "c-1", from: old, to: new)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: new.appendingPathComponent("c-1.json").path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: old.appendingPathComponent("c-1.json").path))
+    }
+
+    func testOneCloudListPerAccount() {
+        let synced = Connection(id: "a", kind: .local, name: "Privat", server: "https://cloud.thixapps.de", accountName: "Anna")
+        let cloud = URL(string: "https://cloud.thixapps.de")!
+        XCTAssertTrue(synced.isSameCloudAccount(server: cloud, accountName: "Anna"))
+        XCTAssertFalse(synced.isSameCloudAccount(server: cloud, accountName: "Ben"))
+        XCTAssertFalse(connection.isSameCloudAccount(server: cloud, accountName: ""))
+        XCTAssertEqual(synced.symbol, "icloud")
+        XCTAssertEqual(connection.symbol, "iphone")
     }
 }

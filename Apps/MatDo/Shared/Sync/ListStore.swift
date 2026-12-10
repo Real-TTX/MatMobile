@@ -115,11 +115,15 @@ final class ListStore {
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored var tokenProvider: () -> String?
 
-    var isCloud: Bool { connection.kind == .matcloud }
+    /// A list on this iPhone that syncs with ThixCloud.
+    var isCloud: Bool { connection.syncsWithCloud }
     var isMatDo: Bool { connection.kind == .matdo }
+    /// A list on this iPhone (synced with ThixCloud or not).
     var isLocal: Bool { connection.kind == .local }
-    /// The records themselves are what changes (ThixCloud, this iPhone: FORMAT.md); a MatDo list sends calls instead.
-    var keepsRecords: Bool { connection.kind != .matdo }
+    /// On this iPhone only: nothing to sync.
+    var isUnsynced: Bool { isLocal && !isCloud }
+    /// The records themselves are what changes (a list on this iPhone: FORMAT.md); a MatDo list sends calls instead.
+    var keepsRecords: Bool { isLocal }
     var device: String { Connections.deviceName }
     var person: String { me?.name ?? connection.accountName ?? device }
 
@@ -131,15 +135,14 @@ final class ListStore {
         self.session = session ?? Connections.session(for: connection)
         let id = connection.id
         tokenProvider = token ?? { Connections.token(for: id) }
-        let name = String(connection.id.map { $0.isLetter || $0.isNumber || $0 == "-" ? $0 : "_" })
-        file = folder?.appendingPathComponent("\(name).json")
+        file = folder?.appendingPathComponent(Self.fileName(connection.id))
         if let file, let bytes = try? Data(contentsOf: file), let stored = try? JSONDecoder().decode(ListSnapshot.self, from: bytes),
            stored.schema == ListSnapshot.currentSchema {
             snapshot = stored
         }
 
-        if isLocal && (snapshot.data.projects[DoProject.inboxID] == nil || snapshot.data.settings == nil) {
-            // a new list on this iPhone: its inbox `inbox` and MatDo's keywords at once (a cloud list waits for the cloud)
+        if isUnsynced && (snapshot.data.projects[DoProject.inboxID] == nil || snapshot.data.settings == nil) {
+            // a new list on this iPhone: its inbox `inbox` and MatDo's keywords at once (with the sync on they wait for the cloud: it may have them)
             ensureBasics()
             save()
         }
@@ -147,7 +150,20 @@ final class ListStore {
         publish()
     }
 
-    /// Where the snapshots of the synced lists are kept (the app's Application Support).
+    nonisolated static func fileName(_ id: String) -> String {
+        String(id.map { $0.isLetter || $0.isNumber || $0 == "-" ? $0 : "_" }) + ".json"
+    }
+
+    /// Moves the snapshot of a list into another folder (a ThixCloud list of 0.1 became a list on this iPhone); one already there stays.
+    nonisolated static func moveSnapshot(of id: String, from: URL, to: URL) {
+        let source = from.appendingPathComponent(fileName(id))
+        let target = to.appendingPathComponent(fileName(id))
+        guard source != target, FileManager.default.fileExists(atPath: source.path), !FileManager.default.fileExists(atPath: target.path) else { return }
+        try? FileManager.default.createDirectory(at: to, withIntermediateDirectories: true)
+        try? FileManager.default.moveItem(at: source, to: target)
+    }
+
+    /// Where the snapshots of the MatDo lists are kept (the app's Application Support).
     nonisolated static var defaultFolder: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Lists")
     }
@@ -232,7 +248,7 @@ final class ListStore {
     }
 
     private func syncOnce() async {
-        if isLocal {
+        if isUnsynced {
             // nothing to sync: the list is only here
             state = .ok
             return
@@ -505,6 +521,19 @@ final class ListStore {
         }
 
         snapshot.latest = max(snapshot.latest, latest)
+        if snapshot.linkBasics {
+            // the sync was just switched on: the settings and the inbox of this list go up only when the cloud has none (no base after the pull)
+            if snapshot.bases[ListSnapshot.key("settings", "settings")] == nil, snapshot.data.settings != nil {
+                dirty("settings", ["settings"])
+            }
+
+            if snapshot.bases[ListSnapshot.key("projects", DoProject.inboxID)] == nil, snapshot.data.projects[DoProject.inboxID] != nil {
+                dirty("projects", [DoProject.inboxID])
+            }
+
+            snapshot.linkBasics = false
+        }
+
         ensureBasics()
         publish()
         try await push(client)
@@ -663,67 +692,40 @@ final class ListStore {
         snapshot.dirty[key] = moment
     }
 
-    // MARK: moving a list on this iPhone into ThixCloud
+    // MARK: switching the sync with ThixCloud
 
-    /// Takes over every record of a list on this iPhone (a ThixCloud list only; the records are the same, FORMAT.md): projects, sections and labels of
-    /// the same name are joined (the inbox `inbox` is the inbox of both), everything else keeps its id; the settings of the cloud stay. Saved here at
-    /// once and pushed by the sync. Answers the number of tasks taken over.
-    @discardableResult
-    func adopt(_ other: ListData) -> Int {
-        guard isCloud else { return 0 }
-        var projectMap: [String: String] = [:]
-        var sectionMap: [String: String] = [:]
-        var labelMap: [String: String] = [:]
-
-        let theirs = other.projects.values.sorted { ($0.sortOrder, $0.name) < ($1.sortOrder, $1.name) }
-        for project in theirs {
-            let same = project.isInbox ? snapshot.data.inbox
-                : snapshot.data.projects.values.first { !$0.isInbox && !$0.isArchived && $0.name.caseInsensitiveCompare(project.name) == .orderedSame }
-            guard var target = same ?? snapshot.data.projects[project.id] else {
-                snapshot.data.projects[project.id] = project
-                dirty("projects", [project.id])
-                continue
-            }
-
-            projectMap[project.id] = target.id
-            var sections = target.sections
-            for section in project.sections {
-                if let match = sections.first(where: { $0.name.caseInsensitiveCompare(section.name) == .orderedSame }) {
-                    sectionMap[section.id] = match.id
-                } else {
-                    sections.append(DoSection(id: section.id, name: section.name, sortOrder: sections.count))
-                }
-            }
-
-            if sections.count != target.sections.count {
-                target.sections = sections
-                target.stamp(by: device, at: now())
-                snapshot.data.projects[target.id] = target
-                dirty("projects", [target.id])
-            }
+    /// Before the sync with ThixCloud is switched on: every record of the list is to be pushed (no base: what the cloud has of the same record is merged
+    /// per field on the pull, this device's fields win); the settings and an inbox without sections only if the cloud has none (`linkBasics`), so the
+    /// keywords of the account stay. Saved; the store of the list with the sync on reads it.
+    func prepareCloudLink() async {
+        let moment = now()
+        snapshot.latest = 0
+        snapshot.bases = [:]
+        snapshot.dirty = [:]
+        snapshot.libraries = [:]
+        snapshot.lastSync = nil
+        for project in snapshot.data.projects.values where !(project.id == DoProject.inboxID && project.sections.isEmpty) {
+            snapshot.dirty[ListSnapshot.key("projects", project.id)] = moment
         }
 
-        for label in other.labels.values {
-            if let match = snapshot.data.label(named: label.name) {
-                labelMap[label.id] = match.id
-            } else if snapshot.data.labels[label.id] == nil {
-                snapshot.data.labels[label.id] = label
-                dirty("labels", [label.id])
-            }
-        }
+        for id in snapshot.data.labels.keys { snapshot.dirty[ListSnapshot.key("labels", id)] = moment }
+        for id in snapshot.data.tasks.keys { snapshot.dirty[ListSnapshot.key("tasks", id)] = moment }
+        snapshot.linkBasics = true
+        save()
+        await flush()
+    }
 
-        var count = 0
-        for var task in other.tasks.values where snapshot.data.tasks[task.id] == nil {
-            if let project = task.projectId, let mapped = projectMap[project] { task.projectId = mapped }
-            if let section = task.sectionId, let mapped = sectionMap[section] { task.sectionId = mapped }
-            task.labels = task.labels.map { labelMap[$0] ?? $0 }
-            snapshot.data.tasks[task.id] = task
-            dirty("tasks", [task.id])
-            count += 1
-        }
-
-        changed()
-        return count
+    /// The sync is switched off: the list stays on this iPhone as it is, what the cloud sync kept goes. Saved.
+    func dropCloudState() async {
+        stopLive()
+        snapshot.latest = 0
+        snapshot.bases = [:]
+        snapshot.dirty = [:]
+        snapshot.libraries = [:]
+        snapshot.linkBasics = false
+        snapshot.lastSync = nil
+        save()
+        await flush()
     }
 
     /// Marks items to be pushed (a list on this iPhone pushes nothing).
@@ -738,7 +740,7 @@ final class ListStore {
 
     /// MatDo: `events` (and every 30 s); ThixCloud: the long poll. Stopped when the app goes to the background. A list on this iPhone has nothing to wait for.
     func startLive() {
-        guard liveTask == nil, state != .signedOut, !isLocal else {
+        guard liveTask == nil, state != .signedOut, !isUnsynced else {
             return
         }
 

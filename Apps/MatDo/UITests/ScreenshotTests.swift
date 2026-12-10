@@ -96,6 +96,12 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.buttons["deleteList"].waitForExistence(timeout: 5))
         sleep(1)
         shot(app, "16-local-list" + suffix)
+
+        // the sync with ThixCloud: switched on, the sign-in opens (the demo cloud would answer – the tour stops at the address)
+        app.switches["cloudSync"].coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        XCTAssertTrue(app.textFields["server"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot(app, "16b-local-sync" + suffix)
     }
 
     /// The widgets as the extension draws them (the app's gallery of them, fed from the demo list): home screen and lock screen, light and dark.

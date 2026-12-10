@@ -11,6 +11,8 @@ TestFlight first: the app on the person's iPhone and on up to 100 testers of the
    - the App Group `group.info.schmoldt.matphoto` (Identifiers → "+" → App Groups; the field puts `group.` in front itself), then in both App IDs –
      the app's and `info.schmoldt.matphoto.share`, which the first `testflight` registers – App Groups → Configure → tick it → Save. The key cannot:
      without it the profiles lack the group ("doesn't match the entitlements file's value for … application-groups");
+     MatDo the same: `info.schmoldt.matdo` and its widgets `info.schmoldt.matdo.widgets` (the first `testflight` with the widgets registers the App
+     ID; then tick `group.info.schmoldt.matdo` under App Groups of `info.schmoldt.matdo.widgets` by hand – or make that App ID first, with the group);
    - **a device**: automatic signing archives for development first and wants a device of the team ("Your team has no devices"). The Mac mini
      itself is one (Devices → "+", platform macOS, its Provisioning UDID from `system_profiler SPHardwareDataType`): an Apple silicon Mac counts for
      iOS profiles. (`CODE_SIGN_IDENTITY="Apple Distribution"` with automatic signing is refused as "conflicting provisioning settings".)

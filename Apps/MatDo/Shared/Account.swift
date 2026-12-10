@@ -22,57 +22,111 @@ enum AppGroup {
     }
 }
 
-/// A place a list of tasks lives: **ThixCloud** (MatCloud's general sync, app id `do`, one list per cloud account), a **MatDo** server (its app API) or
-/// **this iPhone** (`local`: the records of FORMAT.md kept only on the device – no account, no token, no network).
-/// The token of the device sign-in is in the keychain, never in this record (nor in anything that syncs).
+/// A list of tasks: **on this iPhone** (`local`: the records of FORMAT.md on the device – no account needed) and, if the person switches it on, synced
+/// with **ThixCloud** (MatCloud's general sync, app id `do`: the account's one cloud list, the same as ThixDo's on the desktop – like a folder there that
+/// MatCloud mirrors) – or a **MatDo** server (`matdo`: the server is the truth, the app keeps a copy and a queue).
+/// The token of a sign-in is in the keychain, never in this record (nor in anything that syncs).
 struct Connection: Codable, Identifiable, Hashable, Sendable {
     enum Kind: String, Codable, Sendable {
-        case matcloud
-        case matdo
-        /// Only on this iPhone: the same records as a ThixCloud list, never synced.
+        /// On this iPhone, optionally synced with ThixCloud (`server` = the cloud, empty = not synced).
         case local
-
-        /// The symbol of the kind (the list switcher, the settings).
-        var symbol: String {
-            switch self {
-            case .matcloud: return "icloud"
-            case .matdo: return "server.rack"
-            case .local: return "iphone"
-            }
-        }
+        /// A MatDo server.
+        case matdo
     }
 
     let id: String
     var kind: Kind
-    /// What the person calls it ("Privat", "Firma").
+    /// What the person calls it ("Mein iPhone", "Firma").
     var name: String
-    /// The address of the cloud or the MatDo (`https://cloud.thixapps.de`, `https://do.example.com`).
+    /// The MatDo (`https://do.example.com`) – or the cloud a list on this iPhone syncs with (`https://cloud.thixapps.de`); empty: not synced.
     var server: String
     /// Who allowed the device (the account's name as the server said it).
     var accountName: String?
+    /// Read from a connection of kind `matcloud` (before ThixCloud became the sync of a list on this iPhone): its snapshot moves (`Connections`).
+    private(set) var wasCloudList = false
 
-    var serverURL: URL? { URL(string: server) }
+    private enum CodingKeys: String, CodingKey {
+        case id, kind, name, server, accountName
+    }
 
+    init(id: String, kind: Kind, name: String, server: String, accountName: String?) {
+        self.id = id
+        self.kind = kind
+        self.name = name
+        self.server = server
+        self.accountName = accountName
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        server = try c.decodeIfPresent(String.self, forKey: .server) ?? ""
+        accountName = try c.decodeIfPresent(String.self, forKey: .accountName)
+        let raw = try c.decode(String.self, forKey: .kind)
+        if raw == "matcloud" {
+            // a ThixCloud list of 0.1: a list on this iPhone with the sync on (its token stays `token.<id>`)
+            kind = .local
+            wasCloudList = true
+        } else {
+            kind = Kind(rawValue: raw) ?? .local
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(id, forKey: .id)
+        try c.encode(kind, forKey: .kind)
+        try c.encode(name, forKey: .name)
+        try c.encode(server, forKey: .server)
+        try c.encodeIfPresent(accountName, forKey: .accountName)
+    }
+
+    static func == (a: Connection, b: Connection) -> Bool {
+        a.id == b.id && a.kind == b.kind && a.name == b.name && a.server == b.server && a.accountName == b.accountName
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+    }
+
+    var serverURL: URL? { server.isEmpty ? nil : URL(string: server) }
+
+    var isLocal: Bool { kind == .local }
+    /// A list on this iPhone that syncs with ThixCloud.
+    var syncsWithCloud: Bool { kind == .local && !server.isEmpty }
+
+    /// The symbol of the list (the list switcher, the settings).
+    var symbol: String {
+        kind == .matdo ? "server.rack" : syncsWithCloud ? "icloud" : "iphone"
+    }
+
+    /// Where it is: "On this iPhone", "ThixCloud · Anna", the address of the MatDo.
     var detail: String {
         if kind == .local {
-            return String(localized: "On this iPhone")
+            guard syncsWithCloud else { return String(localized: "On this iPhone") }
+            let cloud = server == Connection.defaultCloud ? "ThixCloud" : "ThixCloud (\(serverURL.map(MatServer.display) ?? server))"
+            return accountName.map { "\(cloud) · \($0)" } ?? cloud
         }
 
         return serverURL.map(MatServer.display) ?? server
     }
 
-    var isLocal: Bool { kind == .local }
-
-    /// A new list on this iPhone.
+    /// A new list on this iPhone (not synced).
     static func local(name: String) -> Connection {
         Connection(id: Format.newID(), kind: .local, name: name, server: "", accountName: nil)
+    }
+
+    /// The same account of the same cloud (one cloud list per account: FORMAT.md).
+    func isSameCloudAccount(server: URL, accountName: String) -> Bool {
+        syncsWithCloud && serverURL == server && (self.accountName ?? "") == accountName
     }
 
     /// MatCloud's app id of the task family (MatDo, ThixDo on the desktop): the cloud data of the lists.
     static let cloudApp = "do"
     /// The client MatDo shows under *Verbundene Apps*.
     static let matdoClient = "matdo-ios"
-    /// The cloud a new ThixCloud list is in unless the person types another one.
+    /// The cloud a list syncs with unless the person types another one.
     static let defaultCloud = "https://cloud.thixapps.de"
 }
 
@@ -99,6 +153,16 @@ enum Connections {
         #endif
         guard let data = AppGroup.defaults.data(forKey: key), let list = try? JSONDecoder().decode([Connection].self, from: data) else {
             return []
+        }
+
+        if list.contains(where: \.wasCloudList) {
+            // 0.1 had ThixCloud lists of their own: now lists on this iPhone with the sync on – their snapshot (records, revision, bases, changes
+            // waiting) moves into the folder of the lists on this iPhone, so nothing is read twice
+            for connection in list where connection.wasCloudList {
+                ListStore.moveSnapshot(of: connection.id, from: ListStore.defaultFolder, to: ListStore.localFolder)
+            }
+
+            save(list)
         }
 
         return list
@@ -163,8 +227,8 @@ enum Connections {
     }
 
     /// A name for a new connection: the host of the server (`do.example.com`), "ThixCloud" for the cloud.
-    static func suggestedName(kind: Connection.Kind, server: URL) -> String {
-        if kind == .matcloud && server.absoluteString == Connection.defaultCloud {
+    static func suggestedName(cloud: Bool, server: URL) -> String {
+        if cloud && server.absoluteString == Connection.defaultCloud {
             return "ThixCloud"
         }
 
@@ -219,7 +283,7 @@ enum Connections {
         }
 
         if environment["MATDO_DEMO"] == "1" {
-            add(Connection(id: demoID, kind: .matcloud, name: environment["MATDO_DEMO_NAME"] ?? "Privat", server: DemoCloud.server.absoluteString,
+            add(Connection(id: demoID, kind: .local, name: environment["MATDO_DEMO_NAME"] ?? "Privat", server: DemoCloud.server.absoluteString,
                            accountName: "Anna"), token: "demo")
         }
 
@@ -229,7 +293,7 @@ enum Connections {
         }
 
         if let text = environment["MATDO_CLOUD_SERVER"], let server = MatServer.normalize(text), let token = environment["MATDO_CLOUD_TOKEN"], !token.isEmpty {
-            add(Connection(id: testCloudID, kind: .matcloud, name: "ThixCloud", server: server.absoluteString, accountName: nil), token: token)
+            add(Connection(id: testCloudID, kind: .local, name: "ThixCloud", server: server.absoluteString, accountName: nil), token: token)
         }
 
         if let shown = environment["MATDO_SHOW"], list.contains(where: { $0.id == shown }) {

@@ -161,14 +161,14 @@ final class AppModel {
         }
     }
 
-    /// A server allowed this device: a new connection – or the one of that server and account again, with the new token.
+    /// A MatDo allowed this device: a new list – or the one of that server and account again, with the new token.
     @discardableResult
-    func connected(kind: Connection.Kind, server: URL, token: String, accountName: String) -> Connection {
+    func connectedMatDo(server: URL, token: String, accountName: String) -> Connection {
         var connection: Connection
-        if let existing = connections.first(where: { $0.kind == kind && $0.serverURL == server && ($0.accountName ?? "") == accountName }) {
+        if let existing = connections.first(where: { $0.kind == .matdo && $0.serverURL == server && ($0.accountName ?? "") == accountName }) {
             connection = existing
         } else {
-            connection = Connection(id: Format.newID(), kind: kind, name: Connections.suggestedName(kind: kind, server: server), server: server.absoluteString,
+            connection = Connection(id: Format.newID(), kind: .matdo, name: Connections.suggestedName(cloud: false, server: server), server: server.absoluteString,
                                     accountName: accountName)
             if connections.contains(where: { $0.name == connection.name }) && !accountName.isEmpty {
                 connection.name = "\(connection.name) (\(accountName))"
@@ -183,6 +183,76 @@ final class AppModel {
         show(connection.id)
         Task { await stores[connection.id]?.sync() }
         return connection
+    }
+
+    /// The account has one cloud list (FORMAT.md): the list on this iPhone that already syncs with this account of this cloud, if any.
+    func cloudList(server: URL, accountName: String) -> Connection? {
+        connections.first { $0.isSameCloudAccount(server: server, accountName: accountName) }
+    }
+
+    enum LinkError: Error, Equatable {
+        /// Another list already syncs with this account (its name).
+        case accountTaken(String)
+    }
+
+    /// ThixCloud allowed this device for a list on this iPhone: `listID` switches the sync on for that list (nil: a new list, synced from the start). The
+    /// same list again (signing in again) only takes the new token. Another list of the same account: `LinkError.accountTaken` – nothing changes. The
+    /// records of the list go up, the account's cloud list comes down (merged per field), then the list is shown.
+    @discardableResult
+    func linkCloud(listID: String?, server: URL, token: String, accountName: String) async throws -> Connection {
+        let existing = cloudList(server: server, accountName: accountName)
+        if let existing, listID == nil || existing.id == listID {
+            // signing in again (or "sign in with ThixCloud" for an account this iPhone already syncs): the same list, the new token
+            Connections.setToken(token, for: existing.id)
+            stores[existing.id]?.stopLive()
+            stores.removeValue(forKey: existing.id)
+            reload()
+            show(existing.id)
+            Task { await stores[existing.id]?.sync() }
+            return existing
+        }
+
+        if let existing {
+            throw LinkError.accountTaken(existing.name)
+        }
+
+        var connection = listID.flatMap { id in connections.first { $0.id == id && $0.isLocal } }
+            ?? Connection.local(name: Connections.suggestedName(cloud: true, server: server))
+        if let store = stores[connection.id] {
+            await store.prepareCloudLink()
+            store.stopLive()
+        }
+
+        connection.server = server.absoluteString
+        connection.accountName = accountName
+        Connections.setToken(token, for: connection.id)
+        Connections.put(connection)
+        stores.removeValue(forKey: connection.id)
+        reload()
+        show(connection.id)
+        if active {
+            current?.startLive()
+        }
+
+        Task { await stores[connection.id]?.sync() }
+        return connection
+    }
+
+    /// Switches the sync with ThixCloud off: the list stays on this iPhone as it is; the link and the token go (the device is signed out of the cloud).
+    func unlinkCloud(_ connection: Connection) async {
+        guard connection.syncsWithCloud, var changed = connections.first(where: { $0.id == connection.id }) else { return }
+        if let token = Connections.token(for: connection.id), let server = connection.serverURL {
+            let client = MatCloudClient(server: server, token: token, userAgent: ListStore.userAgent, session: Connections.session(for: connection))
+            try? await client.logout()
+        }
+
+        await stores[connection.id]?.dropCloudState()
+        changed.server = ""
+        changed.accountName = nil
+        Connections.signOut(connection.id)
+        Connections.put(changed)
+        stores.removeValue(forKey: connection.id)
+        reload()
     }
 
     /// A new list on this iPhone (no account): made with its inbox and shown.
@@ -206,32 +276,6 @@ final class AppModel {
         }
 
         return name
-    }
-
-    /// Moves a list on this iPhone into a ThixCloud list: the cloud is read first (its inbox, its projects), every record is taken over and saved, then the
-    /// list on this iPhone is deleted and the cloud list shown; the sync pushes it. Throws when the cloud cannot be read (nothing changed then).
-    @discardableResult
-    func move(_ local: Connection, into cloud: Connection) async throws -> Int {
-        guard local.isLocal, cloud.kind == .matcloud, let source = stores[local.id], let target = stores[cloud.id] else {
-            throw MoveError.notPossible
-        }
-
-        await target.sync()
-        guard target.state == .ok, target.data.inbox != nil else {
-            throw MoveError.cloudUnreachable
-        }
-
-        let count = target.adopt(source.data)
-        await target.flush()
-        remove(local)
-        show(cloud.id)
-        await target.sync()
-        return count
-    }
-
-    enum MoveError: Error {
-        case notPossible
-        case cloudUnreachable
     }
 
     func rename(_ connection: Connection, to name: String) {

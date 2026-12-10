@@ -103,7 +103,7 @@ final class ListDataTests: XCTestCase {
     }
 }
 
-/// A ThixCloud list against MatCloud in memory (`FakeCloud`).
+/// A list on this iPhone synced with ThixCloud, against MatCloud in memory (`FakeCloud`).
 @MainActor
 final class CloudStoreTests: XCTestCase {
     var cloud: FakeCloud!
@@ -119,7 +119,7 @@ final class CloudStoreTests: XCTestCase {
     }
 
     private func store(_ id: String = "c1", token: String = "tok") -> ListStore {
-        let connection = Connection(id: id, kind: .matcloud, name: "ThixCloud", server: "https://\(host)", accountName: "Anna")
+        let connection = Connection(id: id, kind: .local, name: "ThixCloud", server: "https://\(host)", accountName: "Anna")
         let store = ListStore(connection: connection, session: FakeServerProtocol.session(), folder: nil, token: { token })
         store.today = { LocalDate(2026, 10, 19)! }
         return store
