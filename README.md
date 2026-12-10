@@ -104,10 +104,10 @@ right there), "Add task" in Control Center, and Siri: "Aufgabe zu MatDo hinzufü
 </p>
 
 <p align="center">
-  <img src="docs/images/matpaper/31-upload.png" width="190" alt="A scan: the pages and the title read on the iPhone">
-  <img src="docs/images/matpaper/32-queue.png" width="190" alt="The queue: in the inbox">
-  <img src="docs/images/matpaper/13-filtered.png" width="190" alt="Filtered by a correspondent">
-  <img src="docs/images/matpaper/10-documents-dark.png" width="190" alt="The documents in dark mode">
+  <img src="docs/images/matpaper/30-scanner.png" width="190" alt="The scanner: the document outlined live, taken once it holds still">
+  <img src="docs/images/matpaper/31b-page-editor.png" width="190" alt="A page: its corners, its look">
+  <img src="docs/images/matpaper/31-upload.png" width="190" alt="The pages and the title read on the iPhone">
+  <img src="docs/images/matpaper/34-swipe-block.png" width="190" alt="The inbox: delete and block in one swipe">
 </p>
 
 <p align="center">
@@ -130,11 +130,11 @@ The phone app of [MatPaper](https://github.com/Real-TTX/MatPaper), the self-host
 |---|---|
 | **Connections** | One or more MatPapers: the address, then a code you allow in MatPaper in the browser (signed in there as always, also through MatIdentity); the iPhone appears under *Account → Connected apps* as "MatPaper (iOS)". |
 | **Documents** | Search over text and title (a number finds the archive number), filters as in the web (correspondents, type, tags – any or all –, project, a span of days), the order (added, date, title, amount, archive number). A document: its first page – a tap opens the file in QuickLook –, the filing, the invoice facts, the recognised text; edit the filing (new correspondents and tags made on the way), share the original or a public link, analyse again, delete (or delete and block). |
-| **Inbox** | What waits, with MatPaper's suggestions (a correspondent found in the text, a new one, the archive number on the label); *Check and confirm* files it into a storage location; a swipe confirms, ignores or deletes; the ignored ones and back. |
-| **Scan** | The document camera of iOS (several pages, one PDF), photos (one PDF) or files of Files – into the inbox, the title read from the first page on the iPhone. Uploads go through a queue: offline they wait, and they go on after the app was left. |
+| **Inbox** | What waits, with MatPaper's suggestions (a correspondent found in the text, a new one, the archive number on the label); *Check and confirm* files it into a storage location; a swipe confirms, ignores, deletes – or **deletes and blocks**, so an import never brings the same file in again; the ignored ones and back. |
+| **Scan** | The tab opens the camera at once. MatPaper's own scanner finds the document live, outlines it and takes the page by itself once it holds still – then the next sheet; each page straightened, as a document, photo, gray or black and white. Before the upload every page can be cut by its corners, turned, moved or deleted, more pages added. Photos (one PDF) and files of Files too – into the inbox, the title read from the first page on the iPhone. Uploads go through a queue: offline they wait, and they go on after the app was left. |
 | **Share** | *MatPaper* in the share sheet of every app: PDFs and pictures into the inbox. |
 | **Offline** | The lists and every document opened stay on the iPhone. |
-| **Library on a NAS** | A library of ThixPaper in a folder of your NAS (SMB), no server: the documents with their `.matpaper.json`, the search also in the text ThixPaper recognised, its saved searches, ThixPaper's thumbnails; scans go into its `Eingang/` with their title, and ThixPaper takes them over. Filing stays with ThixPaper. |
+| **Library on a NAS** | A library of ThixPaper in a folder of your NAS (SMB), no server: the documents with their `.matpaper.json`, the search also in the text ThixPaper recognised, its saved searches, ThixPaper's thumbnails; scans go into its `Eingang/` with their title, and ThixPaper takes them over; delete and block as in ThixPaper (its trash and blocklist). Filing stays with ThixPaper. |
 | **Widgets** | The inbox (how many wait, the newest), *Scan* on the home screen and in Control Center. |
 
 What changes anything needs a MatPaper whose `/me` lists `filing` (an older one is shown read-only) and a key that may write – the device key may.
