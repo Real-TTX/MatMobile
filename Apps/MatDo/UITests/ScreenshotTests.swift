@@ -290,6 +290,24 @@ final class ScreenshotTests: XCTestCase {
         tabs.element(boundBy: 2).tap()
         XCTAssertTrue(row(app, "Ideen sammeln").waitForExistence(timeout: 5))
         XCTAssertFalse(row(app, "Fahrrad reparieren").exists)
+
+        // Heute › Überfällig › "Verschieben": the sheet of the swipe for all of them, only the day
+        tabs.element(boundBy: 0).tap()
+        let taxes = row(app, "Steuererklärung abgeben")
+        XCTAssertTrue(taxes.waitForExistence(timeout: 5))
+        app.buttons["rescheduleOverdue"].tap()
+        XCTAssertTrue(app.buttons["dueDone"].waitForExistence(timeout: 5), "Verschieben opens the schedule sheet")
+        XCTAssertTrue(app.buttons["schedule.nextWeek"].exists)
+        XCTAssertFalse(app.switches["scheduleTime"].exists, "several tasks keep their own times")
+        sleep(1)
+        shot(app, "21b-reschedule-overdue")
+        app.buttons["schedule.tomorrow"].tap()
+        XCTAssertTrue(taxes.waitForNonExistence(timeout: 5), "no longer overdue")
+        XCTAssertFalse(app.buttons["rescheduleOverdue"].exists, "nothing overdue left")
+        tabs.element(boundBy: 1).tap()
+        let tomorrow = app.descendants(matching: .any).matching(identifier: "task")
+            .matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Steuererklärung abgeben", "Morgen")).firstMatch
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 5), "moved to tomorrow")
     }
 
     /// The swipe and the schedule sheet in dark.

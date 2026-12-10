@@ -216,7 +216,7 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
   (`ensureBasics`; two devices that do it at once write the same record); another project with `isInbox` (by hand, an older client) gives its tasks to
   `inbox` – without their sections – and goes (`ListData.adoptStrayInboxes`). A MatDo list keeps MatDo's inbox (its number). Live while in front: MatDo `events` (SSE) + every
   30 s, the cloud's long poll; at the start, on returning to the app, by pull to refresh and after every change.
-- **Views** (`App/Views`): tabs Heute (overdue with "Auf heute verschieben" + today) · Demnächst (14 days) · Eingang · Projekte (projects with sections,
+- **Views** (`App/Views`): tabs Heute (overdue with "Verschieben" – the swipe's `ScheduleSheet` with `many`: only the day, each task keeps its time and repetition (`Schedule.moved`) – + today) · Demnächst (14 days) · Eingang · Projekte (projects with sections,
   sub-tasks indented and foldable, labels, filters, Erledigt) · Suche (text + filter chips: priority, date, label, project, completed); the list switcher at the
   top left with two lists or more, the gear opens the settings. "+" on every list opens `QuickAddView` with the page's defaults (`QuickDefaults`; the text
   wins): `MarkedTextView` (a UITextView: the parser's marks behind the text), chips below, Return adds and stays open for the next one. `TaskRow`: the check in

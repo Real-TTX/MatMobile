@@ -75,6 +75,16 @@ enum Schedule {
         return value
     }
 
+    /// Several tasks moved at once (Heute › Überfällig › "Verschieben"): each takes the chosen day and keeps its own time and repetition (a repeating
+    /// task moves only this occurrence); no day clears the date, the time and the repetition – as the sheet does for one task.
+    static func moved(_ task: DoTask, to date: LocalDate?) -> DueValue {
+        guard let date else {
+            return DueValue()
+        }
+
+        return DueValue(date: date, time: task.dueTime, rule: task.recurrence)
+    }
+
     /// The fields of the task that change (`null` clears) – for `ListStore.update`, a `PATCH` of MatDo: `dueDate`, `dueTime`, `recurrence`,
     /// `recurrenceText` (the words of a new rule; MatDo's name of it).
     static func changes(_ task: DoTask, to value: DueValue) -> [String: JSONValue] {
