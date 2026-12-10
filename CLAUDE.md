@@ -288,7 +288,7 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   the changed fields only; new correspondents and tags by name with `createNames`, types only for an administrator, projects never; the archive
   number with "Nächste freie"; confirming picks the storage location), `InboxView` (Wartet | Ignoriert; swipe right = confirm into the location it is
   meant for, left = ignore / delete – a red button without the destructive role, the question first), `ScanView`, `SettingsView` (MatKit's
-  `MatAppHeader` at the very top: logo + "MatPaper" + version + the MatPaper shown), `ConnectionView`, `WelcomeView`.
+  `MatAppHeader` at the very top: logo, "MatPaper", the version – never a server or its address), `ConnectionView`, `WelcomeView`.
 - **Scan and upload** (`App/Scanner.swift`, `Shared/Outbox.swift`, `App/UploadService.swift`): `DocumentCamera` (VisionKit; none on the simulator),
   Photos (several = one PDF), Files (as they are). `UploadSheet`: the pages, the title read on the device (`TitleSuggestion`: Vision, the tallest line
   of the upper half that is no date/mail/address – only sent with `upload-filing`, one file), the MatPaper. `ScanPDF`: ≤ 1240 px wide, JPEG pages.
@@ -404,7 +404,7 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   new names, changed, into the bin, back, away; ignore and back) – skipped without. The tour (`UITests/ScreenshotTests.swift`): `test1SignIn` (welcome,
   address, code – the test allows it on the test MatPaper as the test account, then the documents), `test2Tour` (documents, search, filter, a
   document, QuickLook, the editor, the inbox and a document of it, scan → the title read → upload → the queue → confirmed → into the bin: it WRITES
-  and cleans up), `test3TourDark` (the same without writing), `test4Widgets` (the gallery light and dark). Screenshots in `docs/images/matpaper/`.
+  and cleans up), `test3TourDark` (the same without writing), `test4Widgets` (the gallery light and dark). Screenshots in `docs/images/matpaper/` (none that shows the address of a server: the sign-in code and the settings stay out of the docs).
   The test NAS: Samba `matpaper-test-nas` on ve-docker-2 (`dockurr/samba`, 10.10.238.204:14446, share `Ablage`, user `matpaper`, its password in the
   scratchpad of the session, `matpaper-nas.env`), the folder `Familienablage` = ThixPaper's own `SampleDocuments` (15 invented letters, the catalog, two
   saved searches) with thumbnails and texts in `.thixpaper/cache` (made by a small console program over ThixPaper.Core, `~/matpaper-mobile-test/nas`).

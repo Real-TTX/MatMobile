@@ -111,9 +111,9 @@ right there), "Add task" in Control Center, and Siri: "Aufgabe zu MatDo hinzufü
 </p>
 
 <p align="center">
-  <img src="docs/images/matpaper/03-sign-in-code.png" width="190" alt="Connecting: the code you allow in MatPaper in the browser">
+  <img src="docs/images/matpaper/21-inbox-document.png" width="190" alt="A document of the inbox: check and confirm, ignore">
   <img src="docs/images/matpaper/15-quicklook.png" width="190" alt="The PDF in QuickLook">
-  <img src="docs/images/matpaper/40-settings.png" width="190" alt="The settings: MatPaper at the top">
+  <img src="docs/images/matpaper/16-edit.png" width="190" alt="Editing the filing">
   <img src="docs/images/matpaper/50-widgets.png" width="190" alt="The widgets: the inbox and Scan">
 </p>
 
