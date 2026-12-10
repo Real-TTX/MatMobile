@@ -81,6 +81,15 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   in the context menu of every tile and the viewer's "…" menu, a thumbs-down in the viewer's bar (an Editor). `RejectedView` (Settings › Libraries,
   below the trash): the rejected photos of the libraries shown from the index on the device (not `explore/media?scope=rejected`: the app has every
   photo), what MatPhoto's timer does (`RejectedTimer.lines`), "Move all to the trash" (asks first; `media/trash` of the photos of writable libraries).
+- **The rules of the inbox and the fates of the review** (MatPhoto `docs/INBOX-RULES.md`, step 3): `ImportItem.fate`/`rule` (`ImportRule`: reason,
+  then, dismissed; `isCleanup`), `ImportGroup.fate` (`fate(of:)`: a file's own, else the group's; a group left out only a file's own `discard`),
+  `ImportRun.cleanup`/`rejected`/`discarded` – all nil from an older MatPhoto. `ImportRunView`: "What happens" per album (Import as usual / Import,
+  but reject / Discard / Leave out), a photo's fate by a long press (`tile`: rejected dimmed with an X, discarded red with a bin), the folded "Tidy up?"
+  by reason with Discard/Reject/Keep all and a link to the rules; `ImportDecision.of` sends every group with its fate and every file with a fate or a rule
+  (`fate` null = as its group, `dismissed`). `InboxRulesView` (+ `InboxRuleEditor`; Settings › Libraries per writable library, and from "Tidy up?"):
+  `GET/PUT libraries/{id}/inbox-rules` (`InboxRule`, `InboxRuleSet` in `App/Library/InboxRules.swift`: only the conditions a rule has are written; a
+  404 = an older MatPhoto), reordered by dragging, removed by swiping, "Back to the default" sends `null`. The screenshot test `test5Inbox` needs a
+  MatPhoto with step 3 and a folder waiting (the throwaway stack `~/inbox-test` on ve-docker-2, port 14832, rules set by `PUT`).
 - **Widgets** (`Widgets/`, extension `info.schmoldt.matphoto.widgets`, app group `group.info.schmoldt.matphoto`): "An diesem Tag" (`MatPhotoMemories`:
   small/medium/large, lock screen rectangular/inline – words only, photos are one colour there), "Foto" (`MatPhotoPhoto`, an `AppIntentConfiguration`:
   `PhotoWidgetIntent` in `WidgetShared/` – by chance, favorites or an album, `AlbumEntity` from the feed – compiled into the app too, which reads the
