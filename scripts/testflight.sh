@@ -95,7 +95,7 @@ bundles=("$main")
 case "$app" in
   MatPhoto) bundles+=("$main/PlugIns/MatPhotoShare.appex" "$main/PlugIns/MatPhotoWidgets.appex"); hooks='MATPHOTO_(TOKEN|SERVER|RESET)' ;;
   MatDo) bundles+=("$main/PlugIns/MatDoWidgets.appex"); hooks='MATDO_(TOKEN|SERVER|CLOUD_TOKEN|DEMO|RESET|WIDGET_GALLERY)|demo\.matdo\.invalid' ;;
-  MatPaper) bundles+=("$main/PlugIns/MatPaperShare.appex" "$main/PlugIns/MatPaperWidgets.appex"); hooks='MATPAPER_(TOKEN|SERVER|RESET|FAKE_SCAN|WIDGET_GALLERY|NO_BROWSER)' ;;
+  MatPaper) bundles+=("$main/PlugIns/MatPaperShare.appex" "$main/PlugIns/MatPaperWidgets.appex"); hooks='MATPAPER_(TOKEN|SERVER|RESET|FAKE_SCAN|WIDGET_GALLERY|NO_BROWSER|NAS_HOST|NAS_SHOW)' ;;
 esac
 for bundle in "${bundles[@]}"; do
   [ -f "$bundle/PrivacyInfo.xcprivacy" ] || { echo "no PrivacyInfo.xcprivacy in $bundle" >&2; exit 1; }

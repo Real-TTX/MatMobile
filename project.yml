@@ -293,10 +293,12 @@ targets:
       - path: Apps/MatPaper/App
         excludes: ["Info.plist", "*.entitlements"]
       - path: Apps/MatPaper/Shared
+      - path: Apps/MatPaper/NAS
       - path: Apps/MatPaper/WidgetShared
       - path: Apps/MatPaper/Resources
     dependencies:
       - package: MatKit
+      - package: SMBClient
       - target: MatPaperShare
       - target: MatPaperWidgets
     info:
@@ -314,7 +316,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSCameraUsageDescription: MatPaper scans letters and receipts with the camera into the inbox of your MatPaper.
-        NSLocalNetworkUsageDescription: MatPaper connects to your MatPaper in the local network.
+        NSLocalNetworkUsageDescription: MatPaper connects to your MatPaper and the libraries on your NAS in the local network.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         ITSAppUsesNonExemptEncryption: false
@@ -341,8 +343,10 @@ targets:
       - path: Apps/MatPaper/ShareExtension
         excludes: ["Info.plist", "*.entitlements"]
       - path: Apps/MatPaper/Shared
+      - path: Apps/MatPaper/NAS
     dependencies:
       - package: MatKit
+      - package: SMBClient
     info:
       path: Apps/MatPaper/ShareExtension/Info.plist
       properties:

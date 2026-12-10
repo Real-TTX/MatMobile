@@ -50,6 +50,9 @@ for (const [folder, tables] of [
   ['App', ['Resources/de.lproj/Localizable.strings', 'Resources/de.lproj/Localizable.stringsdict']],
   ['Shared', ['Resources/de.lproj/Localizable.strings', 'Resources/de.lproj/Localizable.stringsdict']],
   ['ShareExtension', ['ShareExtension/de.lproj/Localizable.strings', 'ShareExtension/de.lproj/Localizable.stringsdict']],
+  // code of the app and its share extension (MatPaper's NAS): in both tables
+  ['NAS', ['Resources/de.lproj/Localizable.strings', 'Resources/de.lproj/Localizable.stringsdict']],
+  ['NAS', ['ShareExtension/de.lproj/Localizable.strings', 'ShareExtension/de.lproj/Localizable.stringsdict']],
   // a widget extension, and the code it shares with its app (Shared/Widget: in both tables)
   ['Widgets', ['Widgets/de.lproj/Localizable.strings', 'Widgets/de.lproj/Localizable.stringsdict']],
   ['Shared/Widget', ['Widgets/de.lproj/Localizable.strings', 'Widgets/de.lproj/Localizable.stringsdict']],

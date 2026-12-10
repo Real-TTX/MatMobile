@@ -265,7 +265,7 @@ group `group.info.schmoldt.matpaper` (also the keychain access group), device cl
 #268538 only as a FILL (scan button, swipe "Confirm"), `paperGreenText` (#1b6b2d light / #7fd98f dark) for text, symbols and the tint; the asset
 AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
 
-- **Connections** (`Shared/Account.swift`): one or more MatPapers (name, address, account – never a secret) in the app group's defaults, the key of the
+- **Connections** (`Shared/Account.swift`): one or more MatPapers (name, address, account – never a secret) and libraries on a NAS (below) in the app group's defaults, the key of the
   device (`mp_…`, `token.<id>`) in the keychain; `Connections.currentID` = the MatPaper shown (`ConnectionSwitcher` top left with two or more).
   Sign-in in the browser: `SignInView` → `DeviceSignIn` on `/api/v1/device/start|poll`, the page `/Account/Apps/Link` in an `SFSafariViewController`;
   a sign-in of the same server and account only replaces the key (`AppModel.connected`). Removing forgets key, snapshot and files.
@@ -303,7 +303,26 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   `OpenScanIntent`, `openAppWhenRun` → `AppModel.route(.scan)`). They read `Widgets/summary.json` (`InboxSummary`, written by `WidgetSummary.publish`
   after every change of the inbox or the queue; reloaded only when it changed). Links `matpaper://scan|inbox|documents`,
   `matpaper://document/<id>?connection=<id>`. `WidgetGallery` (DEBUG, `MATPAPER_WIDGET_GALLERY=1`) draws them for the screenshots.
-- No notes and no saved views: MatPaper has neither (10.12.2026). The trash (`review=deleted`, restore) is in the store but has no page yet.
+- **Libraries on a NAS** (as ThixPaper, no server; user 10.12.2026 "dann wäre es wie bei ThixPaper?"): a connection of kind `nas` (host with port,
+  share, folder of the library, user; the password in the keychain `password.<id>`) is a folder of ThixPaper's format (ThixPaper `docs/FORMAT.md`):
+  `Shared/LibraryFormat.swift` reads it – `LibraryMeta` = MatPaper's `.matpaper.json` (names, never ids; read loosely), `LibraryManifest`,
+  `LibraryCatalog`, `LibrarySearch` (the saved searches), `LibraryFile` → `PaperDocument` (the number = FNV-1a of the path, `LibraryID`; `path` set;
+  `canEdit`/`isOwner` false), `LibraryLayout` (Eingang, `.thixpaper/cache/<xx>/<hash>.png|.text.json`, ThixPaper's document types, what a walk skips).
+  `NAS/NASShare.swift` (SMBClient, app + share extension): paths of the library, `scan(known:)` walks every folder and reads a sidecar only when its
+  time changed, `putIntoInbox` = the file under a free name in `Eingang/` (written as `.part`, renamed) plus a sidecar with `version`, `token`, the
+  title, `reviewed: false`, `contentHash` (SHA-256), `generator` "MatPaper iOS <version>" – no date, correspondent or type, so ThixPaper still fills it
+  from the text (it fills only an untouched inbox document); `NASProbe` lists shares and folders and reads `library.json` for the setup.
+  `App/NASStore.swift` (one per library; Application Support/Libraries/<id>/snapshot.json): files, manifest, catalog, searches and the texts of
+  ThixPaper's cache (≤ 400 per refresh, by content hash); one SMB connection used one call at a time (`run`), closed in the background; the search
+  (`query`) also in the recognised text; thumbnails: ThixPaper's PNG of the content, else drawn here with PDFKit from the file (fetched up to 4 MB);
+  files in `FileCache`. Views (`App/Views/LibraryViews.swift`): `LibraryMainView` (the same four tabs), `LibraryDocumentsView` (search, `FilterSheet`
+  with the library's names, order, the saved searches of the library), `LibraryInboxView` (Eingang and not reviewed), `LibraryDocumentView`
+  (read-only: QuickLook, the sidecar's fields, folder, text, share), `LibrarySetupView` (NAS, account, "Freigaben anzeigen", the folders browsed – a
+  folder with `library.json` says "Die Bibliothek … von ThixPaper"). Settings and the welcome add one; `ConnectionView` changes its password. The
+  queue sends a library's items over SMB while the app is open (`UploadService.startNAS`, no background session for SMB; the network failing = waiting
+  and again after a minute); the share extension too. Filing, editing, deleting stay with ThixPaper for now (the template and the sidecar must stay
+  ThixPaper's/MatPaper's `PathTemplate` and `DocumentSidecar` exactly).
+- No notes and no saved views in MatPaper: it has neither (10.12.2026); a library has its saved searches. The trash (`review=deleted`, restore) is in the store but has no page yet.
 - Strings: English keys, `Resources/de.lproj` (app; `WidgetShared` in both tables), `ShareExtension/de.lproj`, `Widgets/de.lproj`, plurals in the
   stringsdicts; "du".
 - Icon: ThixPaper's mark (`ThixPaper/branding/logo-icon.svg`: a filed sheet on a tile from leaf green to #268538) drawn full bleed at 1024 px (resvg,
@@ -386,6 +405,13 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   address, code – the test allows it on the test MatPaper as the test account, then the documents), `test2Tour` (documents, search, filter, a
   document, QuickLook, the editor, the inbox and a document of it, scan → the title read → upload → the queue → confirmed → into the bin: it WRITES
   and cleans up), `test3TourDark` (the same without writing), `test4Widgets` (the gallery light and dark). Screenshots in `docs/images/matpaper/`.
+  The test NAS: Samba `matpaper-test-nas` on ve-docker-2 (`dockurr/samba`, 10.10.238.204:14446, share `Ablage`, user `matpaper`, its password in the
+  scratchpad of the session, `matpaper-nas.env`), the folder `Familienablage` = ThixPaper's own `SampleDocuments` (15 invented letters, the catalog, two
+  saved searches) with thumbnails and texts in `.thixpaper/cache` (made by a small console program over ThixPaper.Core, `~/matpaper-mobile-test/nas`).
+  `MATPAPER_NAS_HOST` + `_SHARE` + `_FOLDER` + `_USER` + `_PASSWORD` = the connection `test-nas`, `MATPAPER_NAS_SHOW=1` shows it; `LiveLibraryTests`
+  (the walk, names, a saved search, the text search, both kinds of thumbnails, a file; a scan into Eingang with its sidecar, " (2)", deleted again) and
+  the tour `test5Library` (documents, the text search, a saved search, a document, QuickLook, the inbox, a scan into Eingang – it STAYS there –,
+  settings, the setup) / `test6LibraryDark`.
 - MatDo's icon: MatDo's mark (`MatDo/docs/logo/matdo-mark.svg`: two checks and two lines on #d03d33), drawn at 1024 px full bleed without alpha with
   CoreGraphics on the Mac (9.12.2026). Once MatDo has an iOS icon of its own in its branding, `AppIcon.png` becomes a COPY of it – then never draw it here.
 - CI: `.github/workflows/ios.yml` (macos-15, dispatch and pull requests; GitHub's macOS runners sometimes get no machine – dispatch again).

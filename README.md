@@ -117,6 +117,13 @@ right there), "Add task" in Control Center, and Siri: "Aufgabe zu MatDo hinzufü
   <img src="docs/images/matpaper/50-widgets.png" width="190" alt="The widgets: the inbox and Scan">
 </p>
 
+<p align="center">
+  <img src="docs/images/matpaper/60-library.png" width="190" alt="A library of ThixPaper on a NAS">
+  <img src="docs/images/matpaper/61-library-search.png" width="190" alt="The search finds a word of the recognised text">
+  <img src="docs/images/matpaper/67-library-inbox-scan.png" width="190" alt="A scan in Eingang of the library, with its title">
+  <img src="docs/images/matpaper/69-library-setup.png" width="190" alt="Adding a library on a NAS">
+</p>
+
 The phone app of [MatPaper](https://github.com/Real-TTX/MatPaper), the self-hosted document archive – its sister on Windows and macOS is ThixPaper.
 
 | | |
@@ -127,6 +134,7 @@ The phone app of [MatPaper](https://github.com/Real-TTX/MatPaper), the self-host
 | **Scan** | The document camera of iOS (several pages, one PDF), photos (one PDF) or files of Files – into the inbox, the title read from the first page on the iPhone. Uploads go through a queue: offline they wait, and they go on after the app was left. |
 | **Share** | *MatPaper* in the share sheet of every app: PDFs and pictures into the inbox. |
 | **Offline** | The lists and every document opened stay on the iPhone. |
+| **Library on a NAS** | A library of ThixPaper in a folder of your NAS (SMB), no server: the documents with their `.matpaper.json`, the search also in the text ThixPaper recognised, its saved searches, ThixPaper's thumbnails; scans go into its `Eingang/` with their title, and ThixPaper takes them over. Filing stays with ThixPaper. |
 | **Widgets** | The inbox (how many wait, the newest), *Scan* on the home screen and in Control Center. |
 
 What changes anything needs a MatPaper whose `/me` lists `filing` (an older one is shown read-only) and a key that may write – the device key may.
