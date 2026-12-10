@@ -34,7 +34,7 @@ const interpolation = String.raw`\\\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)`;
 const interpolations = new RegExp(interpolation);
 
 // call sites whose first string literal is a LocalizedStringKey (SwiftUI) or a localized String
-const call = new RegExp(String.raw`(?:@Parameter\(title:|DisplayRepresentation\(title:|TypeDisplayRepresentation\(name:|LocalizedStringResource\s*=|IntentDescription\(|\.configurationDisplayName|\.displayName|\.description|shortTitle:|requestValueDialog:|dialog:|\bText|\bButton|\bLabel|\bToggle|\bSection|\bLabeledContent|\bTextField|\bSecureField|\bPicker|\bMenu|\bContentUnavailableView|\.navigationTitle|\.alert|\.confirmationDialog|\.accessibilityLabel|\.accessibilityHint|\.accessibilityValue|String\(localized:|LocalizedStringKey\(|\bStepper|\bDatePicker|\bLink|\bProgressView|\bchoose|\.badge|\bGroupBox|\bDisclosureGroup|\.help|\.searchable\(text:[^,]+,\s*prompt:)\s*\(?\s*"((?:`
+const call = new RegExp(String.raw`(?:@Parameter\(title:|DisplayRepresentation\(title:|TypeDisplayRepresentation\(name:|TypeDisplayRepresentation\s*=|LocalizedStringResource\s*=|IntentDescription\(|\.configurationDisplayName|\.displayName|\.description|shortTitle:|requestValueDialog:|dialog:|\bText|\bButton|\bLabel|\bToggle|\bSection|\bLabeledContent|\bTextField|\bSecureField|\bPicker|\bMenu|\bContentUnavailableView|\.navigationTitle|\.alert|\.confirmationDialog|\.accessibilityLabel|\.accessibilityHint|\.accessibilityValue|String\(localized:|LocalizedStringKey\(|\bStepper|\bDatePicker|\bLink|\bProgressView|\bchoose|\.badge|\bGroupBox|\bDisclosureGroup|\.help|\.searchable\(text:[^,]+,\s*prompt:)\s*\(?\s*"((?:`
   + interpolation + String.raw`|[^"\\]|\\.)*)"`, 'g');
 
 function toPattern(literal) {
@@ -53,6 +53,9 @@ for (const [folder, tables] of [
   // a widget extension, and the code it shares with its app (Shared/Widget: in both tables)
   ['Widgets', ['Widgets/de.lproj/Localizable.strings', 'Widgets/de.lproj/Localizable.stringsdict']],
   ['Shared/Widget', ['Widgets/de.lproj/Localizable.strings', 'Widgets/de.lproj/Localizable.stringsdict']],
+  // the configuration of the widgets is compiled into the app too: its texts in both
+  ['WidgetShared', ['Widgets/de.lproj/Localizable.strings']],
+  ['WidgetShared', ['Resources/de.lproj/Localizable.strings']],
 ]) {
   if (!existsSync(join(root, folder))) continue;
   const keys = [...tables.map((t) => [...keysOf(join(root, t))]).flat()];

@@ -93,7 +93,7 @@ fi
 main=build/$app.xcarchive/Products/Applications/$app.app
 bundles=("$main")
 case "$app" in
-  MatPhoto) bundles+=("$main/PlugIns/MatPhotoShare.appex"); hooks='MATPHOTO_(TOKEN|SERVER|RESET)' ;;
+  MatPhoto) bundles+=("$main/PlugIns/MatPhotoShare.appex" "$main/PlugIns/MatPhotoWidgets.appex"); hooks='MATPHOTO_(TOKEN|SERVER|RESET)' ;;
   MatDo) bundles+=("$main/PlugIns/MatDoWidgets.appex"); hooks='MATDO_(TOKEN|SERVER|CLOUD_TOKEN|DEMO|RESET|WIDGET_GALLERY)|demo\.matdo\.invalid' ;;
 esac
 for bundle in "${bundles[@]}"; do
