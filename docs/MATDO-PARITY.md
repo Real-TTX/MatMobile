@@ -56,6 +56,7 @@ comment, features `teamAdmin`, `rotation`, `reorder` in `me` (MatDo `docs/APP-AP
 | Completed tasks of a project (filter "Erledigt") | ✓ | – | ✓ | project menu › "Erledigte zeigen" |
 | Labels: add, delete | ✓ | ✓ | ✓ | |
 | Labels: rename, colour, favourite | ✓ | – | ✓ | `LabelEditor`, context menu |
+| A project as a list, a board (Kanban) or a calendar – the project's field `view`, the same on every device | ✓ (10.12.2026) | – | ✓ | Ansicht › Darstellung; board: a column per section, drag a card or its menu; calendar: month/week, drag onto a day, tap the chosen day to add |
 | **Settings** | | | | |
 | Keywords (Schlüsselwörter) with "Ausprobieren" | ✓ | – | ✓ | local lists: editable (the cloud account's); MatDo: shown, changed in its web (link) |
 | Reminder at the time or 10/30/60 min before | ✓ | at the time | ✓ | local notifications of this iPhone |

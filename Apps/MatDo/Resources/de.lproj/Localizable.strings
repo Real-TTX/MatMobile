@@ -458,3 +458,26 @@
 "Completed today" = "Heute erledigt";
 "Back to the default" = "Zurück zum Standard";
 "Nothing completed" = "Nichts erledigt";
+
+/* the layouts of a project: list, board, calendar */
+"Layout" = "Darstellung";
+"Board" = "Kanban";
+"Calendar" = "Kalender";
+"Without a section" = "Ohne Abschnitt";
+"Without a date" = "Ohne Datum";
+"Add column" = "Spalte hinzufügen";
+"To %@" = "Nach „%@“";
+"Week %lld" = "KW %lld";
+"Previous week" = "Vorherige Woche";
+"Previous month" = "Vorheriger Monat";
+"Next month" = "Nächster Monat";
+"Period" = "Zeitraum";
+"Month" = "Monat";
+"Week" = "Woche";
+"Tasks: %lld" = "Aufgaben: %lld";
+"Adds a task on this day" = "Legt eine Aufgabe an diesem Tag an";
+"Nothing due" = "Nichts fällig";
+"Add a task on %@" = "Aufgabe am %@ hinzufügen";
+"Add a task without a date" = "Aufgabe ohne Datum hinzufügen";
+"Every task has a date." = "Jede Aufgabe hat ein Datum.";
+"Repeats" = "Wiederholung";

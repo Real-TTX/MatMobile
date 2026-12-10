@@ -81,6 +81,13 @@ Languages: German and English (for every other language of the iPhone), chosen i
 </p>
 
 <p align="center">
+  <img src="docs/images/matdo/26-view-layouts.png" width="190" alt="Ansicht: a project as a list, a board or a calendar">
+  <img src="docs/images/matdo/27-board.png" width="190" alt="A project as a board: a column per section">
+  <img src="docs/images/matdo/28-calendar.png" width="190" alt="A project as a calendar: the month with dots, the chosen day, the tasks without a date">
+  <img src="docs/images/matdo/29-calendar-week-dark.png" width="190" alt="The calendar's week in dark mode">
+</p>
+
+<p align="center">
   <img src="docs/images/matdo/01-welcome.png" width="190" alt="The first start: on this iPhone, no account">
   <img src="docs/images/matdo/16-local-list.png" width="190" alt="A list on this iPhone, its sync with ThixCloud">
   <img src="docs/images/matdo/17-widgets.png" width="190" alt="The widgets: Today, Upcoming, Add task">

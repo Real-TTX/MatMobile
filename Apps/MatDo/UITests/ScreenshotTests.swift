@@ -406,6 +406,84 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.buttons["viewMenu"].firstMatch.exists)
     }
 
+    /// A project as a board and a calendar (the layout in "Ansicht", kept with the project): a card moved to the next column by its menu, the calendar's
+    /// month with the chosen day, its quick add with that day, the week.
+    func test12Layouts() throws {
+        try layoutsTour(appearance: "light", suffix: "")
+    }
+
+    func test13LayoutsDark() throws {
+        try layoutsTour(appearance: "dark", suffix: "-dark")
+    }
+
+    private func layoutsTour(appearance: String, suffix: String) throws {
+        let app = launch(appearance: appearance, show: "demo-cloud")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task").firstMatch.waitForExistence(timeout: 30))
+        app.tabBars.buttons.element(boundBy: 3).tap()
+        let home = app.staticTexts["Haus und Garten"].firstMatch
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        home.tap()
+
+        // the board: chosen in Ansicht
+        let menu = app.buttons["viewMenu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        menu.tap()
+        let board = app.buttons["Kanban"].firstMatch
+        XCTAssertTrue(board.waitForExistence(timeout: 5), "Ansicht offers the layouts")
+        if suffix.isEmpty {
+            shot(app, "26-view-layouts")
+        }
+        board.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "board").firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Ohne Abschnitt"].firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        shot(app, "27-board\(suffix)")
+        if suffix.isEmpty {
+            // a card into the next column by its menu
+            let card = app.descendants(matching: .any).matching(identifier: "boardCard").containing(NSPredicate(format: "label CONTAINS %@", "Müll rausbringen")).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 5))
+            card.press(forDuration: 1.0)
+            let next = app.buttons["Nach „Planung“"].firstMatch
+            XCTAssertTrue(next.waitForExistence(timeout: 5), "the menu moves a card to the next column")
+            next.tap()
+            sleep(1)
+            app.swipeLeft()
+            sleep(1)
+            shot(app, "27b-board-planung")
+        }
+
+        // the calendar: the month, a day chosen, its quick add, the week
+        menu.tap()
+        let calendar = app.buttons["Kalender"].firstMatch
+        XCTAssertTrue(calendar.waitForExistence(timeout: 5))
+        calendar.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "calendar").firstMatch.waitForExistence(timeout: 5))
+        let month = app.buttons["Monat"].firstMatch
+        if month.waitForExistence(timeout: 3) && !month.isSelected {
+            month.tap()
+        }
+        sleep(1)
+        shot(app, "28-calendar\(suffix)")
+        if suffix.isEmpty {
+            let today = app.descendants(matching: .any).matching(identifier: "calendarDay").matching(NSPredicate(format: "selected == true")).firstMatch
+            XCTAssertTrue(today.waitForExistence(timeout: 5), "today is chosen")
+            today.tap()
+            XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 5), "a tap on the chosen day opens the quick add")
+            sleep(1)
+            shot(app, "28b-calendar-add")
+            app.buttons["Abbrechen"].firstMatch.tap()
+        }
+
+        app.buttons["Woche"].firstMatch.tap()
+        sleep(1)
+        shot(app, "29-calendar-week\(suffix)")
+        app.buttons["Monat"].firstMatch.tap()
+
+        // back to the list (the demo is seeded anew at every start anyway)
+        menu.tap()
+        app.buttons["Liste"].firstMatch.tap()
+    }
+
     /// The swipe and the schedule sheet in dark.
     func test9SwipeAndScheduleDark() throws {
         let app = launch(appearance: "dark", show: "demo-cloud")

@@ -13,6 +13,8 @@ struct TaskListPage<Content: View>: View {
     /// The view of the page (the button "Ansicht" beside the settings) and its default; nil = no such button.
     var view: Binding<ViewOptions>?
     var standardView = ViewOptions(sort: .manual)
+    /// A project's layout in the same menu (nil on the other pages).
+    var layout: Binding<ProjectLayout>?
     @ViewBuilder let content: () -> Content
     @Environment(\.quickAdd) private var quickAdd
 
@@ -62,7 +64,7 @@ struct TaskListPage<Content: View>: View {
         .toolbar {
             if let view {
                 ToolbarItem(placement: .topBarTrailing) {
-                    ViewMenu(options: view, standard: standardView)
+                    ViewMenu(options: view, standard: standardView, layout: layout)
                 }
             }
         }
@@ -250,9 +252,21 @@ struct ProjectTasksView: View {
         let top = store.index.byProject[projectID] ?? []
         let sections = project?.sections ?? []
         let loose = top.filter { task in task.sectionId == nil || !sections.contains { $0.id == task.sectionId } }
-        TaskListPage(store: store, title: project.map { $0.isInbox ? String(localized: "Inbox") : $0.name } ?? "",
+        let title = project.map { $0.isInbox ? String(localized: "Inbox") : $0.name } ?? ""
+        Group {
+        switch reordering ? .list : project?.layout ?? .list {
+        case .board:
+            ProjectBoardView(store: store, projectID: projectID, options: view,
+                             addSection: { sectionName = ""; addingSection = true },
+                             renameSection: { renaming = $0; sectionName = $0.name })
+                .layoutPage(store: store, title: title, defaults: QuickDefaults(projectId: projectID), view: $view, standard: Self.standard, layout: layoutBinding)
+        case .calendar:
+            ProjectCalendarView(store: store, projectID: projectID)
+                .layoutPage(store: store, title: title, defaults: QuickDefaults(projectId: projectID), view: $view, standard: Self.standard, layout: layoutBinding)
+        case .list:
+        TaskListPage(store: store, title: title,
                      defaults: QuickDefaults(projectId: projectID), isEmpty: top.isEmpty && sections.isEmpty && !view.showCompleted,
-                     view: reordering ? nil : $view, standardView: Self.standard) {
+                     view: reordering ? nil : $view, standardView: Self.standard, layout: reordering ? nil : layoutBinding) {
             if reordering {
                 // the order of each part by dragging (MatDo's drag and drop; sub-tasks move with their task)
                 if !loose.isEmpty {
@@ -305,6 +319,8 @@ struct ProjectTasksView: View {
             }
             }
         }
+        }
+        }
         .environment(\.editMode, .constant(reordering ? .active : .inactive))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -315,7 +331,7 @@ struct ProjectTasksView: View {
                 } else {
                 Menu {
                     Button { sectionName = ""; addingSection = true } label: { Label("Add section", systemImage: "rectangle.stack.badge.plus") }
-                    if top.count > 1 && view.sort == .manual {
+                    if top.count > 1 && view.sort == .manual && (project?.layout ?? .list) == .list {
                         Button { withAnimation { reordering = true } } label: { Label("Reorder tasks", systemImage: "arrow.up.arrow.down") }
                             .accessibilityIdentifier("reorderTasks")
                     }
@@ -380,6 +396,26 @@ struct ProjectTasksView: View {
         .sheet(isPresented: $editing) {
             if let project {
                 ProjectEditor(store: store, project: project)
+            }
+        }
+    }
+}
+
+extension ProjectTasksView {
+    /// The project's layout as the "Ansicht" menu changes it: the project's field `view` (FORMAT.md) – a `PATCH` of MatDo, a record of a local list –,
+    /// so every device shows it; nil for a project of a newer client (shown, not changed).
+    fileprivate var layoutBinding: Binding<ProjectLayout>? {
+        guard let project = store.data.projects[projectID], !project.isReadOnly else {
+            return nil
+        }
+
+        let store = store
+        let id = projectID
+        return Binding {
+            store.data.projects[id]?.layout ?? .list
+        } set: { layout in
+            if layout != store.data.projects[id]?.layout {
+                store.updateProject(id, ["view": .string(layout.rawValue)])
             }
         }
     }
