@@ -104,6 +104,17 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   `BackupScheduler.schedule()` reads it (on leaving the app, at the start of every task, on every change of the page); `planned()` = the pending
   requests of iOS ("nicht vor 01:00" – the simulator has none: "Noch nicht"). The page says honestly that iOS decides the moment. Unit test
   `testTheScheduleAsksIOSForTheNextStartAndTheShortTaskFollowsIt`; screenshots `test11Schedule` (21-schedule, 21b page, 21c at night).
+- **One backup at a time** (`App/Backup/BackupWindows.swift`; 10.12.2026, user: "habe ich irgendwie 2 tasks … und wenn ich wieder öffne und wieder auf
+  background klicke ist es doppelt im hintergrund"): every tap submitted a new continued task (a new identifier each time) and the run of the app ended
+  the continued run on returning, so the button came back and the next tap added one; the Live Activity stood beside iOS's progress. `BackupWindows`
+  holds who gives the time – `foreground`, `continued` (one id), `continuedRequested` (a request not started yet, forgotten after a minute or when
+  refused), `tasks` (background windows with their end: `leaving`, `refresh`, `processing`) – and the rules: a tap while one is asked for or runs
+  submits nothing (`backUpNow` → submit/waiting/running); a second continued task iOS starts anyway is finished at once; a background task while the
+  app is open or a continued task runs is finished at once; background tasks share one window, the last to close hands the uploads of the app to iOS
+  (`BackupService.settle`/`close`; `expire(trigger)` closes only its own); opening the app closes the windows (their tasks finished) but adopts the
+  continued run (`BackupWindows.begins`: a continued run is replaced by nothing, a wake of the session joins whatever runs); the Live Activity hides
+  while a continued task runs (`BackupStatus.continuedRunning`). Unit tests `BackupWindowsTests` (every order, also open → background → open →
+  background twice). The simulator has no continued tasks (the tap falls back to a run while open): their part is tested only in the model.
 - **The backup in the Dynamic Island and on the lock screen** (a Live Activity; `WidgetShared/BackupActivity.swift`: `BackupActivityAttributes` – the
   phase uploading/waiting/done/stopped, done, total, bytes left, speed, `endsAt`, the reason –, `BackupActivityLockView`, `BackupActivityRing`,
   `BackupActivityLines`, `BackupCountdown` (counts down by itself); `Widgets/BackupActivityWidget.swift`: the `ActivityConfiguration` – compact: the
