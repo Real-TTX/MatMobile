@@ -1,0 +1,221 @@
+/* MatDo für iOS – Deutsch (mit „du“, wie MatDo) */
+
+/* Reiter und Listen */
+"Today" = "Heute";
+"Tomorrow" = "Morgen";
+"Yesterday" = "Gestern";
+"Upcoming" = "Demnächst";
+"Inbox" = "Eingang";
+"Projects" = "Projekte";
+"Search" = "Suche";
+"Settings" = "Einstellungen";
+"Overdue" = "Überfällig";
+"Reschedule to today" = "Auf heute verschieben";
+"Completed" = "Erledigt";
+"Filters" = "Filter";
+"Labels" = "Labels";
+"Label" = "Label";
+"Project" = "Projekt";
+"Section" = "Abschnitt";
+"Loading the list …" = "Die Liste wird geladen …";
+"Nothing to do" = "Nichts zu tun";
+"Add your first task – the quick add reads dates, #projects, @labels and p1–p4." = "Leg deine erste Aufgabe an – die Schnelleingabe liest Daten, #Projekte, @Labels und p1–p4.";
+"Add a task" = "Aufgabe hinzufügen";
+"Add task" = "Aufgabe hinzufügen";
+"Nothing due today" = "Heute ist nichts fällig";
+"Enjoy the day – or add what you want to do today." = "Genieß den Tag – oder leg an, was du heute erledigen willst.";
+"Nothing in the next two weeks" = "In den nächsten zwei Wochen steht nichts an";
+"Nothing completed yet" = "Noch nichts erledigt";
+"What you check off shows here." = "Was du abhakst, steht hier.";
+"No tasks" = "Keine Aufgaben";
+
+/* Zeile einer Aufgabe, Menü */
+"Complete" = "Erledigen";
+"Reopen" = "Wieder öffnen";
+"Delete" = "Löschen";
+"Delete “%@”?" = "„%@“ löschen?";
+"Its sub-tasks go with it." = "Ihre Unteraufgaben werden mitgelöscht.";
+"Show sub-tasks" = "Unteraufgaben zeigen";
+"Hide sub-tasks" = "Unteraufgaben ausblenden";
+"Edit" = "Bearbeiten";
+"Date" = "Datum";
+"This weekend" = "Am Wochenende";
+"Next week" = "Nächste Woche";
+"No date" = "Kein Datum";
+"Priority" = "Priorität";
+"Priority 1" = "Priorität 1";
+"Priority %lld" = "Priorität %lld";
+"Move to" = "Verschieben nach";
+
+/* Projekte, Abschnitte, Labels */
+"Add project" = "Projekt hinzufügen";
+"Add label" = "Label hinzufügen";
+"Delete label" = "Label löschen";
+"Add section" = "Abschnitt hinzufügen";
+"Rename section" = "Abschnitt umbenennen";
+"Rename" = "Umbenennen";
+"Delete section" = "Abschnitt löschen";
+"Section menu" = "Menü des Abschnitts";
+"Edit project" = "Projekt bearbeiten";
+"New project" = "Neues Projekt";
+"Delete project" = "Projekt löschen";
+"Delete the project with its tasks?" = "Das Projekt mit seinen Aufgaben löschen?";
+"New label" = "Neues Label";
+"Name" = "Name";
+"Favourite" = "Favorit";
+"Save" = "Speichern";
+"Add" = "Hinzufügen";
+"Cancel" = "Abbrechen";
+"Done" = "Fertig";
+"OK" = "OK";
+
+/* Suche und Filter */
+"Any date" = "Jedes Datum";
+"Next 7 days" = "Nächste 7 Tage";
+"With a deadline" = "Mit Frist";
+"Any priority" = "Jede Priorität";
+"Any label" = "Jedes Label";
+"Any project" = "Jedes Projekt";
+"Tasks, labels, comments" = "Aufgaben, Labels, Kommentare";
+
+/* Schnelleingabe */
+"New task" = "Neue Aufgabe";
+"e.g. Call mum tomorrow at 5pm #Family @phone p1" = "z. B. Mama anrufen morgen um 17 Uhr #Familie @telefon p1";
+"Added – type the next one or close." = "Angelegt – tipp die nächste ein oder schließ.";
+"Description" = "Beschreibung";
+
+/* Seite einer Aufgabe */
+"This task is gone" = "Diese Aufgabe gibt es nicht mehr";
+"It was deleted, perhaps on another device." = "Sie wurde gelöscht, vielleicht auf einem anderen Gerät.";
+"A newer MatDo or ThixDo wrote this task: it is shown, not changed." = "Ein neueres MatDo oder ThixDo hat diese Aufgabe geschrieben: Sie wird gezeigt, nicht geändert.";
+"Title" = "Titel";
+"Deadline" = "Frist";
+"No section" = "Kein Abschnitt";
+"Sub-task of" = "Unteraufgabe von";
+"Make it a task of its own" = "Zur eigenen Aufgabe machen";
+"Assigned to" = "Zugewiesen an";
+"Nobody" = "Niemand";
+"Sub-tasks" = "Unteraufgaben";
+"Add sub-task" = "Unteraufgabe hinzufügen";
+"Comments" = "Kommentare";
+"Comment" = "Kommentar";
+"Send comment" = "Kommentar senden";
+"History" = "Verlauf";
+"for %@" = "für %@";
+"for %@ – next %@" = "für %1$@ – nächstes Mal %2$@";
+"Delete task" = "Aufgabe löschen";
+"Created %@" = "Angelegt %@";
+"Not saved" = "Nicht gesichert";
+
+/* Datum und Wiederholung */
+"Time" = "Uhrzeit";
+"Repeat" = "Wiederholen";
+"Never" = "Nie";
+"Own rule" = "Eigene Regel";
+"Every %lld" = "Alle %lld";
+"Unit" = "Einheit";
+"Days" = "Tage";
+"Weeks" = "Wochen";
+"Months" = "Monate";
+"Years" = "Jahre";
+"Day of the month" = "Tag im Monat";
+"Same day" = "Gleicher Tag";
+"Counted from the check-off" = "Ab Erledigung";
+"Ends" = "Endet";
+"Every weekday (Mon–Fri)" = "Jeden Werktag (Mo–Fr)";
+
+/* Regeln in Worten (MatDo: Recurrence.*) */
+"Every weekday" = "Jeden Werktag";
+"Every day" = "Jeden Tag";
+"Every %lld days" = "Alle %lld Tage";
+"Every %@" = "Jeden %@";
+"Every %lld weeks on %@" = "Alle %lld Wochen am %@";
+"Every week" = "Jede Woche";
+"Every %lld weeks" = "Alle %lld Wochen";
+"Every month on the last day" = "Jeden Monat am letzten Tag";
+"Every %lld months on the last day" = "Alle %lld Monate am letzten Tag";
+"Every %@ %@ of the month" = "Jeden %1$@ %2$@ im Monat";
+"Every %lld months on the %@ %@" = "Alle %1$lld Monate am %2$@ %3$@";
+"Every month on the %lld." = "Jeden Monat am %lld.";
+"Every %lld months on the %lld." = "Alle %1$lld Monate am %2$lld.";
+"Every month" = "Jeden Monat";
+"Every %lld months" = "Alle %lld Monate";
+"Every year" = "Jedes Jahr";
+"Every %lld years" = "Alle %lld Jahre";
+"%@ after completion" = "%@ ab Erledigung";
+"%@ until %@" = "%1$@ bis %2$@";
+"%@ and %@" = "%1$@ und %2$@";
+"first" = "ersten";
+"second" = "zweiten";
+"third" = "dritten";
+"fourth" = "vierten";
+"last" = "letzten";
+
+/* Anmelden */
+"Your tasks on every device – in ThixCloud or on your own MatDo." = "Deine Aufgaben auf jedem Gerät – in der ThixCloud oder auf deinem eigenen MatDo.";
+"ThixCloud" = "ThixCloud";
+"The cloud of the Thix apps: your tasks on the iPhone and with ThixDo on your computers." = "Die Cloud der Thix-Apps: deine Aufgaben auf dem iPhone und mit ThixDo auf deinen Computern.";
+"MatDo server" = "MatDo-Server";
+"MatDo" = "MatDo";
+"Your own MatDo – with teams, its quick add and its keywords." = "Dein eigenes MatDo – mit Teams, seiner Schnelleingabe und deinen Schlüsselwörtern.";
+"Connect" = "Verbinden";
+"Address of the cloud" = "Adresse der Cloud";
+"Address of your MatDo" = "Adresse deines MatDo";
+"You allow this iPhone in the cloud in the browser. The app never sees your password." = "Du erlaubst dieses iPhone in der Cloud im Browser. Die App sieht dein Passwort nie.";
+"You allow this iPhone in MatDo in the browser. The app never sees your password." = "Du erlaubst dieses iPhone in MatDo im Browser. Die App sieht dein Passwort nie.";
+"Your code" = "Dein Code";
+"Sign in to the cloud, check that it shows this code and allow the iPhone. The app goes on by itself." = "Melde dich bei der Cloud an, prüfe, dass dort dieser Code steht, und erlaube das iPhone. Die App macht dann von selbst weiter.";
+"Open MatDo, check that it shows this code and allow the iPhone. The app goes on by itself." = "Öffne MatDo, prüfe, dass dort dieser Code steht, und erlaube das iPhone. Die App macht dann von selbst weiter.";
+"Open the cloud" = "Cloud öffnen";
+"Open MatDo" = "MatDo öffnen";
+"MatDo on %@" = "MatDo auf %@";
+"The code expired. Please connect again." = "Der Code ist abgelaufen. Bitte verbinde neu.";
+"The sign-in was refused in the browser." = "Die Anmeldung wurde im Browser abgelehnt.";
+"There is no cloud at this address." = "Unter dieser Adresse ist keine Cloud.";
+"There is no MatDo at this address (or it is too old for the app)." = "Unter dieser Adresse ist kein MatDo (oder es ist zu alt für die App).";
+"This cloud does not know MatDo yet." = "Diese Cloud kennt MatDo noch nicht.";
+"This MatDo needs an update for the app." = "Dieses MatDo braucht ein Update für die App.";
+"Sign in again" = "Neu anmelden";
+"Sign in" = "Anmelden";
+"Later" = "Später";
+"The cloud no longer accepts this iPhone (it was removed from the devices of your account). Please sign in again." = "Die Cloud nimmt dieses iPhone nicht mehr an (es wurde aus den Geräten deines Kontos entfernt). Bitte melde es neu an.";
+"MatDo no longer accepts this iPhone (it was disconnected under Connected apps). Please sign in again." = "MatDo nimmt dieses iPhone nicht mehr an (es wurde unter „Verbundene Apps“ getrennt). Bitte melde es neu an.";
+
+/* Sync */
+"Offline – the list as it was last." = "Offline – die Liste, wie sie zuletzt war.";
+"Signed out – sign in again in the settings." = "Abgemeldet – melde dich in den Einstellungen neu an.";
+"Signed out" = "Abgemeldet";
+
+/* Einstellungen */
+"Lists" = "Listen";
+"Add a ThixCloud list" = "ThixCloud-Liste hinzufügen";
+"Connect a MatDo" = "MatDo verbinden";
+"A ThixCloud list is the same on the iPhone and with ThixDo on your computers; a MatDo list is the one of your server, with its teams." = "Eine ThixCloud-Liste ist auf dem iPhone und mit ThixDo auf deinen Computern dieselbe; eine MatDo-Liste ist die deines Servers, mit seinen Teams.";
+"Notifications" = "Mitteilungen";
+"Reminders at the time of a task" = "Erinnerungen zur Uhrzeit einer Aufgabe";
+"Number on the app icon" = "Zahl am App-Symbol";
+"Allow notifications in the settings of iOS" = "Mitteilungen in den Einstellungen von iOS erlauben";
+"A task with a time reminds you then, with “Mark done” and “Tomorrow”. The number counts what is due today and overdue." = "Eine Aufgabe mit Uhrzeit erinnert dich dann, mit „Erledigt“ und „Morgen“. Die Zahl zählt, was heute fällig und überfällig ist.";
+"This device" = "Dieses Gerät";
+"Name of this device" = "Name dieses Geräts";
+"Your other devices show it with what you changed here." = "Deine anderen Geräte zeigen ihn bei dem, was du hier geändert hast.";
+"Language" = "Sprache";
+"MatDo speaks German and English (for every other language of the iPhone). Change it in the settings of iOS." = "MatDo spricht Deutsch und Englisch (für jede andere Sprache des iPhones). Ändere sie in den Einstellungen von iOS.";
+"Version" = "Version";
+"Shown" = "Angezeigt";
+"Cloud" = "Cloud";
+"Server" = "Server";
+"Account" = "Konto";
+"Sync" = "Abgleich";
+"Last sync" = "Zuletzt abgeglichen";
+"Changes waiting" = "Wartende Änderungen";
+"Tasks" = "Aufgaben";
+"Sync now" = "Jetzt abgleichen";
+"Show this list" = "Diese Liste zeigen";
+"This iPhone is one of the devices of your cloud account; remove it there to sign it out everywhere." = "Dieses iPhone ist eines der Geräte deines Cloud-Kontos; entferne es dort, um es überall abzumelden.";
+"This iPhone is under Settings › Connected apps in MatDo; “Disconnect” there signs it out." = "Dieses iPhone steht in MatDo unter Einstellungen › Verbundene Apps; „Trennen“ dort meldet es ab.";
+"Remove from this iPhone" = "Von diesem iPhone entfernen";
+"The tasks stay on the server; the iPhone forgets the list and its changes that did not go up yet." = "Die Aufgaben bleiben auf dem Server; das iPhone vergisst die Liste und ihre noch nicht gesendeten Änderungen.";
+"Remove “%@” from this iPhone?" = "„%@“ von diesem iPhone entfernen?";
+"Remove" = "Entfernen";
+"Mark done" = "Erledigt";

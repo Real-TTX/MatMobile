@@ -133,21 +133,21 @@ targets:
         TEST_TARGET_NAME: MatPhoto
 
 
-  # ThixDo: the task app of the Thix family (ThixCloud lists and MatDo servers)
-  ThixDo:
+  # MatDo: the phone app of MatDo (lists on MatDo servers and in ThixCloud, the cloud of the task family)
+  MatDo:
     type: application
     platform: iOS
     sources:
-      - path: Apps/ThixDo/App
+      - path: Apps/MatDo/App
         excludes: ["Info.plist", "*.entitlements"]
-      - path: Apps/ThixDo/Shared
-      - path: Apps/ThixDo/Resources
+      - path: Apps/MatDo/Shared
+      - path: Apps/MatDo/Resources
     dependencies:
       - package: MatKit
     info:
-      path: Apps/ThixDo/App/Info.plist
+      path: Apps/MatDo/App/Info.plist
       properties:
-        CFBundleDisplayName: ThixDo
+        CFBundleDisplayName: MatDo
         NSHumanReadableCopyright: © Matthias Schmoldt
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -158,46 +158,46 @@ targets:
         UIApplicationSupportsIndirectInputEvents: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        NSLocalNetworkUsageDescription: ThixDo connects to your MatDo in the local network.
+        NSLocalNetworkUsageDescription: MatDo connects to your MatDo server in the local network.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         ITSAppUsesNonExemptEncryption: false
     entitlements:
-      path: Apps/ThixDo/App/ThixDo.entitlements
+      path: Apps/MatDo/App/MatDo.entitlements
       properties:
-        com.apple.security.application-groups: [group.info.schmoldt.thixdo]
+        com.apple.security.application-groups: [group.info.schmoldt.matdo]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.thixdo
-        PRODUCT_NAME: ThixDo
+        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.matdo
+        PRODUCT_NAME: MatDo
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1,2"
 
-  ThixDoTests:
+  MatDoTests:
     type: bundle.unit-test
     platform: iOS
     sources:
-      - path: Apps/ThixDo/Tests
+      - path: Apps/MatDo/Tests
     dependencies:
-      - target: ThixDo
+      - target: MatDo
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.thixdo.tests
+        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.matdo.tests
 
-  ThixDoUITests:
+  MatDoUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
-      - path: Apps/ThixDo/UITests
+      - path: Apps/MatDo/UITests
     dependencies:
-      - target: ThixDo
+      - target: MatDo
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.thixdo.uitests
-        TEST_TARGET_NAME: ThixDo
+        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.matdo.uitests
+        TEST_TARGET_NAME: MatDo
 
 schemes:
   MatPhoto:
@@ -221,23 +221,23 @@ schemes:
       config: Debug
       targets:
         - MatPhotoUITests
-  ThixDo:
+  MatDo:
     build:
       targets:
-        ThixDo: all
+        MatDo: all
     run:
       config: Debug
     test:
       config: Debug
       targets:
-        - ThixDoTests
+        - MatDoTests
     archive:
       config: Release
-  ThixDoScreenshots:
+  MatDoScreenshots:
     build:
       targets:
-        ThixDo: all
+        MatDo: all
     test:
       config: Debug
       targets:
-        - ThixDoUITests
+        - MatDoUITests

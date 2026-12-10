@@ -1,0 +1,206 @@
+import MatKit
+import SwiftUI
+
+/// The tabs (Heute, Demnächst, Eingang, Projekte, Suche) of the list shown; the gear opens the settings, "+" the quick add with the defaults of the page,
+/// a tap on a task its page.
+struct MainView: View {
+    @Environment(AppModel.self) private var model
+    @State private var tab = "today"
+    @State private var quickDefaults: QuickDefaults?
+    @State private var openID: String?
+    @State private var settings = false
+    @State private var signingIn = false
+
+    var body: some View {
+        if let store = model.current {
+            TabView(selection: $tab) {
+                page { TodayView(store: store) }
+                    .tabItem { Label("Today", systemImage: "star") }
+                    .tag("today")
+                page { UpcomingView(store: store) }
+                    .tabItem { Label("Upcoming", systemImage: "calendar") }
+                    .tag("upcoming")
+                page { InboxView(store: store) }
+                    .tabItem { Label("Inbox", systemImage: "tray") }
+                    .tag("inbox")
+                page { ProjectsView(store: store) }
+                    .tabItem { Label("Projects", systemImage: "folder") }
+                    .tag("projects")
+                page { SearchView(store: store) }
+                    .tabItem { Label("Search", systemImage: "magnifyingglass") }
+                    .tag("search")
+            }
+            .id(store.connection.id)
+            .environment(\.openTask, OpenTaskAction { openID = $0 })
+            .environment(\.quickAdd, QuickAddAction { quickDefaults = $0 })
+            .sheet(item: Binding(get: { quickDefaults.map(DefaultsBox.init) }, set: { quickDefaults = $0?.defaults })) { box in
+                QuickAddView(store: store, defaults: box.defaults)
+            }
+            .sheet(item: Binding(get: { openID.map(IDBox.init) }, set: { openID = $0?.id })) { box in
+                TaskDetailView(store: store, taskID: box.id)
+                    .environment(\.openTask, OpenTaskAction { openID = $0 })
+                    .environment(\.quickAdd, QuickAddAction { defaults in
+                        openID = nil
+                        quickDefaults = defaults
+                    })
+            }
+            .sheet(isPresented: $settings) {
+                SettingsView()
+            }
+            .sheet(isPresented: $signingIn) {
+                SignInView(kind: store.connection.kind, server: store.connection.serverURL) { signingIn = false }
+            }
+            .alert(String(localized: "Sign in again"), isPresented: Binding(get: { store.state == .signedOut && !signingIn && !settings }, set: { _ in })) {
+                Button("Sign in") { signingIn = true }
+                Button("Later", role: .cancel) {}
+            } message: {
+                Text(store.isCloud ? String(localized: "The cloud no longer accepts this iPhone (it was removed from the devices of your account). Please sign in again.")
+                                   : String(localized: "MatDo no longer accepts this iPhone (it was disconnected under Connected apps). Please sign in again."))
+            }
+            .alert(String(localized: "Not saved"), isPresented: Binding(get: { store.message != nil }, set: { if !$0 { store.message = nil } })) {
+                Button("OK", role: .cancel) { store.message = nil }
+            } message: {
+                Text(store.message ?? "")
+            }
+            .onChange(of: model.openTask?.task) { _, task in
+                if let task {
+                    openID = task
+                    model.openTask = nil
+                }
+            }
+            .task {
+                #if DEBUG
+                // the screenshots: no question of the system over the list
+                if ProcessInfo.processInfo.environment["MATDO_NO_ASK"] == "1" { return }
+                #endif
+                _ = await Reminders.requestPermission()
+                Reminders.shared.scheduleSoon()
+            }
+        }
+    }
+
+    /// A tab: its own navigation, with the switch of the lists, the gear and "+".
+    private func page<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        NavigationStack {
+            content()
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        ListSwitcher()
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            settings = true
+                        } label: {
+                            Image(systemName: "gearshape")
+                        }
+                        .accessibilityLabel(String(localized: "Settings"))
+                        .accessibilityIdentifier("settings")
+                    }
+                }
+        }
+    }
+}
+
+private struct DefaultsBox: Identifiable {
+    let id = UUID()
+    let defaults: QuickDefaults
+}
+
+private struct IDBox: Identifiable {
+    let id: String
+}
+
+/// The lists of the person (ThixCloud, MatDo servers): only with two or more.
+struct ListSwitcher: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        if model.connections.count > 1, let current = model.current {
+            Menu {
+                ForEach(model.connections) { connection in
+                    Button {
+                        model.show(connection.id)
+                    } label: {
+                        if connection.id == current.connection.id {
+                            Label(connection.name, systemImage: "checkmark")
+                        } else {
+                            Text(connection.name)
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: current.isCloud ? "icloud" : "server.rack")
+                    Text(current.connection.name)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.caption2)
+                }
+            }
+            .accessibilityIdentifier("listSwitcher")
+        }
+    }
+}
+
+/// The "+" at the bottom right of every list: the quick add with the defaults of the page.
+struct AddButton: View {
+    @Environment(\.quickAdd) private var quickAdd
+    let defaults: QuickDefaults
+
+    var body: some View {
+        Button {
+            quickAdd(defaults)
+        } label: {
+            Image(systemName: "plus")
+                .font(.title2.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 56, height: 56)
+                .background(Circle().fill(MatTheme.doRed))
+                .shadow(color: .black.opacity(0.2), radius: 6, y: 3)
+        }
+        .padding(20)
+        .accessibilityLabel(String(localized: "Add task"))
+        .accessibilityIdentifier("add")
+    }
+}
+
+/// Where the sync stands, above a list: offline with changes waiting, signed out, a server without the API, an error.
+struct SyncBanner: View {
+    let store: ListStore
+
+    var body: some View {
+        if let text {
+            HStack(spacing: 8) {
+                Image(systemName: icon)
+                Text(text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("syncBanner")
+        }
+    }
+
+    private var icon: String {
+        switch store.state {
+        case .offline: return "wifi.slash"
+        case .signedOut: return "person.crop.circle.badge.exclamationmark"
+        default: return "exclamationmark.triangle"
+        }
+    }
+
+    private var text: String? {
+        switch store.state {
+        case .offline:
+            return store.pending > 0 ? String(localized: "Offline – \(store.pending) changes wait on this iPhone.") : String(localized: "Offline – the list as it was last.")
+        case .signedOut:
+            return String(localized: "Signed out – sign in again in the settings.")
+        case .needsUpdate:
+            return store.isCloud ? String(localized: "This cloud does not know MatDo yet.") : String(localized: "This MatDo needs an update for the app.")
+        case .failed(let message):
+            return message
+        case .idle, .ok:
+            return nil
+        }
+    }
+}

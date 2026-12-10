@@ -56,34 +56,34 @@ less, as in the web. Needs a MatPhoto with the API for apps (`/api/apps/v1`); fa
 `docs/APP-API.md` ("MatMobile") – an older MatPhoto shows the rest and says what needs an update; the backup into MatPhoto needs its backup of devices (MatPhoto `docs/DEVICE-BACKUP.md`).
 Languages: German and English (for every other language of the iPhone), chosen in the settings of iOS (Settings › Language in the app opens them).
 
-## ThixDo for iOS
+## MatDo for iOS
 
 <p align="center">
-  <img src="docs/images/thixdo/02-today.png" width="190" alt="Heute: overdue and today">
-  <img src="docs/images/thixdo/03-quick-add.png" width="190" alt="The quick add marks what it read: date, time, project, label, priority">
-  <img src="docs/images/thixdo/08-project.png" width="190" alt="A project with its sections">
-  <img src="docs/images/thixdo/05-task.png" width="190" alt="The page of a task">
+  <img src="docs/images/matdo/02-today.png" width="190" alt="Heute: overdue and today">
+  <img src="docs/images/matdo/03-quick-add.png" width="190" alt="The quick add marks what it read: date, time, project, label, priority">
+  <img src="docs/images/matdo/08-project.png" width="190" alt="A project with its sections">
+  <img src="docs/images/matdo/05-task.png" width="190" alt="The page of a task">
 </p>
 
 <p align="center">
-  <img src="docs/images/thixdo/04-upcoming.png" width="190" alt="Demnächst: the next two weeks">
-  <img src="docs/images/thixdo/05b-date.png" width="190" alt="The date: quick days, calendar, time, repetition">
-  <img src="docs/images/thixdo/06-menu.png" width="190" alt="The long press: date, priority, move, delete">
-  <img src="docs/images/thixdo/02-today-dark.png" width="190" alt="Heute in dark mode">
+  <img src="docs/images/matdo/04-upcoming.png" width="190" alt="Demnächst: the next two weeks">
+  <img src="docs/images/matdo/05b-date.png" width="190" alt="The date: quick days, calendar, time, repetition">
+  <img src="docs/images/matdo/06-menu.png" width="190" alt="The long press: date, priority, move, delete">
+  <img src="docs/images/matdo/02-today-dark.png" width="190" alt="Heute in dark mode">
 </p>
 
-The task app of the Thix family – the phone sister of [MatDo](https://github.com/Real-TTX/MatDo) and of ThixDo on Windows and macOS. A list lives in
+The phone app of [MatDo](https://github.com/Real-TTX/MatDo) – its sister on Windows and macOS is ThixDo. A list lives in
 **ThixCloud** (the same list as ThixDo on your computers) or on your own **MatDo** server (with its teams and its quick add); you can have both and switch
 at the top left. One line becomes a task, read as MatDo reads it – German and English, dates, times, repetitions, `#Projekt`, `/Abschnitt`, `@label`,
 `p1`–`p4`, `{Frist}` and your keywords –, with what it read marked in the text. Heute, Demnächst, Eingang, Projekte with sections and sub-tasks, labels,
 filters, search and Erledigt; swipe right to complete, left for tomorrow or delete, a long press for the menu. Everything works offline and goes up when
 the network is back (nothing is made twice, nothing is overwritten silently). Reminders at the time of a task with "Erledigt" and "Morgen"; the number of
-what is due on the icon if you like. The screenshots come from the UI test against a list in memory (`APP=ThixDo scripts/mac.sh screenshots`).
+what is due on the icon if you like. The screenshots come from the UI test against a list in memory (`APP=MatDo scripts/mac.sh screenshots`).
 
 | | |
 |---|---|
-| Bundle | `info.schmoldt.thixdo`, app group `group.info.schmoldt.thixdo` |
-| Sign-in | in the browser: ThixCloud app `do`, MatDo client `thixdo-ios` |
+| Bundle | `info.schmoldt.matdo`, app group `group.info.schmoldt.matdo` |
+| Sign-in | in the browser: ThixCloud app `do`, MatDo client `matdo-ios` |
 
 ## Building
 
@@ -93,7 +93,7 @@ The Xcode project is generated from `project.yml` with [XcodeGen](https://github
 brew install xcodegen
 bash scripts/build.sh test          # on the Mac: MatKit + MatPhoto's unit tests in the simulator
 bash scripts/build.sh run           # builds, installs and starts MatPhoto in the simulator
-APP=ThixDo bash scripts/build.sh test   # the same for ThixDo (every command takes APP)
+APP=MatDo bash scripts/build.sh test   # the same for MatDo (every command takes APP)
 ```
 
 From the PC (Git Bash) on the Mac mini in the network (`ssh mac-mini`):

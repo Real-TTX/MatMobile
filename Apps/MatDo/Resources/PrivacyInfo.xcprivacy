@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The privacy manifest of MatDo (App Store Connect refuses an upload that uses these APIs without it).
+  No tracking, nothing collected: the tasks go only to the person's own ThixCloud account or MatDo server, never to the maker of the app.
+  The reasons of the APIs it uses:
+    UserDefaults  CA92.1  the app's own settings (the list shown, reminders, the name of the device)
+                  1C8F.1  the connections in the app group (Shared/Account.swift)
+  A new use of such an API (https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api) goes in here.
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+				<string>1C8F.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

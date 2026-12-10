@@ -1,4 +1,4 @@
-# Builds and tests the iOS apps (MatPhoto, ThixDo) on a macOS runner of GitHub (the Mac mini does the same through scripts/mac.sh, faster).
+# Builds and tests the iOS apps (MatPhoto, MatDo) on a macOS runner of GitHub (the Mac mini does the same through scripts/mac.sh, faster).
 name: iOS
 
 on:
@@ -23,8 +23,8 @@ jobs:
         run: bash scripts/build.sh test
       - name: Screens without a server
         run: bash scripts/build.sh screenshots
-      - name: ThixDo (simulator)
-        run: APP=ThixDo bash scripts/build.sh test
+      - name: MatDo (simulator)
+        run: APP=MatDo bash scripts/build.sh test
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -90,11 +90,13 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   Add every new key to both German files that need it; never `Text(flag ? "a" : "b")` (ambiguous: `String(localized:)` in both branches). The same English word in two meanings
   needs two keys ("Share" = Teilen, "Shared folder" = Freigabe).
 
-### ThixDo (`Apps/ThixDo`)
+### MatDo (`Apps/MatDo`)
 
-The task app of the Thix family, the phone sister of MatDo and of ThixDo on the desktop. The shared docs are ThixDo's `docs/CONCEPT.md`, `FORMAT.md`
-(the records = cloud items = MatDo's bodies) and `MATDO-API.md` (MatDo's `/api/apps/v1`; MatDo `docs/APP-API.md`). Bundle `info.schmoldt.thixdo`, app group
-`group.info.schmoldt.thixdo`, MatCloud app id `do` (contract 1.26.0, branch `register-thixdo` of MatCloud), MatDo client `thixdo-ios`. No extension.
+The phone app of MatDo (as the MatPhoto app is MatPhoto's); ThixDo is the desktop app of the same task family (this app was called ThixDo too until
+10.12.2026). The shared docs are ThixDo's `docs/CONCEPT.md`, `FORMAT.md` (the records = cloud items = MatDo's bodies) and `MATDO-API.md` (MatDo's
+`/api/apps/v1`; MatDo `docs/APP-API.md`). Bundle `info.schmoldt.matdo`, app group `group.info.schmoldt.matdo` (also the keychain access group),
+MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; contract 1.26.0, branch `register-thixdo` of MatCloud), MatDo client
+`matdo-ios` (MatDo names it "MatDo für iPhone" and still accepts the old `thixdo-ios`). User agent `MatDo/<version> (ios)`. No extension.
 
 - **Connections** (`Shared/Account.swift`): kind `matcloud` (one list per cloud account; the address defaults to https://cloud.thixapps.de and may be another
   cloud) or `matdo` (a server). Name, address and account in the app group's defaults; the token in the keychain (`token.<id>`, the app group as access
@@ -145,7 +147,7 @@ The task app of the Thix family, the phone sister of MatDo and of ThixDo on the 
 
 - The project is generated: `xcodegen generate` (`project.yml`); never commit `*.xcodeproj`.
 - **On the Mac mini** (`ssh mac-mini`, key `~/.ssh/mac-mini`, user `administrator`): from the PC `scripts/mac.sh <kit|build|test|run|screenshots>` copies the
-  sources to `~/Development/MatMobile` and runs `scripts/build.sh` there; every `MATPHOTO_*`, `SCREENSHOT_*`, `SIM_UDID` and `LAUNCH_ARGS` goes along.
+  sources to `~/Development/MatMobile` and runs `scripts/build.sh` there; every `MATPHOTO_*`, `MATDO_*`, `SCREENSHOT_*`, `SIM_UDID` and `LAUNCH_ARGS` goes along.
   `run` opens the simulator on the Mac's screen (Xcode 27: DeviceHub, there is no Simulator.app any more). A second checkout (a worktree) builds in a
   folder of its own: `MAC_DIR=Development/MatMobile-<name>`.
 - The Mac mini has no Homebrew: XcodeGen is its release in `~/opt/xcodegen` behind the wrapper `~/bin/xcodegen` (a symlink loses its setting presets);
@@ -172,24 +174,24 @@ The task app of the Thix family, the phone sister of MatDo and of ThixDo on the 
   `.claude/worktrees/app-api-mobile`, since 7.12. on `feature/device-backup`; its library "Beispiele" has the import folder `Imports`), Postgres for MatPhoto's tests (`matmobile-test-pg`, 15433), a Samba share (`matmobile-test-nas`, port 14445, share `Data`,
   user `matmobile`, its password in the scratchpad of the session). The sample folder of the test MatPhoto is `chmod -R a+rwX` (the container runs as uid
   1654; else `PUT …/marks` answers 500 "Der Server hat den Zugriff verweigert.").
-- **ThixDo**: every command of `build.sh`/`mac.sh` takes `APP=ThixDo` (default MatPhoto): `APP=ThixDo scripts/mac.sh test|screenshots|run|archive`
-  (`TEST_ONLY=<class>` runs one class of the unit tests). Its own simulator on the Mac mini: "ThixDo iPhone 18 Pro Max"
+- **MatDo**: every command of `build.sh`/`mac.sh` takes `APP=MatDo` (default MatPhoto): `APP=MatDo scripts/mac.sh test|screenshots|run|archive`
+  (`TEST_ONLY=<class>` runs one class of the unit tests). Its own simulator on the Mac mini: "MatDo iPhone 18 Pro Max"
   (`SIM_UDID=DF678547-21C8-433A-894E-191D9E3EF725`); a worktree builds in `MAC_DIR=Development/MatMobile-<name>`. DEBUG hooks (`Shared/Account.swift`):
-  `THIXDO_DEMO=1` = the list "Privat" in ThixCloud served by `DemoCloud` (a MatCloud in memory, `Shared/Debug/FakeServer.swift`, with sample tasks around
-  today – the screenshots); `THIXDO_MATDO_SERVER` + `THIXDO_MATDO_TOKEN` = the connection `test-matdo` (the token of a device sign-in of a test MatDo:
-  `node scripts/test-token.mjs <MatDo> thixdo-ios "<device name>"` in the MatDo repository – it signs in as `admin@example.com` / `Start12345`; never print
-  or commit the token, keep it in the scratchpad); `THIXDO_CLOUD_SERVER` + `THIXDO_CLOUD_TOKEN` a test cloud; `THIXDO_SHOW=<id>` shows that list;
-  `THIXDO_RESET=1` starts as if nothing were connected; `THIXDO_KEEP=1` (`run` sets it) keeps them; `THIXDO_APPEARANCE=dark|light`; `THIXDO_NO_ASK=1` asks
-  no permission for notifications (the screenshots). `test` hands the `THIXDO_*` to the unit tests: `LiveMatDoTests` then runs a quick add, change, comment,
+  `MATDO_DEMO=1` = the list "Privat" in ThixCloud served by `DemoCloud` (a MatCloud in memory, `Shared/Debug/FakeServer.swift`, with sample tasks around
+  today – the screenshots); `MATDO_SERVER` + `MATDO_TOKEN` = the connection `test-matdo` (the token of a device sign-in of a test MatDo:
+  `node scripts/test-token.mjs <MatDo> matdo-ios "<device name>"` in the MatDo repository – it signs in as `admin@example.com` / `Start12345`; never print
+  or commit the token, keep it in the scratchpad); `MATDO_CLOUD_SERVER` + `MATDO_CLOUD_TOKEN` a test cloud; `MATDO_SHOW=<id>` shows that list;
+  `MATDO_RESET=1` starts as if nothing were connected; `MATDO_KEEP=1` (`run` sets it) keeps them; `MATDO_APPEARANCE=dark|light`; `MATDO_NO_ASK=1` asks
+  no permission for notifications (the screenshots). `test` hands the `MATDO_*` to the unit tests: `LiveMatDoTests` then runs a quick add, change, comment,
   check-off, reopen and delete against the test MatDo (skipped without). The unit tests talk to `FakeCloud` and `FakeMatDo` (`Tests/FakeMatDo.swift`) through
   `FakeServerProtocol` (offline, a lost answer, a push that loses, a revoked token). The tour (`UITests/ScreenshotTests.swift`): welcome, then the demo list
   light (`test2Tour`: Heute, quick add, Demnächst, a task, its date, the menu, Eingang, Projekte, a project, Erledigt, Suche, settings) and dark, and the test
   MatDo (`test4MatDo`, skipped without it; it ADDS a task there each run). Test MatDo of the MatDo agent: http://10.10.238.204:14860 (9.12.2026).
-- ThixDo's icon: MatDo's mark (`MatDo/docs/logo/matdo-mark.svg`: two checks and two lines on #d03d33), drawn at 1024 px full bleed without alpha with
-  CoreGraphics on the Mac (9.12.2026). It becomes a COPY of ThixDo's `branding/png/thixdo-ios-1024.png` once ThixDo has it – then never draw it here.
+- MatDo's icon: MatDo's mark (`MatDo/docs/logo/matdo-mark.svg`: two checks and two lines on #d03d33), drawn at 1024 px full bleed without alpha with
+  CoreGraphics on the Mac (9.12.2026). Once MatDo has an iOS icon of its own in its branding, `AppIcon.png` becomes a COPY of it – then never draw it here.
 - CI: `.github/workflows/ios.yml` (macos-15, dispatch and pull requests; GitHub's macOS runners sometimes get no machine – dispatch again).
 - **Release** (`docs/RELEASE.md`): `scripts/mac.sh archive` = an unsigned Release archive checked (both bundles with `PrivacyInfo.xcprivacy`, one build
-  number, no `MATPHOTO_*` of the DEBUG hooks in the binary) – run it after a change of `project.yml` or of a DEBUG hook; `scripts/mac.sh testflight` = signed
+  number, no `MATPHOTO_*` / `MATDO_*` of the DEBUG hooks in the binary) – run it after a change of `project.yml` or of a DEBUG hook; `scripts/mac.sh testflight` = signed
   (automatic signing with the team key of App Store Connect, `-allowProvisioningUpdates`) and uploaded (`scripts/testflight.sh`). Over SSH the login
   keychain is locked: the script uses `matmobile-build.keychain` (its own password in `~/.appstoreconnect/keychain-password`) as the default while it
   runs. The key (`~/.appstoreconnect/private_keys/AuthKey_<id>.p8`) lies only there (chmod 600) – never in the repo, a log or a chat, never print it; `matmobile.env` holds TEAM_ID and

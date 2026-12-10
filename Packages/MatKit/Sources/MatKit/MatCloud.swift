@@ -241,7 +241,7 @@ public struct SyncWaitResult: Codable, Equatable, Sendable {
 
 /// The HTTP calls of MatCloud's protocol for an app without a module of its own: the sign-in in the browser (the device belongs to ONE app), the
 /// account, and the general sync (changes, the long poll, push in batches). Every request carries `X-MatCloud-Protocol` and the user agent
-/// (`ThixDo/0.1.0 (ios)`: the cloud shows the version with the device). Errors are `MatAPIError` (`{ message, field }`, German from the cloud);
+/// (`MatDo/0.1.0 (ios)`: the cloud shows the version with the device). Errors are `MatAPIError` (`{ message, field }`, German from the cloud);
 /// 401 = the device was removed (the app signs out), 403 = the app is switched off.
 public final class MatCloudClient: @unchecked Sendable {
     public static let protocolVersion = 1
@@ -262,7 +262,7 @@ public final class MatCloudClient: @unchecked Sendable {
 
     /// - Parameters:
     ///   - server: the address of the cloud (`https://cloud.thixapps.de`), without `/api`.
-    ///   - userAgent: the app and its version (`ThixDo/0.1.0 (ios)`).
+    ///   - userAgent: the app and its version (`MatDo/0.1.0 (ios)`).
     public init(server: URL, token: String?, userAgent: String, session: URLSession = .shared) {
         self.server = server
         self.token = token

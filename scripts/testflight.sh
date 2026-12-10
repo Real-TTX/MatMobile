@@ -1,11 +1,11 @@
 #!/bin/bash
-# Runs on the Mac (from the PC: [APP=ThixDo] scripts/mac.sh archive | testflight): the app (APP, default MatPhoto) as it ships, in Release.
+# Runs on the Mac (from the PC: [APP=MatDo] scripts/mac.sh archive | testflight): the app (APP, default MatPhoto) as it ships, in Release.
 #   archive      an unsigned Release archive and a look at what it holds (the privacy manifests, one build number, no DEBUG hook):
 #                needs no account – run it before an upload, and after a change of project.yml
 #   testflight   the same signed (automatic signing through the API key of App Store Connect, no certificate by hand) and uploaded
 #                to TestFlight; App Store Connect takes some 5–15 minutes before the build shows in TestFlight
 # Needs once for testflight (docs/RELEASE.md):
-#   - the Apple Developer Program; the app in App Store Connect with its bundle ID (info.schmoldt.matphoto, info.schmoldt.thixdo)
+#   - the Apple Developer Program; the app in App Store Connect with its bundle ID (info.schmoldt.matphoto, info.schmoldt.matdo)
 #   - a team key of the App Store Connect API (Users and Access → Integrations → App Store Connect API, role Admin: it makes the
 #     certificates and registers the identifiers) as ~/.appstoreconnect/private_keys/AuthKey_<KEYID>.p8 – only there (chmod 600), never in the repo, a log or a chat
 #   - ~/.appstoreconnect/matmobile.env with TEAM_ID=… and ASC_ISSUER_ID=… (ASC_KEY_ID only with two keys there): ids, no secret
@@ -94,7 +94,7 @@ main=build/$app.xcarchive/Products/Applications/$app.app
 bundles=("$main")
 case "$app" in
   MatPhoto) bundles+=("$main/PlugIns/MatPhotoShare.appex"); hooks='MATPHOTO_(TOKEN|SERVER|RESET)' ;;
-  ThixDo) hooks='THIXDO_(MATDO_TOKEN|MATDO_SERVER|CLOUD_TOKEN|DEMO|RESET)|demo\.thixdo\.invalid' ;;
+  MatDo) hooks='MATDO_(TOKEN|SERVER|CLOUD_TOKEN|DEMO|RESET)|demo\.matdo\.invalid' ;;
 esac
 for bundle in "${bundles[@]}"; do
   [ -f "$bundle/PrivacyInfo.xcprivacy" ] || { echo "no PrivacyInfo.xcprivacy in $bundle" >&2; exit 1; }

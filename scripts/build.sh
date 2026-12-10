@@ -1,11 +1,11 @@
 #!/bin/bash
-# Runs on the Mac: generates the Xcode project and builds, tests or starts an app in the simulator. APP picks the app (MatPhoto, the default, or ThixDo).
+# Runs on the Mac: generates the Xcode project and builds, tests or starts an app in the simulator. APP picks the app (MatPhoto, the default, or MatDo).
 #   scripts/build.sh kit           MatKit's tests (swift test, no simulator)
 #   scripts/build.sh build         builds the app for the simulator
 #   scripts/build.sh test          unit tests of MatKit and the app in the simulator
 #   scripts/build.sh run           builds, installs and starts the app in the simulator (the window of Simulator.app opens)
 #   scripts/build.sh screenshots   the UI tests walking through every screen; PNGs in build/screenshots
-#                                  (MatPhoto: MATPHOTO_SERVER + MATPHOTO_TOKEN for the walk through a real MatPhoto; ThixDo: THIXDO_DEMO=1, THIXDO_MATDO_*;
+#                                  (MatPhoto: MATPHOTO_SERVER + MATPHOTO_TOKEN for the walk through a real MatPhoto; MatDo: MATDO_DEMO=1, MATDO_SERVER, MATDO_TOKEN;
 #                                  SCREENSHOT_ONLY=<test> runs one test of ScreenshotTests)
 #   scripts/build.sh archive       the app as it ships: an unsigned Release archive and a look at it (scripts/testflight.sh)
 #   scripts/build.sh testflight    the same signed and uploaded to TestFlight (docs/RELEASE.md)
@@ -18,8 +18,8 @@ export PATH="$HOME/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
 app=${APP:-MatPhoto}
 case "$app" in
   MatPhoto) bundle=info.schmoldt.matphoto; prefix=MATPHOTO_; icon_source="ThixPhoto's branding/png/thixphoto-ios-1024.png (the mark of the photo family)" ;;
-  ThixDo)   bundle=info.schmoldt.thixdo;   prefix=THIXDO_;   icon_source="MatDo's mark docs/logo/matdo-mark.svg drawn at 1024 px (later ThixDo's branding/png/thixdo-ios-1024.png)" ;;
-  *) echo "unknown APP: $app (MatPhoto or ThixDo)" >&2; exit 2 ;;
+  MatDo)   bundle=info.schmoldt.matdo;   prefix=MATDO_;   icon_source="MatDo's mark docs/logo/matdo-mark.svg drawn at 1024 px" ;;
+  *) echo "unknown APP: $app (MatPhoto or MatDo)" >&2; exit 2 ;;
 esac
 
 command -v xcodegen >/dev/null || { echo "xcodegen is missing: brew install xcodegen (or its release in ~/bin)" >&2; exit 1; }
@@ -76,7 +76,7 @@ case "${1:-test}" in
     udid=$(simulator "Pro Max")
     shut_down_after "$udid"
     (cd Packages/MatKit && swift test 2>&1 | tail -5)
-    # the test servers of the app go to its unit tests too (ThixDo: LiveMatDoTests)
+    # the test servers of the app go to its unit tests too (MatDo: LiveMatDoTests)
     for name in $(compgen -v | grep -E "^$prefix"); do
       export "TEST_RUNNER_$name=${!name}"
     done
@@ -92,7 +92,7 @@ case "${1:-test}" in
     open "$sim_app" --args -CurrentDeviceUDID "$udid" \
       || echo "Simulator.app did not open (is someone signed in on the Mac?); the app runs in the simulator all the same" >&2
     xcrun simctl install "$udid" "build/dd/Build/Products/Debug-iphonesimulator/$app.app"
-    # every MATPHOTO_* / THIXDO_* goes to the app (SIMCTL_CHILD_), kept there (<prefix>KEEP=1): it stays connected when started from the home screen
+    # every MATPHOTO_* / MATDO_* goes to the app (SIMCTL_CHILD_), kept there (<prefix>KEEP=1): it stays connected when started from the home screen
     for name in $(compgen -v | grep -E "^$prefix"); do
       export "SIMCTL_CHILD_$name=${!name}"
     done
@@ -112,11 +112,11 @@ case "${1:-test}" in
     if [ "$app" = MatPhoto ]; then
       xcrun simctl privacy "$udid" grant photos "$bundle" 2>/dev/null || true
     fi
-    # ThixDo: its reminders allowed (no question of the system in the screenshots)
-    if [ "$app" = ThixDo ]; then
+    # MatDo: its reminders allowed (no question of the system in the screenshots)
+    if [ "$app" = MatDo ]; then
       xcrun simctl privacy "$udid" grant notifications "$bundle" 2>/dev/null || true
     fi
-    # every MATPHOTO_* / THIXDO_* goes to the tests (TEST_RUNNER_), which hand it to the app; every SCREENSHOT_* too
+    # every MATPHOTO_* / MATDO_* goes to the tests (TEST_RUNNER_), which hand it to the app; every SCREENSHOT_* too
     for name in $(compgen -v | grep -E "^($prefix|SCREENSHOT_)"); do
       export "TEST_RUNNER_$name=${!name}"
     done

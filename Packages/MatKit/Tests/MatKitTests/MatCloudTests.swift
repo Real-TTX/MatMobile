@@ -39,7 +39,7 @@ final class MatCloudClientTests: XCTestCase {
     }
 
     private func client(token: String? = "tok") -> MatCloudClient {
-        MatCloudClient(server: URL(string: "https://cloud.test")!, token: token, userAgent: "ThixDo/0.1.0 (ios)", session: StubProtocol.session())
+        MatCloudClient(server: URL(string: "https://cloud.test")!, token: token, userAgent: "MatDo/0.1.0 (ios)", session: StubProtocol.session())
     }
 
     func testTheSignInInTheBrowserForOneApp() async throws {
@@ -61,7 +61,7 @@ final class MatCloudClientTests: XCTestCase {
 
         let first = try XCTUnwrap(StubProtocol.requests.first)
         XCTAssertEqual(first.value(forHTTPHeaderField: "X-MatCloud-Protocol"), "1")
-        XCTAssertEqual(first.value(forHTTPHeaderField: "User-Agent"), "ThixDo/0.1.0 (ios)")
+        XCTAssertEqual(first.value(forHTTPHeaderField: "User-Agent"), "MatDo/0.1.0 (ios)")
         XCTAssertNil(first.value(forHTTPHeaderField: "Authorization"))
         let sent = try JSONSerialization.jsonObject(with: XCTUnwrap(first.httpBody)) as? [String: String]
         XCTAssertEqual(sent?["app"], "do")
