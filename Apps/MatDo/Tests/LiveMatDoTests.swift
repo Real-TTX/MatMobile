@@ -47,6 +47,23 @@ final class LiveMatDoTests: XCTestCase {
         await store.sync()
         XCTAssertFalse(store.data.tasks[task.id]?.isCompleted ?? true)
 
+        // the schedule sheet: a day, a time and a repetition (PATCH dueDate/dueTime/recurrence/recurrenceText), then no date
+        let today = LocalDate.today()
+        let planned = Schedule.resolve(DueValue(date: today.adding(days: 3), time: LocalTime(14, 30), rule: "d:2"),
+                                       was: DueValue(try XCTUnwrap(store.data.tasks[task.id])), today: today)
+        store.schedule(task.id, planned)
+        await store.sync()
+        XCTAssertEqual(store.pending, 0)
+        XCTAssertNil(store.message)
+        XCTAssertEqual(store.data.tasks[task.id]?.dueDate, today.adding(days: 3))
+        XCTAssertEqual(store.data.tasks[task.id]?.dueTime, LocalTime(14, 30))
+        XCTAssertEqual(store.data.tasks[task.id]?.recurrence, "d:2")
+        store.schedule(task.id, DueValue())
+        await store.sync()
+        XCTAssertNil(store.message)
+        XCTAssertNil(store.data.tasks[task.id]?.dueDate)
+        XCTAssertNil(store.data.tasks[task.id]?.recurrence)
+
         store.delete(task.id)
         await store.sync()
         XCTAssertNil(store.data.tasks[task.id])

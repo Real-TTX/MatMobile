@@ -54,14 +54,15 @@ struct RowOptions {
 }
 
 /// A task in a list: the check (complete; a repeating task moves on), the title, its date, repetition, deadline, labels, project; swipes and the long
-/// press as in MatDo's phone app (right = complete, left = tomorrow / delete; the menu: date, priority, project, delete).
+/// press as in MatDo's phone app and Todoist (right = complete, left = schedule / delete – both asked by the page, `TaskActions`; the menu: edit,
+/// schedule, priority, project, delete).
 struct TaskRow: View {
     @Environment(\.openTask) private var openTask
+    @Environment(\.taskActions) private var actions
     let store: ListStore
     let task: DoTask
     var options = RowOptions()
     @State private var checking = false
-    @State private var confirmDelete = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -111,6 +112,8 @@ struct TaskRow: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: Text("Complete")) { toggle() }
+        .accessibilityAction(named: Text("Schedule")) { actions.schedule(task.id) }
+        .accessibilityAction(named: Text("Delete")) { actions.delete(task.id) }
         .accessibilityIdentifier("task")
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button {
@@ -120,33 +123,27 @@ struct TaskRow: View {
             }
             .tint(.green)
         }
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            Button(role: .destructive) {
-                confirmDelete = true
-            } label: {
-                Label("Delete", systemImage: "trash")
-            }
-
+        // no `role: .destructive`: the list would take the row away at once (it counts on the data to follow) – and the question before the delete,
+        // asked by the page, would never come; the row stays until the delete is confirmed
+        .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             if !task.isCompleted {
                 Button {
-                    store.setDue(task.id, LocalDate.today().adding(days: 1))
+                    actions.schedule(task.id)
                 } label: {
-                    Label("Tomorrow", systemImage: "sun.max")
+                    Label("Schedule", systemImage: "calendar")
                 }
                 .tint(.orange)
             }
+
+            Button {
+                actions.delete(task.id)
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            .tint(.red)
         }
         .contextMenu {
-            TaskMenu(store: store, task: task, onDelete: { confirmDelete = true })
-        }
-        .confirmationDialog(String(localized: "Delete “\(task.content)”?"), isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                store.delete(task.id)
-            }
-        } message: {
-            if !store.data.descendants(of: task.id).isEmpty {
-                Text("Its sub-tasks go with it.")
-            }
+            TaskMenu(store: store, task: task)
         }
     }
 
@@ -253,29 +250,24 @@ extension LabelStyle where Self == CompactMetaLabelStyle {
     static var compactMeta: CompactMetaLabelStyle { CompactMetaLabelStyle() }
 }
 
-/// The menu of a task (long press): date, priority, project, edit, delete.
+/// The menu of a task (long press): edit, schedule (the schedule sheet), priority, project, delete.
 struct TaskMenu: View {
     @Environment(\.openTask) private var openTask
+    @Environment(\.taskActions) private var actions
     let store: ListStore
     let task: DoTask
-    let onDelete: () -> Void
 
     var body: some View {
-        let today = LocalDate.today()
         Button {
             openTask(task.id)
         } label: {
             Label("Edit", systemImage: "pencil")
         }
 
-        Menu {
-            Button { store.setDue(task.id, today) } label: { Label("Today", systemImage: "star") }
-            Button { store.setDue(task.id, today.adding(days: 1)) } label: { Label("Tomorrow", systemImage: "sun.max") }
-            Button { store.setDue(task.id, QuickAddParser.nextWeekday(today, 6, strictlyAfter: false)) } label: { Label("This weekend", systemImage: "sofa") }
-            Button { store.setDue(task.id, QuickAddParser.nextWeekday(today, 1, strictlyAfter: true)) } label: { Label("Next week", systemImage: "arrow.right.circle") }
-            Button(role: .destructive) { store.setDue(task.id, nil) } label: { Label("No date", systemImage: "calendar.badge.minus") }
+        Button {
+            actions.schedule(task.id)
         } label: {
-            Label("Date", systemImage: "calendar")
+            Label("Schedule", systemImage: "calendar")
         }
 
         Menu {
@@ -303,7 +295,9 @@ struct TaskMenu: View {
         }
 
         Divider()
-        Button(role: .destructive, action: onDelete) {
+        Button(role: .destructive) {
+            actions.delete(task.id)
+        } label: {
             Label("Delete", systemImage: "trash")
         }
     }

@@ -227,6 +227,111 @@ final class ScreenshotTests: XCTestCase {
         shot(app, "11-settings")
     }
 
+    /// Swipe left = "Planen" / "Löschen", the long press menu: a delete really deletes (the row goes, also from the inbox – in 0.1.0 the list only hid
+    /// the row: its question was asked by the row the list had taken away), the schedule sheet moves a task and keeps its time.
+    func test8SwipeAndSchedule() throws {
+        let app = launch(show: "demo-cloud")
+        let tabs = app.tabBars.buttons
+
+        // swipe → Löschen → the question → gone, here and in the inbox
+        let milk = row(app, "Milch kaufen")
+        XCTAssertTrue(milk.waitForExistence(timeout: 30))
+        sleep(1)
+        swipeOpen(milk)
+        XCTAssertTrue(app.buttons["Planen"].firstMatch.waitForExistence(timeout: 5), "the swipe offers Planen")
+        shot(app, "19-swipe-actions")
+        app.buttons["Löschen"].firstMatch.tap()
+        confirmDelete(app)
+        XCTAssertTrue(milk.waitForNonExistence(timeout: 5), "the row is gone")
+        tabs.element(boundBy: 2).tap()
+        XCTAssertTrue(row(app, "Ideen sammeln").waitForExistence(timeout: 5))
+        XCTAssertFalse(row(app, "Milch kaufen").exists, "deleted, not hidden: the inbox has it no more")
+        tabs.element(boundBy: 0).tap()
+        sleep(1)
+
+        // swipe → Planen → the sheet → Morgen: off Heute, in Demnächst tomorrow at its time
+        let mama = row(app, "Mama anrufen")
+        XCTAssertTrue(mama.waitForExistence(timeout: 5))
+        swipeOpen(mama)
+        app.buttons["Planen"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["dueDone"].waitForExistence(timeout: 5), "the schedule sheet opens")
+        XCTAssertTrue(app.buttons["schedule.nextWeek"].exists)
+        XCTAssertTrue(app.buttons["schedule.none"].exists)
+        sleep(1)
+        shot(app, "21-schedule")
+        app.buttons["schedule.tomorrow"].tap()
+        XCTAssertTrue(mama.waitForNonExistence(timeout: 5), "moved off Heute")
+        tabs.element(boundBy: 1).tap()
+        let moved = app.descendants(matching: .any).matching(identifier: "task")
+            .matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@ AND label CONTAINS %@", "Mama anrufen", "Morgen", "18:00")).firstMatch
+        XCTAssertTrue(moved.waitForExistence(timeout: 5), "tomorrow, still at 18:00")
+        tabs.element(boundBy: 0).tap()
+        sleep(1)
+
+        // the long press: "Planen" opens the same sheet; "Löschen" asks and deletes
+        let pills = row(app, "Tabletten nehmen")
+        XCTAssertTrue(pills.waitForExistence(timeout: 5))
+        pills.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Planen"].firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        shot(app, "22-menu")
+        app.buttons["Planen"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["dueDone"].waitForExistence(timeout: 5), "the menu opens the schedule sheet")
+        app.buttons["scheduleCancel"].tap()
+        sleep(1)
+
+        let bike = row(app, "Fahrrad reparieren")
+        XCTAssertTrue(bike.waitForExistence(timeout: 5))
+        bike.press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Löschen"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Löschen"].firstMatch.tap()
+        confirmDelete(app)
+        XCTAssertTrue(bike.waitForNonExistence(timeout: 5), "deleted from the menu")
+        tabs.element(boundBy: 2).tap()
+        XCTAssertTrue(row(app, "Ideen sammeln").waitForExistence(timeout: 5))
+        XCTAssertFalse(row(app, "Fahrrad reparieren").exists)
+    }
+
+    /// The swipe and the schedule sheet in dark.
+    func test9SwipeAndScheduleDark() throws {
+        let app = launch(appearance: "dark", show: "demo-cloud")
+        let mama = row(app, "Mama anrufen")
+        XCTAssertTrue(mama.waitForExistence(timeout: 30))
+        sleep(1)
+        swipeOpen(mama)
+        XCTAssertTrue(app.buttons["Planen"].firstMatch.waitForExistence(timeout: 5))
+        shot(app, "19-swipe-actions-dark")
+        app.buttons["Planen"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["dueDone"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot(app, "21-schedule-dark")
+        app.buttons["scheduleCancel"].tap()
+    }
+
+    private func row(_ app: XCUIApplication, _ title: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "task").matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+    }
+
+    /// Opens the actions of a row without a full swipe (that would take the first action).
+    private func swipeOpen(_ row: XCUIElement) {
+        let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)))
+        sleep(1)
+    }
+
+    /// The question before a delete: its "Löschen".
+    private func confirmDelete(_ app: XCUIApplication) {
+        let byID = app.buttons["confirmDelete"].firstMatch
+        if byID.waitForExistence(timeout: 5) {
+            byID.tap()
+            return
+        }
+
+        let sheetButton = app.sheets.buttons["Löschen"]
+        XCTAssertTrue(sheetButton.waitForExistence(timeout: 3), "the question before the delete")
+        sheetButton.tap()
+    }
+
     private func shot(_ app: XCUIApplication, _ name: String) {
         let screenshot = app.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)

@@ -176,10 +176,20 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
   sub-tasks indented and foldable, labels, filters, Erledigt) · Suche (text + filter chips: priority, date, label, project, completed); the list switcher at the
   top left with two lists or more, the gear opens the settings. "+" on every list opens `QuickAddView` with the page's defaults (`QuickDefaults`; the text
   wins): `MarkedTextView` (a UITextView: the parser's marks behind the text), chips below, Return adds and stays open for the next one. `TaskRow`: the check in
-  the priority's colour (a repeating task moves on), swipe right = complete, left = tomorrow / delete, long press = `TaskMenu` (date, priority, move,
-  delete). `TaskDetailView` edits a draft and sends only the fields that changed (`DueEditor`: quick days, calendar, time, `RepeatEditor` – MatDo's presets
-  and a rule of one's own; deadline, priority, labels, project/section/parent, the assignee of a MatDo team project via `projects/{id}/members`, sub-tasks,
-  comments, history). `CompletedView` (Erledigt) lists the check-offs; the newest one of a task can be taken back. Empty lists offer the first task.
+  the priority's colour (a repeating task moves on), swipe right = complete (full swipe), left = "Planen" (full swipe) / "Löschen", long press = `TaskMenu`
+  (edit, Planen, priority, move, delete). The row never presents anything itself: it calls `TaskActions` (environment), and `TaskActionsHost` (on the
+  tabs in `MainView`, on `TaskDetailView` for its sub-tasks) presents the schedule sheet and the question before a delete – a swipe button with
+  `role: .destructive` made the list take the row away at once and the row's own dialog never came (0.1.0: "swipe, delete" only hid the row); the
+  swipe's delete is a red button without that role, the row stays until the delete is confirmed. **`ScheduleSheet`** (`App/Views/ScheduleSheet.swift`,
+  "Planen", one sheet for the swipe, the menu and the page of a task, as MatDo's `_DuePop`/`pick.js` and Todoist): the quick days with the day they mean
+  (`Schedule.quickDays`: Heute, Morgen, Später diese Woche Mon–Wed = +2, Am Wochenende = Saturday – on the weekend today, as MatDo –, Nächste Woche = the
+  next Monday; one falling on a day above it is left out) and "Kein Datum" – a tap takes it at once –, the graphical month (any day), the time, the
+  repetition (`RepeatEditor`: MatDo's presets and a rule of one's own) – with "Fertig". `Schedule.resolve`: a new day keeps the time and the rule (a
+  repeating task moves only this occurrence), no day clears time and rule, a rule chosen anew starts on its first day on or after the day;
+  `Schedule.changes` = the fields that change (`dueDate`, `dueTime`, `recurrence`, `recurrenceText`) → `ListStore.schedule` → `update` (a local record; MatDo
+  a `PATCH`, queued offline). No multi-select yet. `TaskDetailView` edits a draft and sends only the fields that changed (the date with `ScheduleSheet` into
+  the draft; deadline, priority, labels, project/section/parent, the assignee of a MatDo team project via `projects/{id}/members`, sub-tasks,
+  comments, history). MatDo's answer to a change queued before a delete never brings the task back (`waitsForDelete`). `CompletedView` (Erledigt) lists the check-offs; the newest one of a task can be taken back. Empty lists offer the first task.
 - **Reminders** (`App/Reminders.swift`): local notifications for the nearest 60 tasks with a time of all lists, category `task` with the actions
   "Erledigt"/"Morgen" (handled in `AppDelegate`; a tap opens the task); the number on the icon (opt-in) = due today and overdue. Planned again a second after
   every change and when the app goes to the background.
@@ -247,17 +257,20 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
   (`TEST_ONLY=<class>` runs one class of the unit tests). Its own simulator on the Mac mini: "MatDo iPhone 18 Pro Max"
   (`SIM_UDID=DF678547-21C8-433A-894E-191D9E3EF725`); a worktree builds in `MAC_DIR=Development/MatMobile-<name>`. DEBUG hooks (`Shared/Account.swift`):
   `MATDO_DEMO=1` = the list "Privat" on this iPhone, synced with the ThixCloud `DemoCloud` (a MatCloud in memory, `Shared/Debug/FakeServer.swift`, with sample tasks around
-  today – the screenshots); `MATDO_SERVER` + `MATDO_TOKEN` = the connection `test-matdo` (the token of a device sign-in of a test MatDo:
+  today – the screenshots; seeded anew every start, so the copy of the list on the iPhone of an earlier start is removed then); `MATDO_SERVER` + `MATDO_TOKEN` = the connection `test-matdo` (the token of a device sign-in of a test MatDo:
   `node scripts/test-token.mjs <MatDo> matdo-ios "<device name>"` in the MatDo repository – it signs in as `admin@example.com` / `Start12345`; never print
   or commit the token, keep it in the scratchpad); `MATDO_CLOUD_SERVER` + `MATDO_CLOUD_TOKEN` a test cloud; `MATDO_SHOW=<id>` shows that list;
   `MATDO_RESET=1` starts as if nothing were connected (what is added then is kept only in memory: the first start every run); `MATDO_KEEP=1` (`run` sets it) keeps them; `MATDO_APPEARANCE=dark|light`; `MATDO_NO_ASK=1` asks
   no permission for notifications (the screenshots). `test` hands the `MATDO_*` to the unit tests: `LiveMatDoTests` then runs a quick add, change, comment,
-  check-off, reopen and delete against the test MatDo (skipped without). The unit tests talk to `FakeCloud` and `FakeMatDo` (`Tests/FakeMatDo.swift`) through
+  check-off, reopen, schedule (a day, time and rule, then none) and delete against the test MatDo (skipped without). The unit tests talk to `FakeCloud` and `FakeMatDo` (`Tests/FakeMatDo.swift`) through
   `FakeServerProtocol` (offline, a lost answer, a push that loses, a revoked token). The tour (`UITests/ScreenshotTests.swift`): welcome, then the demo list
   light (`test2Tour`: Heute, quick add, Demnächst, a task, its date, the menu, Eingang, Projekte, a project, Erledigt, Suche, settings) and dark, the test
   MatDo (`test4MatDo`, skipped without it; it ADDS a task there each run), the first start on this iPhone (`test5Local`/`test6LocalDark`: welcome,
   "Auf diesem iPhone loslegen", an empty Heute, two quick adds, settings, the list's page, its switch of the sync → the sign-in), and the widgets
-  (`test7Widgets`: the gallery, home and lock screen, light and dark). `LocalStoreTests`: a new list, quick add, a repeating check-off, a restart,
+  (`test7Widgets`: the gallery, home and lock screen, light and dark), the swipe and the schedule sheet (`test8SwipeAndSchedule`: swipe → Löschen → the
+  question → gone, also from Eingang; swipe → Planen → Morgen keeps 18:00; the menu's Planen opens the sheet, its Löschen deletes; `test9SwipeAndScheduleDark`
+  the swipe and the sheet in dark). `ScheduleTests` (quick days, resolve, changes), `TaskActionStoreTests` (delete with the sub-tasks in a local list –
+  a restart, the widgets' snapshot –, a ThixCloud list – tombstones –, a MatDo list – a change queued before the delete –; schedule in all three). `LocalStoreTests`: a new list, quick add, a repeating check-off, a restart,
   deleting, switching the sync on (push, the cloud list down, the account's keywords stay) and off, a new synced list, the migration of 0.1, one list per
   account; `WidgetTests`: the snapshot, the views, a check-off in a widget made once by the store, the links. Test MatDo of the MatDo agent: http://10.10.238.204:14860 (9.12.2026).
 - MatDo's icon: MatDo's mark (`MatDo/docs/logo/matdo-mark.svg`: two checks and two lines on #d03d33), drawn at 1024 px full bleed without alpha with

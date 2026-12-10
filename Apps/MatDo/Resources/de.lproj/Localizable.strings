@@ -41,6 +41,9 @@
 "Date" = "Datum";
 "This weekend" = "Am Wochenende";
 "Next week" = "Nächste Woche";
+"Later this week" = "Später diese Woche";
+"Schedule" = "Planen";
+"Only this occurrence moves; the repetition stays." = "Nur dieser Termin wird verschoben, die Wiederholung bleibt.";
 "No date" = "Kein Datum";
 "Priority" = "Priorität";
 "Priority 1" = "Priorität 1";

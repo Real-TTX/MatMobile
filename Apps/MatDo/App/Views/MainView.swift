@@ -31,6 +31,7 @@ struct MainView: View {
                     .tag("search")
             }
             .id(store.connection.id)
+            .modifier(TaskActionsHost(store: store))
             .environment(\.openTask, OpenTaskAction { openID = $0 })
             .environment(\.quickAdd, QuickAddAction { quickDefaults = $0 })
             .sheet(item: Binding(get: { quickDefaults.map(DefaultsBox.init) }, set: { quickDefaults = $0?.defaults })) { box in
