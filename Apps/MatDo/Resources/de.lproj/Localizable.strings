@@ -10,7 +10,7 @@
 "Search" = "Suche";
 "Settings" = "Einstellungen";
 "Overdue" = "Überfällig";
-"Reschedule to today" = "Auf heute verschieben";
+"Overdue tasks: %lld" = "Überfällige Aufgaben: %lld";
 "Completed" = "Erledigt";
 "Filters" = "Filter";
 "Labels" = "Labels";

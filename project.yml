@@ -57,6 +57,8 @@ targets:
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         UIBackgroundModes: [fetch, processing]
+        # the backup in the Dynamic Island and on the lock screen (BackupLiveActivity)
+        NSSupportsLiveActivities: true
         BGTaskSchedulerPermittedIdentifiers: [info.schmoldt.matphoto.backup.refresh, info.schmoldt.matphoto.backup.processing, "info.schmoldt.matphoto.backup.continued.*"]
         # a tap on a widget: matphoto://photo?connection=…&library=…&media=…, matphoto://backup (WidgetLink)
         CFBundleURLTypes:

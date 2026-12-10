@@ -56,6 +56,21 @@ final class ScheduleTests: XCTestCase {
         XCTAssertNotNil(daily["recurrenceText"]?.string)
         XCTAssertNil(daily["dueDate"])
     }
+
+    func testOverdueTasksMovedTogetherKeepTheirOwnTimeAndRepetition() {
+        var weekly = DoTask.new(content: "Müll", projectId: "inbox", by: "t")
+        weekly.dueDate = LocalDate(2026, 10, 12)
+        weekly.dueTime = LocalTime(7, 30)
+        weekly.recurrence = "w:1:1"
+        var plain = DoTask.new(content: "Brief", projectId: "inbox", by: "t")
+        plain.dueDate = LocalDate(2026, 10, 15)
+
+        let day = LocalDate(2026, 10, 21)!
+        XCTAssertEqual(Schedule.moved(weekly, to: day), DueValue(date: day, time: LocalTime(7, 30), rule: "w:1:1"))
+        XCTAssertEqual(Schedule.changes(weekly, to: Schedule.moved(weekly, to: day)), ["dueDate": "2026-10-21"], "only this occurrence moves")
+        XCTAssertEqual(Schedule.moved(plain, to: day), DueValue(date: day))
+        XCTAssertEqual(Schedule.moved(weekly, to: nil), DueValue(), "no date clears time and repetition")
+    }
 }
 
 /// Deleting and scheduling through the store, in every kind of list: on this iPhone, synced with ThixCloud, a MatDo – the task goes with its

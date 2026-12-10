@@ -98,6 +98,8 @@ struct TaskTree: View {
 
 struct TodayView: View {
     let store: ListStore
+    /// The overdue tasks being rescheduled (the ids when "Reschedule" was tapped).
+    @State private var rescheduling: [String]?
 
     var body: some View {
         let today = LocalDate.today()
@@ -113,10 +115,8 @@ struct TodayView: View {
                     HStack {
                         Text("Overdue")
                         Spacer()
-                        Button("Reschedule to today") {
-                            for task in overdue {
-                                store.setDue(task.id, today)
-                            }
+                        Button("Reschedule") {
+                            rescheduling = overdue.map(\.id)
                         }
                         .font(.footnote)
                         .textCase(nil)
@@ -128,6 +128,17 @@ struct TodayView: View {
             if !todays.isEmpty {
                 Section(DayText.heading(today)) {
                     ForEach(todays) { TaskRow(store: store, task: $0) }
+                }
+            }
+        }
+        // the sheet of the swipe for every overdue task: each takes the day chosen and keeps its time and repetition
+        .sheet(isPresented: Binding(get: { rescheduling != nil }, set: { if !$0 { rescheduling = nil } })) {
+            let ids = rescheduling ?? []
+            ScheduleSheet(title: String(localized: "Overdue tasks: \(ids.count)"), value: DueValue(date: today), many: true) { value in
+                for id in ids {
+                    if let task = store.data.tasks[id] {
+                        store.schedule(id, Schedule.moved(task, to: value.date))
+                    }
                 }
             }
         }

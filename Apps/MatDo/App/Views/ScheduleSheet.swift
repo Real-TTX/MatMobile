@@ -4,19 +4,22 @@ import SwiftUI
 /// "Planen": the date of a task – one sheet for the swipe, the long press and the page of a task, as MatDo's panel of a date (`_DuePop`, `pick.js`)
 /// and Todoist's scheduler. The quick days with the day they mean (a tap takes it at once), "No date", the month to pick any day, the time and the
 /// repetition (MatDo's presets and a rule of one's own) – those with "Done". A new day keeps the time; a repeating task moves only this occurrence
-/// (`Schedule.resolve`).
+/// (`Schedule.resolve`). For several tasks at once (`many`: Heute › Überfällig › "Verschieben") only the day – each task keeps its own time and
+/// repetition (`Schedule.moved`) – and no day is marked as the current one.
 struct ScheduleSheet: View {
     @Environment(\.dismiss) private var dismiss
-    /// The title of the task (the swipe and the menu; the page of a task shows its own).
+    /// The title of the task (the swipe and the menu; the page of a task shows its own) – or what the tasks are.
     let title: String?
     let original: DueValue
+    let many: Bool
     let onDone: (DueValue) -> Void
     @State private var value: DueValue
     private let today = LocalDate.today()
 
-    init(title: String? = nil, value: DueValue, onDone: @escaping (DueValue) -> Void) {
+    init(title: String? = nil, value: DueValue, many: Bool = false, onDone: @escaping (DueValue) -> Void) {
         self.title = title
         original = value
+        self.many = many
         self.onDone = onDone
         _value = State(initialValue: value)
     }
@@ -36,7 +39,7 @@ struct ScheduleSheet: View {
                             Label("No date", systemImage: "calendar.badge.minus")
                                 .foregroundStyle(.red)
                             Spacer()
-                            if value.date == nil {
+                            if value.date == nil && !many {
                                 Image(systemName: "checkmark")
                             }
                         }
@@ -58,37 +61,8 @@ struct ScheduleSheet: View {
                         .accessibilityIdentifier("scheduleCalendar")
                 }
 
-                Section {
-                    Toggle(isOn: Binding(get: { value.time != nil }, set: { on in
-                        value.time = on ? (value.time ?? LocalTime(9, 0)) : nil
-                        if on && value.date == nil { value.date = today }
-                    })) {
-                        Label("Time", systemImage: "clock")
-                    }
-                    .accessibilityIdentifier("scheduleTime")
-
-                    if let current = value.time {
-                        DatePicker("Time", selection: Binding(get: { (value.date ?? today).date(time: current) }, set: { value.time = LocalTime.now($0) }),
-                                   displayedComponents: .hourAndMinute)
-                    }
-                }
-
-                Section {
-                    NavigationLink {
-                        RepeatEditor(due: value.date ?? today, rule: $value.rule)
-                    } label: {
-                        LabeledContent {
-                            Text(value.rule.map { RecurrenceText.describe($0) } ?? String(localized: "Never"))
-                                .lineLimit(2)
-                        } label: {
-                            Label("Repeat", systemImage: "repeat")
-                        }
-                    }
-                    .accessibilityIdentifier("scheduleRepeat")
-                } footer: {
-                    if original.rule != nil && value.rule == original.rule && value.date != original.date {
-                        Text("Only this occurrence moves; the repetition stays.")
-                    }
+                if !many {
+                    timeAndRepetition
                 }
             }
             .navigationTitle(String(localized: "Schedule"))
@@ -107,6 +81,43 @@ struct ScheduleSheet: View {
         }
     }
 
+    /// The time and the repetition of one task.
+    @ViewBuilder
+    private var timeAndRepetition: some View {
+        Section {
+            Toggle(isOn: Binding(get: { value.time != nil }, set: { on in
+                value.time = on ? (value.time ?? LocalTime(9, 0)) : nil
+                if on && value.date == nil { value.date = today }
+            })) {
+                Label("Time", systemImage: "clock")
+            }
+            .accessibilityIdentifier("scheduleTime")
+
+            if let current = value.time {
+                DatePicker("Time", selection: Binding(get: { (value.date ?? today).date(time: current) }, set: { value.time = LocalTime.now($0) }),
+                           displayedComponents: .hourAndMinute)
+            }
+        }
+
+        Section {
+            NavigationLink {
+                RepeatEditor(due: value.date ?? today, rule: $value.rule)
+            } label: {
+                LabeledContent {
+                    Text(value.rule.map { RecurrenceText.describe($0) } ?? String(localized: "Never"))
+                        .lineLimit(2)
+                } label: {
+                    Label("Repeat", systemImage: "repeat")
+                }
+            }
+            .accessibilityIdentifier("scheduleRepeat")
+        } footer: {
+            if original.rule != nil && value.rule == original.rule && value.date != original.date {
+                Text("Only this occurrence moves; the repetition stays.")
+            }
+        }
+    }
+
     private func quickRow(_ quick: Schedule.Quick, _ date: LocalDate) -> some View {
         Button {
             commit(DueValue(date: date, time: value.time, rule: value.rule))
@@ -116,7 +127,7 @@ struct ScheduleSheet: View {
                 Spacer()
                 Text(DayText.format(date, "EEE d MMM"))
                     .foregroundStyle(.secondary)
-                if value.date == date {
+                if value.date == date && !many {
                     Image(systemName: "checkmark")
                         .foregroundStyle(MatTheme.doRedText)
                 }
