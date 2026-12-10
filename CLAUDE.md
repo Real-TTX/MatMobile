@@ -46,7 +46,7 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   scroll indicator of the system is hidden where it is.
 - Views: tabs Photos · Albums (`CollectionsView`: albums | lists) · Explore · Backup · Settings, a `TabView` with a kept selection. `PhotoBrowser` (the grid of
   the timeline, an album, a list, a card of explore, a person: "Select" and the bottom bar – onto a list, `AlbumPicker` to move, the trash, off the list; the
-  tab bar hides while choosing), `ViewerView` (the photo live from the library; heart, "…" menu), `InfoSheet` + `MarksSection` + `FacesSection`,
+  tab bar hides while choosing), `ViewerView` (the photo live from the library; heart, "…" menu; a video – `VideoPage` – plays in the band between the bars, so the controls of the player are never under them (`ViewerPage.bars`), and with the sound of `.playback` also on silent), `InfoSheet` + `MarksSection` + `FacesSection`,
   `AlbumsView` + `ListsView` (one "+" at the top right: `CollectionsAddMenu` – new album, new list, import; `NewAlbumButton` inside a
   folder; the context menu of a card), `ListDetailView`, `ExploreView` (`FavoritesCard`, `PeopleRow`, every heading an `ExploreHeading` – title and chevron – that opens all of it: `PeopleView` (a grid of `PersonCard`s as MatPhoto's page People – the face in a circle of up to 112 points, the name centred, "who is this?" grey and in italics, the number –, a search with more than 12), `ExploreAllView` (a grid, a search with more than 12, `explore?all=true` for places, countries and cameras); MatPhoto's order, countries only with two or more;
   `CardRow` → `ScopeView`, `PeopleView`, `PersonView`), `ImportStartView` ("Waiting for you": the import folders of the person from `import/waiting`, one tap = an import of that folder) →
@@ -79,10 +79,31 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   speed now/üblich) at the top of "Jetzt" on the backup page (→ the history) and of the history; `BackupStatsSections` in the history: tiles Heute,
   Gestern, 7 Tage, Insgesamt, the bars per day (Swift Charts, 7/14/30 days, photos or data, app open | in the background stacked, the average as a line,
   a tapped bar names its day), the hours of the last 30 days, records. "Verlauf leeren" clears both. **Turbo** (`BackupTargets.turbo`, the backup page
-  › In the background): everything the free space allows (`turboFiles` 400, `turboBytes` 8 GB, `keepFree` 5 GB left) is prepared for the upload
-  session – in front, in background tasks AND in every wake of the session –, which sends `uploadsPerServer` (6) at a time; off: `aheadFiles` in front,
-  a few in the background. NAS unchanged. DEBUG: `MATPHOTO_DEMO_STATS=1` = a month of made-up days (`BackupStats.demo`) for the screenshots
+  › In the background): while the app is open up to `turboFiles` (1000, `turboBytes` 16 GB) instead of `aheadFiles` (300, `aheadBytes` 4 GB) are
+  prepared for the upload session (`keepFree` 5 GB left), which sends `uploadsPerServer` (6) at a time. NAS unchanged. DEBUG: `MATPHOTO_DEMO_STATS=1` = a month of made-up days (`BackupStats.demo`) for the screenshots
   (`test7BackupStats`: 17-backup, 17b–e history, 17f-turbo, light and dark; needs `MATPHOTO_BACKUP_LIBRARY` and the simulator's photos).
+- **In the background** (10.12.2026, user: "er macht aber einfach nichts im hintergrund"): two rules of iOS. An upload handed to the background session
+  while the app is in the BACKGROUND is discretionary whatever `isDiscretionary` says (it waits, often for the charger and Wi-Fi), and the wakes of the
+  session come further apart each time (the rate limiter, reset when the app is opened). So: (1) open, the app hands much to the session (`aheadFiles`
+  300 / 4 GB, Turbo more) – not discretionary, it goes on after the app was left; a wake hands over only `parallel`. (2) With time in the background
+  (`sendsDirectly`: the half minute after leaving, refresh, processing, the continued task) the app sends itself through a normal `URLSession`
+  (`direct`, `TargetState.direct`, `uploadsPerServer` + `parallel` ahead), the same delegate (answers keyed by session and task: `key`); when the time
+  ends (`whenSettled` – two quiet seconds first –, `expire`, the continued task's end) `handOver` puts what has not finished into the background session
+  (same request, body and ticket; the direct task is cancelled and its end ignored: `moved`). (3) The processing task needs the charger
+  (`requiresExternalPower`, iOS runs it far more surely at night), up to an hour. (4) The backup page: `nowSection` right under the numbers – while
+  photos are left a big "Im Hintergrund sichern" (the continued task, iOS 26; older: "Back up now" while open), while it runs that it goes on.
+  (5) "Was bremst" (`BackupBrakes` – Low Power Mode, Background App Refresh, no network, mobile data with a Wi-Fi-only target, how long ago iOS let it
+  run, files with iOS, not at the charger; `BackupBrakesSection`): all of it in the history, only the warnings on the backup page. Test
+  `test10BackgroundBackup` (`-SimulateBackground refresh`, needs new photos on the simulator: `simctl addmedia` of copies with bytes appended): the
+  big button (20-background), the history (20b), the run of the background task with what it backed up (20c).
+- **Schedule** (`App/Backup/BackupSchedule.swift`, `BackupScheduleView`; user 10.12.2026: "MatPhoto sollte das Backup Schedulen können"): `mode`
+  automatic (the long task not before 30 min – 15 with photos left –, the refresh not before 15 min) / nightly from `start` (minutes after midnight;
+  `nightHours` 6: inside the night with photos left again in 15 min, else the next night) / off (both requests cancelled; open, Back up in the
+  background and what lies with iOS still go); `onlyCharging` (default on: `requiresExternalPower` of the long task; the refresh checks the battery
+  itself – `allowsShortRun`, also outside the night = nothing), `wifiOnly` (what the app sends in the background: `BackupService.wifiOnly`).
+  `BackupScheduler.schedule()` reads it (on leaving the app, at the start of every task, on every change of the page); `planned()` = the pending
+  requests of iOS ("nicht vor 01:00" – the simulator has none: "Noch nicht"). The page says honestly that iOS decides the moment. Unit test
+  `testTheScheduleAsksIOSForTheNextStartAndTheShortTaskFollowsIt`; screenshots `test11Schedule` (21-schedule, 21b page, 21c at night).
 - **The backup in the Dynamic Island and on the lock screen** (a Live Activity; `WidgetShared/BackupActivity.swift`: `BackupActivityAttributes` – the
   phase uploading/waiting/done/stopped, done, total, bytes left, speed, `endsAt`, the reason –, `BackupActivityLockView`, `BackupActivityRing`,
   `BackupActivityLines`, `BackupCountdown` (counts down by itself); `Widgets/BackupActivityWidget.swift`: the `ActivityConfiguration` – compact: the
@@ -435,7 +456,7 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   (the folder Inbox and the backup of the device: cancel them with `POST import/{token}/cancel`). New photos for the backup: `xcrun simctl addmedia` (a
   copy of a sample with bytes appended has another hash). The viewer is a full-screen cover over the tab bar: close it before tapping a tab. Run tests and
   screenshots on a simulator of their own (`SIM_UDID`, the iPhone 18 Pro Max) – never on the one the person tries the app on (iPhone 18 Pro).
-  `SCREENSHOT_ONLY=test3Scrubber` runs one test of `ScreenshotTests` (the scrubber, light and dark: it writes nothing). `SCREENSHOT_ONLY=test4People SCREENSHOT_PEOPLE=1` (every `SCREENSHOT_*` goes to the tests) opens Explore → People with the connections the app has – the one way to look at the grid of people (the test MatPhoto finds no faces): it writes nothing, its screens are a person's own photos – delete them, never into the docs. DEBUG hooks of the screenshots:
+  `SCREENSHOT_ONLY=test3Scrubber` runs one test of `ScreenshotTests` (the scrubber, light and dark: it writes nothing). `SCREENSHOT_ONLY=test9Video SCREENSHOT_VIDEO=65` opens that video through the link of the widgets, plays it, shows the controls and drags the time bar (19-video …: writes nothing). `SCREENSHOT_ONLY=test4People SCREENSHOT_PEOPLE=1` (every `SCREENSHOT_*` goes to the tests) opens Explore → People with the connections the app has – the one way to look at the grid of people (the test MatPhoto finds no faces): it writes nothing, its screens are a person's own photos – delete them, never into the docs. DEBUG hooks of the screenshots:
   `MATPHOTO_APPEARANCE=dark|light` (whatever the simulator is set to; `XCUIDevice.appearance` did not change it), `-ScrubberLinger <seconds>` (the
   handle stays that long after scrolling – XCUITest takes longer than a finger to find it).
 - **Widgets** on the home screen: `SIM_UDID=D6F57B3A-2B8B-4939-8667-B0ACA7332BBA` ("MatPhoto Widgets iPhone 18 Pro Max", only for this: it is ERASED,
@@ -448,7 +469,7 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   three photos, set by `PUT …/marks` on 10.12.; it has no people) and every 15 minutes, photographing the edit dialog. `MATPHOTO_KEEP=1` is needed: the widget reads the connection from the app group. `MATPHOTO_WIDGET_DAY` (DEBUG) gives the memories of
   that day as today's (the test MatPhoto has no photo near every day). The real lock screen is not photographed (no automation for its editing yet): the gallery stands in.
 - Test stack on ve-docker-2 (`~/matmobile-test`, throwaway): MatPhoto (port 14830, image `matphoto:mobile-test` built from the MatPhoto worktree
-  `.claude/worktrees/app-api-mobile`, since 7.12. on `feature/device-backup`; its library "Beispiele" has the import folder `Imports`), Postgres for MatPhoto's tests (`matmobile-test-pg`, 15433), a Samba share (`matmobile-test-nas`, port 14445, share `Data`,
+  `.claude/worktrees/app-api-mobile`, since 7.12. on `feature/device-backup`; its library "Beispiele" has the import folder `Imports` and one video, `2022.12.24 Weihnachten/IMG_0420.MP4`, media 65 – a test picture of 12 s made with the ffmpeg of the container), Postgres for MatPhoto's tests (`matmobile-test-pg`, 15433), a Samba share (`matmobile-test-nas`, port 14445, share `Data`,
   user `matmobile`, its password in the scratchpad of the session). The sample folder of the test MatPhoto is `chmod -R a+rwX` (the container runs as uid
   1654; else `PUT …/marks` answers 500 "Der Server hat den Zugriff verweigert.").
 - **MatDo**: every command of `build.sh`/`mac.sh` takes `APP=MatDo` (default MatPhoto): `APP=MatDo scripts/mac.sh test|screenshots|run|archive`
