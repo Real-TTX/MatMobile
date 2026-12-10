@@ -453,3 +453,8 @@
 "Team" = "Team";
 "The day it must be done by – the date stays when it is planned." = "Der Tag, bis zu dem es erledigt sein muss – das Datum bleibt, wann es geplant ist.";
 "No deadline" = "Keine Frist";
+
+/* the button Ansicht */
+"Completed today" = "Heute erledigt";
+"Back to the default" = "Zurück zum Standard";
+"Nothing completed" = "Nichts erledigt";

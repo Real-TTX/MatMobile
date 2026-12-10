@@ -369,6 +369,43 @@ final class ScreenshotTests: XCTestCase {
         shot(app, "03e-quick-made")
     }
 
+    /// The button "Ansicht" beside the settings: show completed on Heute, then a project sorted by priority with its check-offs.
+    func test11View() throws {
+        let app = launch(show: "demo-cloud")
+        let tabs = app.tabBars.buttons
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task").firstMatch.waitForExistence(timeout: 30))
+        let menu = app.buttons["viewMenu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "Heute has the button Ansicht")
+        menu.tap()
+        let showCompleted = app.buttons["Erledigte zeigen"].firstMatch
+        XCTAssertTrue(showCompleted.waitForExistence(timeout: 5))
+        sleep(1)
+        shot(app, "24-view-menu")
+        showCompleted.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "completedSection").firstMatch.waitForExistence(timeout: 5)
+                      || app.staticTexts["Heute erledigt"].waitForExistence(timeout: 5), "the check-offs of today show")
+
+        // a project: sorted by priority, with what was checked off
+        tabs.element(boundBy: 3).tap()
+        let work = app.staticTexts["Arbeit"].firstMatch
+        XCTAssertTrue(work.waitForExistence(timeout: 5))
+        work.tap()
+        let projectMenu = app.buttons["viewMenu"].firstMatch
+        XCTAssertTrue(projectMenu.waitForExistence(timeout: 5))
+        projectMenu.tap()
+        app.buttons["Erledigte zeigen"].firstMatch.tap()
+        XCTAssertTrue(row(app, "Rechnung bezahlt").waitForExistence(timeout: 5) || app.staticTexts["Rechnung bezahlt"].waitForExistence(timeout: 5),
+                      "the project's check-offs show")
+        projectMenu.tap()
+        let sortBy = app.buttons["Sortieren nach"].firstMatch
+        XCTAssertTrue(sortBy.waitForExistence(timeout: 5))
+        sortBy.tap()
+        app.buttons["Priorität"].firstMatch.tap()
+        sleep(1)
+        shot(app, "25-view-project")
+        XCTAssertTrue(app.buttons["viewMenu"].firstMatch.exists)
+    }
+
     /// The swipe and the schedule sheet in dark.
     func test9SwipeAndScheduleDark() throws {
         let app = launch(appearance: "dark", show: "demo-cloud")
