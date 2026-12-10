@@ -245,12 +245,35 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
   list's store (`WidgetSync.apply`: only a task still open with that date – a repeating one is not checked off twice), so local, ThixCloud and MatDo
   lists get their rules, sync and queue. Controls (iOS 18): "Aufgabe hinzufügen" (`OpenQuickAddIntent`) and "Heute" (`OpenTodayIntent`), both
   `openAppWhenRun` (run in the app: `AppModel.route`). Links `matdo://today|upcoming|inbox|add`, `matdo://task/<id>`, `matdo://project|label/<id>`, all
-  with `?list=<id>` (`AppModel.open` → `route` → `MainView.follow`). Siri/Shortcuts (`App/Shortcuts.swift`, app only): `AddTaskIntent` ("Aufgabe zu
-  MatDo hinzufügen", asks for the text: the quick add's `quickAdd` – a MatDo list: MatDo's quick add –, optional list) and "Heute in MatDo zeigen";
-  German phrases in `Resources/de.lproj/AppShortcuts.strings`. The views (`Shared/Widget/WidgetViews.swift`) are compiled into the app too:
+  with `?list=<id>` (`AppModel.open` → `route` → `MainView.follow`; `matdo://project|label/<id>` push that page on the tab Projekte – `ProjectsPage`,
+  the path of its `NavigationStack`). The views (`Shared/Widget/WidgetViews.swift`) are compiled into the app too:
   `WidgetGallery` (DEBUG, `MATDO_WIDGET_GALLERY=1|2`) draws them in the widget sizes for the screenshots – the simulator cannot place widgets by script.
+- **Siri, Shortcuts, Spotlight** (`App/Intents`, `App/Shortcuts.swift`; app only – the intents run in the app's process, which iOS starts in the
+  background, so they need no open app and no network: they read and change the lists through the same stores – `IntentLists.live` = `AppModel`'s
+  stores, the tests set `IntentLists.override`; a change is saved, then `IntentLists.settle` waits ≤ 6 s for the sync (offline the MatDo queue / the dirty
+  ThixCloud records keep it), then widgets and reminders). Entities (`Entities.swift`, ids `<list>|<record>`): `TaskEntity` (`@Property` title, due –
+  with its time –, project, list, priority, labels, deadline, description, repetition, completed, link `matdo://task/…`; `EntityStringQuery` over title
+  and description, suggested = the open ones, nearest first; a `local-…` id of a MatDo task finds MatDo's number later: `ListStore.currentID`),
+  `ProjectEntity` (inbox first, team projects say "Team X"), `SectionEntity`, `LabelEntity` (`<list>|+<name>` = a new label the shortcut makes – offered
+  by the search while adding; names cleaned as MatDo's: no "@", spaces → `-`), `MemberEntity` (the team of a MatDo project, `store.members` online),
+  `ListEntity` of the widgets; `TaskEntity`/`ProjectEntity` are `IndexedEntity` (iOS 18: `SpotlightTasks.update` indexes the open tasks ≤ 1000 and
+  the projects when the app goes to the background; a tap = `OpenTaskIntent`/`OpenProjectIntent`). The queries read the choices of the intent that asks
+  through `@IntentParameterDependency` – ONE parameter each (a dependency on two is there only when both have a value). Intents (`TaskIntents.swift`):
+  **`AddTaskIntent`** "Aufgabe hinzufügen" (text; Liste – nil: the project's, else the one shown –; Projekt – nil: what the text says, else Eingang –;
+  Abschnitt; Labels; Priorität `TaskPriority` p1–p4; Fällig – midnight = no time; Wiederholung in words, read by the parser of the list; Frist;
+  Beschreibung; Zuweisen an – a MatDo team project only): the text goes through `quickAdd` (MatDo: `tasks/quick`) with project, section and labels as
+  its defaults, then what was chosen and differs goes as one `update` (MatDo: a `PATCH` of the queue) – the choices win over the text; a repetition it
+  cannot read or an assignee without a team project is refused BEFORE anything is made; the summary "Aufgabe ‹Text› zu ‹Projekt› in Liste ‹Liste›
+  hinzufügen" (`When(\.$list, .hasAnyValue)`), returns the `TaskEntity`. **`GetTasksIntent`** "Aufgaben abrufen" (`TaskScope` today/upcoming (7 days)/
+  inbox/project/label/assignedToMe/all, list – nil: all –, priority, only overdue; returns the tasks, Siri says "3 Aufgaben: A, B, C"),
+  **`SearchTasksIntent`**, **`MarkTaskDoneIntent`** (the store's check-off: a repeating task moves on), **`RescheduleTaskIntent`** (today/tomorrow/next
+  week/a date/no date via `Schedule.resolve`: time and rule stay), **`OpenProjectIntent`**/**`OpenTaskIntent`** (`OpenIntent`, `AppModel.route`
+  `.project`/`.task`). `MatDoShortcuts`: 9 App Shortcuts, at most one parameter per phrase (an entity or an enum), `updateAppShortcutParameters` on
+  `reload` and in the background; German phrases in `Resources/de.lproj/AppShortcuts.strings` (`${applicationName}`, `${list}` …), the summaries in
+  `Localizable.strings` as `${name}`. Errors: `ShortcutError`. "Liste" stays the word (a list may live only on this iPhone or in ThixCloud – not a server).
 - Strings: as MatPhoto (English keys, `Resources/de.lproj`, plurals in the stringsdicts; the extension: `Widgets/de.lproj`, and `Shared/Widget` in both
-  tables); `check-strings.mjs` checks every app (also App Intents titles, `IntentDescription`, `.configurationDisplayName`, `dialog:` …).
+  tables); `check-strings.mjs` checks every app (also App Intents titles, `IntentDescription`, `@Property`, parameter descriptions, `Summary` with its
+  `${parameter}`s, `.configurationDisplayName`, `dialog:` … and the `phrases:` of App Shortcuts against `AppShortcuts.strings`).
 - Decisions: one cloud list per cloud account (FORMAT.md) – ThixCloud is the sync of a list on this iPhone, not a list of its own; a MatDo list never makes projects from the text (`allowNewProjects` false, as MatDo's dialog);
   label names have no spaces (MatDo makes them `-`); the inbox is shown as "Eingang"/"Inbox" whatever its stored name; teams exist only on a MatDo server
   (a local or ThixCloud list shows none – never faked); the keywords of a MatDo account are changed in its web.
@@ -391,7 +414,11 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   (skipped without `teamAdmin`). `ScheduleTests` (quick days, resolve, changes), `TaskActionStoreTests` (delete with the sub-tasks in a local list –
   a restart, the widgets' snapshot –, a ThixCloud list – tombstones –, a MatDo list – a change queued before the delete –; schedule in all three). `LocalStoreTests`: a new list, quick add, a repeating check-off, a restart,
   deleting, switching the sync on (push, the cloud list down, the account's keywords stay) and off, a new synced list, the migration of 0.1, one list per
-  account; `WidgetTests`: the snapshot, the views, a check-off in a widget made once by the store, the links. Test MatDo of the MatDo agent: http://10.10.238.204:14860 (9.12.2026).
+  account; `WidgetTests`: the snapshot, the views, a check-off in a widget made once by the store, the links; `ShortcutTests` (the intents' `run`/`perform`:
+  add with project, section, labels – a new one –, priority, date, deadline, description on this iPhone; the text alone; a repetition in words; refusals
+  that make nothing; get today/upcoming/inbox/project/label/overdue/priority; complete – repeating – and reschedule; a MatDo through its queue with a new
+  label, a project chosen over `#Arbeit`, a section, a team member as assignee, complete, reschedule; offline: the entity finds MatDo's number later;
+  the queries of tasks, projects, sections, labels). Test MatDo of the MatDo agent: http://10.10.238.204:14860 (9.12.2026).
 - **MatPaper**: `APP=MatPaper scripts/mac.sh test|screenshots|run|archive`; its own simulator "MatPaper iPhone 18 Pro Max"
   (`SIM_UDID=80F3215E-BAFD-467A-94C4-C607965674FD`), a worktree builds in `MAC_DIR=Development/MatMobile-<name>`. The throwaway test MatPaper: ve-docker-2
   `~/matpaper-mobile-test` (`docker compose`, image `ghcr.io/real-ttx/matpaper:latest`, http://10.10.238.204:14840, invented letters only);

@@ -80,6 +80,16 @@ final class FakeMatDo: FakeServer, @unchecked Sendable {
         }
     }
 
+    /// A project becomes one of the team "WG" (its members: `members`).
+    func makeTeamProject(_ id: String) {
+        lock.withLock {
+            guard var p = data.projects[id] else { return }
+            p.fields["teamId"] = "7"
+            p.fields["teamName"] = "WG"
+            save(project: p)
+        }
+    }
+
     func rename(_ id: String, _ content: String) {
         lock.withLock {
             guard var t = data.tasks[id] else { return }
@@ -165,6 +175,7 @@ final class FakeMatDo: FakeServer, @unchecked Sendable {
             t.priority = result.priority ?? 4
             t.labels = result.labels.compactMap { data.label(named: $0)?.id }
             t.parentId = body["parentId"]?.text
+            t.sectionId = body["sectionId"]?.text
             t.fields["source"] = "Mobile"
             save(task: t)
             if let client = body["clientId"]?.string {
@@ -217,6 +228,9 @@ final class FakeMatDo: FakeServer, @unchecked Sendable {
             }
             save(project: p)
             return .json(200, data.projects[p.id]!.json)
+        case ("GET", 3, "projects") where parts[2] == "members":
+            guard data.projects[parts[1]]?.teamId != nil else { return .json(200, .array([])) }
+            return .json(200, .array(members.map { ["id": $0["userId"] ?? .null, "name": $0["name"] ?? .null] }))
         case ("GET", 1, "teams"):
             return .json(200, .array(teams))
         case ("GET", 3, "teams") where parts[2] == "members":

@@ -1,5 +1,22 @@
-/* The phrases of Siri (App/Shortcuts.swift), German: every phrase names the app. */
+/* The phrases of Siri (App/Shortcuts.swift), German: every phrase names the app; ${list}, ${project}, ${target}, ${task} are the parameters. */
 "Add a task to ${applicationName}" = "Aufgabe zu ${applicationName} hinzufügen";
 "New task in ${applicationName}" = "Neue Aufgabe in ${applicationName}";
-"Show today in ${applicationName}" = "Heute in ${applicationName} zeigen";
+"Add a task to ${list} in ${applicationName}" = "Aufgabe zu ${list} in ${applicationName} hinzufügen";
+"Add a task to the project ${project} in ${applicationName}" = "Aufgabe zum Projekt ${project} in ${applicationName} hinzufügen";
 "What is due today in ${applicationName}" = "Was ist heute in ${applicationName} fällig";
+"What is on today in ${applicationName}" = "Was steht heute in ${applicationName} an";
+"My tasks for today in ${applicationName}" = "Meine Aufgaben für heute in ${applicationName}";
+"What is coming up in ${applicationName}" = "Was steht demnächst in ${applicationName} an";
+"My upcoming tasks in ${applicationName}" = "Meine nächsten Aufgaben in ${applicationName}";
+"What is in my ${applicationName} inbox" = "Was ist in meinem ${applicationName}-Eingang";
+"Show today in ${applicationName}" = "Heute in ${applicationName} zeigen";
+"Open today in ${applicationName}" = "Heute in ${applicationName} öffnen";
+"Show my ${applicationName} project ${target}" = "Zeig mein ${applicationName}-Projekt ${target}";
+"Open ${target} in ${applicationName}" = "${target} in ${applicationName} öffnen";
+"Open a project in ${applicationName}" = "Ein Projekt in ${applicationName} öffnen";
+"Complete a task in ${applicationName}" = "Eine Aufgabe in ${applicationName} erledigen";
+"Check off ${task} in ${applicationName}" = "${task} in ${applicationName} abhaken";
+"Reschedule a task in ${applicationName}" = "Eine Aufgabe in ${applicationName} verschieben";
+"Move ${task} in ${applicationName}" = "${task} in ${applicationName} verschieben";
+"Search ${applicationName}" = "In ${applicationName} suchen";
+"Find a task in ${applicationName}" = "Eine Aufgabe in ${applicationName} finden";

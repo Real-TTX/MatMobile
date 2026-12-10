@@ -10,6 +10,8 @@ struct MainView: View {
     @State private var openID: String?
     @State private var settings = false
     @State private var signingIn = false
+    /// The pages pushed on the tab Projekte (a project or a label a shortcut opened).
+    @State private var projectsPath = NavigationPath()
 
     var body: some View {
         if let store = model.current {
@@ -29,7 +31,15 @@ struct MainView: View {
                     .tabItem { Label("Inbox", systemImage: "tray") }
                     .badge(inboxCount)
                     .tag("inbox")
-                page { ProjectsView(store: store) }
+                page(path: $projectsPath) {
+                    ProjectsView(store: store)
+                        .navigationDestination(for: ProjectsPage.self) { page in
+                            switch page {
+                            case .project(let id): ProjectTasksView(store: store, projectID: id)
+                            case .label(let id): LabelTasksView(store: store, labelID: id)
+                            }
+                        }
+                }
                     .tabItem { Label("Projects", systemImage: "folder") }
                     .tag("projects")
                 page { SearchView(store: store) }
@@ -37,6 +47,7 @@ struct MainView: View {
                     .tag("search")
             }
             .id(store.connection.id)
+            .onChange(of: store.connection.id) { _, _ in projectsPath = NavigationPath() }
             .modifier(TaskActionsHost(store: store))
             .environment(\.openTask, OpenTaskAction { openID = $0 })
             .environment(\.quickAdd, QuickAddAction { quickDefaults = $0 })
@@ -110,30 +121,53 @@ struct MainView: View {
                 quickDefaults = tab == "today" ? QuickDefaults(dueDate: LocalDate.today()) : QuickDefaults()
             case .task(let id):
                 openID = id
+            case .project(let id):
+                tab = "projects"
+                projectsPath = NavigationPath([ProjectsPage.project(id)])
+            case .label(let id):
+                tab = "projects"
+                projectsPath = NavigationPath([ProjectsPage.label(id)])
             }
         }
     }
 
-    /// A tab: its own navigation, with the switch of the lists, the gear and "+".
-    private func page<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        NavigationStack {
-            content()
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
-                        ListSwitcher()
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            settings = true
-                        } label: {
-                            Image(systemName: "gearshape")
-                        }
-                        .accessibilityLabel(String(localized: "Settings"))
-                        .accessibilityIdentifier("settings")
-                    }
-                }
+    /// A tab: its own navigation (the tab Projekte with a path a shortcut can set), with the switch of the lists, the gear and "+".
+    @ViewBuilder
+    private func page<Content: View>(path: Binding<NavigationPath>? = nil, @ViewBuilder _ content: () -> Content) -> some View {
+        if let path {
+            NavigationStack(path: path) {
+                bar(content())
+            }
+        } else {
+            NavigationStack {
+                bar(content())
+            }
         }
     }
+
+    private func bar<Content: View>(_ content: Content) -> some View {
+        content
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    ListSwitcher()
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        settings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel(String(localized: "Settings"))
+                    .accessibilityIdentifier("settings")
+                }
+            }
+    }
+}
+
+/// A page of the tab Projekte that a link or a shortcut opens.
+enum ProjectsPage: Hashable {
+    case project(String)
+    case label(String)
 }
 
 private struct DefaultsBox: Identifiable {

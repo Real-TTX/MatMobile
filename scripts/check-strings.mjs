@@ -34,14 +34,24 @@ const interpolation = String.raw`\\\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)`;
 const interpolations = new RegExp(interpolation);
 
 // call sites whose first string literal is a LocalizedStringKey (SwiftUI) or a localized String
-const call = new RegExp(String.raw`(?:@Parameter\(title:|DisplayRepresentation\(title:|TypeDisplayRepresentation\(name:|TypeDisplayRepresentation\s*=|LocalizedStringResource\s*=|IntentDescription\(|\.configurationDisplayName|\.displayName|\.description|shortTitle:|requestValueDialog:|dialog:|\bText|\bButton|\bLabel|\bToggle|\bSection|\bLabeledContent|\bTextField|\bSecureField|\bPicker|\bMenu|\bContentUnavailableView|\.navigationTitle|\.alert|\.confirmationDialog|\.accessibilityLabel|\.accessibilityHint|\.accessibilityValue|String\(localized:|LocalizedStringKey\(|\bStepper|\bDatePicker|\bLink|\bProgressView|\bchoose|\.badge|\bGroupBox|\bDisclosureGroup|\.help|\.searchable\(text:[^,]+,\s*prompt:)\s*\(?\s*"((?:`
+const call = new RegExp(String.raw`(?:@Parameter\(title:|@Property\(title:|\bSummary\(|subtitle:|(?<=",\s{0,4})description:|needsValueError\(|DisplayRepresentation\(title:|TypeDisplayRepresentation\(name:|TypeDisplayRepresentation\s*=|LocalizedStringResource\s*=|IntentDescription\(|\.configurationDisplayName|\.displayName|\.description|shortTitle:|requestValueDialog:|dialog:|\bText|\bButton|\bLabel|\bToggle|\bSection|\bLabeledContent|\bTextField|\bSecureField|\bPicker|\bMenu|\bContentUnavailableView|\.navigationTitle|\.alert|\.confirmationDialog|\.accessibilityLabel|\.accessibilityHint|\.accessibilityValue|String\(localized:|LocalizedStringKey\(|\bStepper|\bDatePicker|\bLink|\bProgressView|\bchoose|\.badge|\bGroupBox|\bDisclosureGroup|\.help|\.searchable\(text:[^,]+,\s*prompt:)\s*\(?\s*"((?:`
   + interpolation + String.raw`|[^"\\]|\\.)*)"`, 'g');
 
+const esc = (s) => s.replace(/\\"/g, '"').replace(/\\n/g, '\n').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// a parameter of App Intents in a summary or a phrase: \(\.$name), \(.applicationName) – written ${name} in the tables
+const parameter = /^\\\(\\?\.\$?(\w+)\)$/;
+
 function toPattern(literal) {
-  // \(x) becomes any format specifier; the rest is literal
-  const parts = literal.split(interpolations);
-  const esc = (s) => s.replace(/\\"/g, '"').replace(/\\n/g, '\n').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp('^' + parts.map(esc).join('%(?:lld|ld|d|@|\\.\\d+f|f|u|llu)') + '$');
+  // \(x) becomes any format specifier, a parameter ${name}; the rest is literal
+  let out = '';
+  let last = 0;
+  for (const m of literal.matchAll(new RegExp(interpolation, 'g'))) {
+    out += esc(literal.slice(last, m.index));
+    const p = parameter.exec(m[0]);
+    out += p ? esc('${' + p[1] + '}') : '%(?:lld|ld|d|@|\\.\\d+f|f|u|llu)';
+    last = m.index + m[0].length;
+  }
+  return new RegExp('^' + out + esc(literal.slice(last)) + '$');
 }
 
 let missing = 0;
@@ -78,5 +88,22 @@ for (const [folder, tables] of [
     }
   }
 }
+}
+// the phrases of the App Shortcuts (Siri): in AppShortcuts.strings of the app
+for (const root of roots) {
+  if (!existsSync(join(root, 'App'))) continue;
+  const keys = [...keysOf(join(root, 'Resources/de.lproj/AppShortcuts.strings'))];
+  for (const file of swiftFiles(join(root, 'App'))) {
+    const text = readFileSync(file, 'utf8');
+    for (const block of text.matchAll(/phrases:\s*\[([\s\S]*?)\]\s*,/g)) {
+      for (const m of block[1].matchAll(new RegExp(String.raw`"((?:` + interpolation + String.raw`|[^"\\]|\\.)*)"`, 'g'))) {
+        if (!keys.some((k) => toPattern(m[1]).test(k))) {
+          missing++;
+          const line = text.slice(0, block.index).split('\n').length;
+          console.log(`${relative(process.cwd(), file)}:${line}: phrase ${m[1]}`);
+        }
+      }
+    }
+  }
 }
 console.log(`${missing} without German (placeholders such as photo.example.com may be meant)`);

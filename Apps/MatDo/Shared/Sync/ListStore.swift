@@ -828,6 +828,15 @@ final class ListStore {
         data.tasks[id].map { !$0.isReadOnly } ?? false
     }
 
+    /// The id a record has now: one made here (`local-…`) has MatDo's number once MatDo answered (a task a shortcut made a moment ago).
+    func currentID(_ id: String) -> String {
+        if data.tasks[id] != nil || data.projects[id] != nil || data.labels[id] != nil {
+            return id
+        }
+
+        return snapshot.idMap[id] ?? id
+    }
+
     /// The quick add: the text read by the parser (MatDo: by MatDo – the task shown at once is the local parser's, MatDo's answer replaces it), with the
     /// defaults of the page. Answers the id of the new task.
     @discardableResult

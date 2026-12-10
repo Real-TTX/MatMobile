@@ -83,6 +83,9 @@ final class AppModel {
         case tab(String)
         case add
         case task(String)
+        /// A project or a label, on the tab Projekte (a shortcut, the widget of a project).
+        case project(String)
+        case label(String)
     }
 
     init() {
@@ -100,7 +103,8 @@ final class AppModel {
         case "add": route(.add, list: list)
         case "task": if let id { route(.task(id), list: list) }
         case "today", "upcoming", "inbox": route(.tab(host), list: list)
-        case "project", "label": route(.tab("projects"), list: list)
+        case "project": route(id.map { .project($0) } ?? .tab("projects"), list: list)
+        case "label": route(id.map { .label($0) } ?? .tab("projects"), list: list)
         default: break
         }
     }
@@ -148,6 +152,7 @@ final class AppModel {
         currentID = wanted?.id
         Reminders.shared.scheduleSoon()
         WidgetSync.shared.updateSoon()
+        MatDoShortcuts.updateAppShortcutParameters()
     }
 
     func show(_ id: String) {
@@ -311,6 +316,7 @@ final class AppModel {
 
         Reminders.shared.schedule()
         WidgetSync.shared.update()
+        SpotlightTasks.update()
     }
 
     func handleNotification(connection: String, task: String, action: String) {
