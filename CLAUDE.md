@@ -323,9 +323,24 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   number with "Nächste freie"; confirming picks the storage location), `InboxView` (Wartet | Ignoriert; swipe right = confirm into the location it is
   meant for, left = ignore / delete – a red button without the destructive role, the question first), `ScanView`, `SettingsView` (MatKit's
   `MatAppHeader` at the very top: logo, "MatPaper", the version – never a server or its address), `ConnectionView`, `WelcomeView`.
-- **Scan and upload** (`App/Scanner.swift`, `Shared/Outbox.swift`, `App/UploadService.swift`): `DocumentCamera` (VisionKit; none on the simulator),
-  Photos (several = one PDF), Files (as they are). `UploadSheet`: the pages, the title read on the device (`TitleSuggestion`: Vision, the tallest line
-  of the upper half that is no date/mail/address – only sent with `upload-filing`, one file), the MatPaper. `ScanPDF`: ≤ 1240 px wide, JPEG pages.
+- **Scan and upload** (user 10.12.2026: "schneller, live Dokumenterkennung und Ausschnitt erkennen – später anpassen"): MatPaper's own scanner
+  (`App/Scan`, no VisionKit camera). `ScanCamera`: AVFoundation (`.photo`, a video output for the analysis, a photo output for the pages, the torch);
+  about eight frames a second go through `DocumentDetector` (Vision's `VNDetectDocumentSegmentationRequest`, else `VNDetectRectanglesRequest` – the
+  simulator has only the latter; frames read `.right` = upright portrait) → `Quad` (normalised corners, top-left origin; sorted, convex, area,
+  distance, blended for a smooth outline). `AutoCapture` takes a page once the outline held still 0.8 s (corners within 2 %) and the next one only after
+  another page lay there (the outline lost or moved > 8 %, or the coarse picture `Fingerprint` – 16 × 16 grey – changed > 10 %); the ring around
+  the shutter shows the hold. The photo (full resolution, made upright ≤ 3000 px, `PageRenderer.upright`) is searched again, else the live outline
+  counts, else the whole photo. `ScanPage` keeps the original, the quad, the quarter turns and the look (`PageFilter`: document = Core Image's document
+  enhancer – the default, Settings › Scan –, photo, gray, black and white) and the page drawn (`PageRenderer.render`: perspective correction, the
+  filter, the turn, ≤ 1800 px). `ScannerView`: the outline over the picture (`QuadShape`, `PictureMapping` aspect fill/fit), hints, torch, Auto/Manuell
+  (`scan.automatic`), the last page with the count, Fertig. **Faster:** choosing the tab Scannen opens the camera at once (`scan.openWithTab`, on by
+  default), as do the widget and the control. `UploadSheet`: the pages as tiles – a tap opens `PageEditorView` (the four corners dragged on the
+  original with a loupe, kept convex; turn, look, "Neu erkennen", "Ganzes Foto", a preview of the result), the menu of a tile turns, moves, deletes;
+  "Weitere Seiten" opens the scanner with the pages; the title read on the device (`TitleSuggestion`: Vision, the tallest line of the upper half that
+  is no date/mail/address – sent with `upload-filing` and into a library's sidecar), the MatPaper. Photos are cut and straightened as scans; Files
+  go as they are. `ScanPDF`: ≤ 1240 px wide, JPEG pages. DEBUG `MATPAPER_FAKE_CAMERA=1` = `FakeCamera`: a drawn desk with the invented letter askew,
+  the empty desk 0.7 s after each page (a hand takes the sheet away), then the next sheet – the real detection, auto capture and straightening run on
+  it in the simulator; `MATPAPER_FAKE_SCAN=1` still skips the camera (two drawn pages).
   The **outbox**: `Outbox/outbox.json` + the files in the app group (file coordinator: app and share extension write it), done items keep no file,
   40 stay as history. `UploadService`: the background `URLSession` `info.schmoldt.matpaper.upload` (multipart body file next to the item; waits for
   network by itself, goes on after the app was left; `handleEventsForBackgroundURLSession`); `Outbox.outcome` = MatPaper's answer (`created`,
@@ -351,11 +366,15 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   (`query`) also in the recognised text; thumbnails: ThixPaper's PNG of the content, else drawn here with PDFKit from the file (fetched up to 4 MB);
   files in `FileCache`. Views (`App/Views/LibraryViews.swift`): `LibraryMainView` (the same four tabs), `LibraryDocumentsView` (search, `FilterSheet`
   with the library's names, order, the saved searches of the library), `LibraryInboxView` (Eingang and not reviewed), `LibraryDocumentView`
-  (read-only: QuickLook, the sidecar's fields, folder, text, share), `LibrarySetupView` (NAS, account, "Freigaben anzeigen", the folders browsed – a
+  (QuickLook, the sidecar's fields, folder, text, share; Löschen und sperren / Löschen), `LibrarySetupView` (NAS, account, "Freigaben anzeigen", the folders browsed – a
   folder with `library.json` says "Die Bibliothek … von ThixPaper"). Settings and the welcome add one; `ConnectionView` changes its password. The
   queue sends a library's items over SMB while the app is open (`UploadService.startNAS`, no background session for SMB; the network failing = waiting
-  and again after a minute); the share extension too. Filing, editing, deleting stay with ThixPaper for now (the template and the sidecar must stay
-  ThixPaper's/MatPaper's `PathTemplate` and `DocumentSidecar` exactly).
+  and again after a minute); the share extension too. **Delete and block** as ThixPaper (`NASStore.delete`, its inbox swipes as MatPaper's): the file with its
+  sidecar into `.thixpaper/trash/<yyyy-MM-dd HHmmss>/<its path>`, with block first its SHA-256 onto `.thixpaper/blocklist.json` (`LibraryBlock`: id =
+  hash, contentHash, name, originalFileName, blockedDate, blockedBy; the file's other fields kept), a `Trashed` line in this iPhone's own journal
+  `.thixpaper/journal/<LibraryDevice.id>.jsonl` (`iphone-<8 hex>`, device name "MatPaper iOS") – ThixPaper's scans and imports leave a blocked content
+  out. Filing and editing stay with ThixPaper for now (the template and the sidecar must stay ThixPaper's/MatPaper's `PathTemplate` and
+  `DocumentSidecar` exactly).
 - No notes and no saved views in MatPaper: it has neither (10.12.2026); a library has its saved searches. The trash (`review=deleted`, restore) is in the store but has no page yet.
 - Strings: English keys, `Resources/de.lproj` (app; `WidgetShared` in both tables), `ShareExtension/de.lproj`, `Widgets/de.lproj`, plurals in the
   stringsdicts; "du".
@@ -437,19 +456,21 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   eleven drawn letters – eight filed, three in the inbox) and prints the key of a device sign-in – keep it in the scratchpad, never print or commit it.
   DEBUG hooks (`Shared/Account.swift`, `App/Scanner.swift`): `MATPAPER_SERVER` + `MATPAPER_TOKEN` = the connection `test-matpaper` (`MATPAPER_KEEP=1`
   saves it for the extensions), `MATPAPER_RESET=1` (nothing connected; a sign-in kept in memory), `MATPAPER_APPEARANCE=dark|light`,
-  `MATPAPER_FAKE_SCAN=1` (Scan gives two drawn pages – the simulator has no document camera), `MATPAPER_NO_BROWSER=1` (the sign-in opens no page),
+  `MATPAPER_FAKE_CAMERA=1` (the simulated camera of the scanner), `MATPAPER_FAKE_SCAN=1` (Scan gives two drawn pages without the camera), `MATPAPER_NO_BROWSER=1` (the sign-in opens no page),
   `MATPAPER_WIDGET_GALLERY=1`. `test` hands them to the unit tests: `LiveMatPaperTests` (the store, search, thumbnail, file; a scan uploaded, filed with
   new names, changed, into the bin, back, away; ignore and back) – skipped without. The tour (`UITests/ScreenshotTests.swift`): `test1SignIn` (welcome,
   address, code – the test allows it on the test MatPaper as the test account, then the documents), `test2Tour` (documents, search, filter, a
-  document, QuickLook, the editor, the inbox and a document of it, scan → the title read → upload → the queue → confirmed → into the bin: it WRITES
-  and cleans up), `test3TourDark` (the same without writing), `test4Widgets` (the gallery light and dark). Screenshots in `docs/images/matpaper/` (none that shows the address of a server: the sign-in code and the settings stay out of the docs).
+  document, QuickLook, the editor, the inbox and a document of it, the tab Scannen → the scanner takes two sheets by itself → the upload sheet
+  with the title read → the page editor and its preview → upload → the queue → the confirm editor → a swipe "Löschen und sperren" → the question →
+  gone: it WRITES – a blocked scan stays on the test MatPaper's blocklist), `test3TourDark` (the same without writing), `test4Widgets` (the gallery light and dark). Screenshots in `docs/images/matpaper/` (none that shows the address of a server: the sign-in code and the settings stay out of the docs).
   The test NAS: Samba `matpaper-test-nas` on ve-docker-2 (`dockurr/samba`, 10.10.238.204:14446, share `Ablage`, user `matpaper`, its password in the
   scratchpad of the session, `matpaper-nas.env`), the folder `Familienablage` = ThixPaper's own `SampleDocuments` (15 invented letters, the catalog, two
   saved searches) with thumbnails and texts in `.thixpaper/cache` (made by a small console program over ThixPaper.Core, `~/matpaper-mobile-test/nas`).
   `MATPAPER_NAS_HOST` + `_SHARE` + `_FOLDER` + `_USER` + `_PASSWORD` = the connection `test-nas`, `MATPAPER_NAS_SHOW=1` shows it; `LiveLibraryTests`
-  (the walk, names, a saved search, the text search, both kinds of thumbnails, a file; a scan into Eingang with its sidecar, " (2)", deleted again) and
-  the tour `test5Library` (documents, the text search, a saved search, a document, QuickLook, the inbox, a scan into Eingang – it STAYS there –,
-  settings, the setup) / `test6LibraryDark`.
+  (the walk, names, a saved search, the text search, both kinds of thumbnails, a file; a scan into Eingang with its sidecar, " (2)", deleted and
+  blocked: trash, blocklist, journal) and
+  the tour `test5Library` (documents, the text search, a saved search, a document, QuickLook, the inbox, a scan into Eingang, deleted and
+  blocked by a swipe, settings, the setup) / `test6LibraryDark`.
 - MatDo's icon: MatDo's mark (`MatDo/docs/logo/matdo-mark.svg`: two checks and two lines on #d03d33), drawn at 1024 px full bleed without alpha with
   CoreGraphics on the Mac (9.12.2026). Once MatDo has an iOS icon of its own in its branding, `AppIcon.png` becomes a COPY of it – then never draw it here.
 - CI: `.github/workflows/ios.yml` (macos-15, dispatch and pull requests; GitHub's macOS runners sometimes get no machine – dispatch again).
