@@ -91,7 +91,8 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   404 = an older MatPhoto), reordered by dragging, removed by swiping, "Back to the default" sends `null`. The screenshot test `test5Inbox` needs a
   MatPhoto with step 3 and a folder waiting (the throwaway stack `~/inbox-test` on ve-docker-2, port 14832, rules set by `PUT`).
 - **Widgets** (`Widgets/`, extension `info.schmoldt.matphoto.widgets`, app group `group.info.schmoldt.matphoto`): "An diesem Tag" (`MatPhotoMemories`:
-  small/medium/large, lock screen rectangular/inline – words only, photos are one colour there), "Foto" (`MatPhotoPhoto`, an `AppIntentConfiguration`:
+  small/medium/large, lock screen circular (the number of photos)/rectangular/inline – words and numbers only: a photo is one colour there and
+  would show itself to anyone holding the iPhone), "Foto" (`MatPhotoPhoto`, an `AppIntentConfiguration`:
   `PhotoWidgetIntent` in `WidgetShared/` – by chance, favorites or an album, `AlbumEntity` from the feed – compiled into the app too, which reads the
   albums the widgets show through `WidgetCenter.getCurrentConfigurations`) and "Sicherung" (`MatPhotoBackup`: small/medium, lock screen circular/
   rectangular/inline). They read what the app leaves in the app group (`Shared/WidgetData.swift`, `Widgets/` in the container): `feed.json`
@@ -105,7 +106,13 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   (a day of large photos made a timeline archive of 13 MB, which WidgetKit refuses: the placeholder shows), each picture decoded no larger than its cell
   (`WidgetImage.load(filling:)` – more pixels than the cell are refused as well). A tap opens `matphoto://photo?connection=…&library=…&media=…` (the
   viewer over the tabs, among the photos of the timeline, once the library has the photo; another MatPhoto is shown first) or `matphoto://backup`
-  (`WidgetLink`, `CFBundleURLTypes`). Strings in `Widgets/de.lproj` (+ stringsdicts); the texts of the intent also in the app's.
+  (`WidgetLink`, `CFBundleURLTypes`). The entries and views (`PhotoEntry`, `PhotoEntryView`, `BackupEntryView` … with `forcedFamily`) are in
+  `WidgetShared/` (also in the app); `Widgets/` keeps the providers and configurations. Locked (StandBy shows the home widgets): the photos, the name of
+  an album, of a target and why the backup stopped are `.privacySensitive()`; dimmed (always-on, `isLuminanceReduced`) the second lines are white, not
+  grey (`secondaryUnlessDimmed`); on the lock screen times are short ("vor 5 Min."). `WidgetGallery` (DEBUG, `MATPHOTO_WIDGET_GALLERY=1|2|3`) draws the
+  lock screen on a light and a dark wallpaper, dimmed, tinted and locked (`.redacted(reason: .privacy)`) with the real feed – the one colour of the lock
+  screen and the tint only roughly. Strings in `Widgets/de.lproj` (+ stringsdicts) and, as the views are in the app too, in the app's; the header of
+  the widget is "Photo backup" (Fotosicherung: "Backup" is the tab, Sichern).
 - `ShareExtension`: uploads in the foreground with progress (no background session) into a MatPhoto chosen among the connections; album remembered.
 - Views of the device backup (`DeviceBackupViews.swift`): `DeviceNameSection`, `WaitingRow` + `SortBackupSheet` (`backup/sort` → `ImportRunView`),
   `AlbumSelectionView` (albums and smart albums of Photos); the backup page shows "Waiting in MatPhoto" per MatPhoto target (`refreshDevices`).
@@ -247,8 +254,8 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
   scripts/mac.sh widget-shots` (`WidgetScreenshotTests`): the app fills the feed, the test adds the widgets through the editing of the home screen
   (`SCREENSHOT_WIDGETS=1,3,6;2,7;4,5` – the pages of the gallery per page of the home screen), sets the top one of the last page to the album
   `SCREENSHOT_ALBUM` (Gardasee), taps the small photo (the viewer must open), then light and dark (`simctl ui appearance`); `WIDGET_TESTS=shots` only
-  photographs. `MATPHOTO_KEEP=1` is needed: the widget reads the connection from the app group. `MATPHOTO_WIDGET_DAY` (DEBUG) gives the memories of
-  that day as today's (the test MatPhoto has no photo near every day). The lock screen is not photographed (no automation for its editing yet).
+  photographs, `WIDGET_TESTS=gallery` only the gallery (`test3Gallery`, pages 1–3 light and dark). `MATPHOTO_KEEP=1` is needed: the widget reads the connection from the app group. `MATPHOTO_WIDGET_DAY` (DEBUG) gives the memories of
+  that day as today's (the test MatPhoto has no photo near every day). The real lock screen is not photographed (no automation for its editing yet): the gallery stands in.
 - Test stack on ve-docker-2 (`~/matmobile-test`, throwaway): MatPhoto (port 14830, image `matphoto:mobile-test` built from the MatPhoto worktree
   `.claude/worktrees/app-api-mobile`, since 7.12. on `feature/device-backup`; its library "Beispiele" has the import folder `Imports`), Postgres for MatPhoto's tests (`matmobile-test-pg`, 15433), a Samba share (`matmobile-test-nas`, port 14445, share `Data`,
   user `matmobile`, its password in the scratchpad of the session). The sample folder of the test MatPhoto is `chmod -R a+rwX` (the container runs as uid

@@ -53,9 +53,9 @@ for (const [folder, tables] of [
   // a widget extension, and the code it shares with its app (Shared/Widget: in both tables)
   ['Widgets', ['Widgets/de.lproj/Localizable.strings', 'Widgets/de.lproj/Localizable.stringsdict']],
   ['Shared/Widget', ['Widgets/de.lproj/Localizable.strings', 'Widgets/de.lproj/Localizable.stringsdict']],
-  // the configuration of the widgets is compiled into the app too: its texts in both
-  ['WidgetShared', ['Widgets/de.lproj/Localizable.strings']],
-  ['WidgetShared', ['Resources/de.lproj/Localizable.strings']],
+  // the configuration and the views of the widgets are compiled into the app too: their texts in both
+  ['WidgetShared', ['Widgets/de.lproj/Localizable.strings', 'Widgets/de.lproj/Localizable.stringsdict']],
+  ['WidgetShared', ['Resources/de.lproj/Localizable.strings', 'Resources/de.lproj/Localizable.stringsdict']],
 ]) {
   if (!existsSync(join(root, folder))) continue;
   const keys = [...tables.map((t) => [...keysOf(join(root, t))]).flat()];

@@ -155,6 +155,13 @@ case "${1:-test}" in
     done
     export TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/screenshots"
     status=0
+    # WIDGET_TESTS=gallery: only the lock screen, StandBy and the tint drawn by the app's gallery (the home screen stays as it is)
+    if [ "${WIDGET_TESTS:-add}" = gallery ]; then
+      xcode -scheme MatPhotoScreenshots -destination "id=$udid" -resultBundlePath build/widgets-gallery.xcresult \
+        -only-testing:MatPhotoUITests/WidgetScreenshotTests/test3Gallery test || status=1
+      ls build/screenshots
+      exit $status
+    fi
     if [ "${WIDGET_TESTS:-add}" = add ]; then
       xcrun simctl ui "$udid" appearance light
       xcode -scheme MatPhotoScreenshots -destination "id=$udid" -resultBundlePath build/widgets-add.xcresult \
