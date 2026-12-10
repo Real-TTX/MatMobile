@@ -196,5 +196,22 @@ async function seed(token) {
     }
     await api(`documents/${sample.id}`, json('PATCH', { title: sample.title, date: sample.date, review: 'reviewed' }));
   }
+
+  // MatPaper's tasks for the tab Aufgaben (an administrator): a folder rule that runs (its folder is empty), a mailbox rule switched off (an
+  // invented server: its run fails – the history shows a failure), a backup; each run once for the history
+  const me = await api('me');
+  if (me.features?.includes('tasks') && (await api('tasks/imports')).length === 0) {
+    const folder = await api('tasks/imports', json('POST', { name: 'Scanner Flur', type: 'filesystem', enabled: true, cron: '*/15 * * * *',
+      filesystem: { sourcePath: '/data/scanner', pattern: '*.pdf', recursive: false, postAction: 'none' } }));
+    const mail = await api('tasks/imports', json('POST', { name: 'Rechnungen Postfach', type: 'imap', enabled: false, cron: '0 8 * * *',
+      mail: { host: 'imap.example.com', port: 993, useSsl: true, username: 'rechnungen@example.com', password: 'invented', folder: 'INBOX',
+              fromFilter: 'rechnung@, billing@', postAction: 'none' } }));
+    const backup = await api('tasks/exports', json('POST', { name: 'Nachts sichern', type: 'backup', enabled: true, cron: '0 3 * * *',
+      backup: { targetPath: '/data/backup', includeConfig: true, includeDocuments: false, retention: 3 } }));
+    await api(`tasks/imports/${folder.id}/run`, { method: 'POST' });
+    await api(`tasks/imports/${mail.id}/run`, { method: 'POST' });
+    await api(`tasks/exports/${backup.id}/run`, { method: 'POST' });
+    console.error('tasks: two import rules, a backup');
+  }
   console.error('seeded');
 }

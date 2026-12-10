@@ -303,15 +303,36 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   makes open lists load again; `createNames` loads the names again. `DocumentQuery`: the list of a filter page by page (50, more on scrolling);
   offline the kept newest filtered on the device (`filtered`). `FileCache`: opened files in Caches/Files/<connection>/<id>-<hash of contentHash>/<file
   name> (≤ 400 MB, oldest opened go first) – an opened document opens again offline; `Thumbnails` (WebP of `/thumbnail`, memory + Caches).
-- **Views** (`App/Views`): tabs Dokumente · Eingang · Scannen · Einstellungen. `DocumentsView` (search always shown – text, title, a number is an
+- **Views** (`App/Views`): tabs Dokumente · Eingang · Scannen · Aufgaben (only an administrator of a MatPaper with `tasks`) · Einstellungen. `DocumentsView` (search always shown – text, title, a number is an
   archive number –, `FilterSheet` with `NamePicker`s, `ActiveFilters` chips, sort menu; documents still in the inbox are marked "Im Eingang" as in
-  the web), `DocumentView` (the first page, a tap = QuickLook (`quickLookPreview`, PDF pages, search, markup); inbox: MatPaper's suggestions as
+  the web – not in the inbox's own rows, `DocumentRow(marksInbox:)`), `DocumentView` (the first page, a tap = QuickLook (`quickLookPreview`, PDF pages, search, markup); inbox: MatPaper's suggestions as
   buttons, "Prüfen und übernehmen", Ignorieren; filing, invoice, details, `RecognizedTextView`; Bearbeiten; "…": share the original (`ActivityView`),
   a public link for 30 days, analyse again (empty fields / everything), delete (bin, or delete and block)), `FilingEditor` (`FilingDraft.change` =
   the changed fields only; new correspondents and tags by name with `createNames`, types only for an administrator, projects never; the archive
   number with "Nächste freie"; confirming picks the storage location), `InboxView` (Wartet | Ignoriert; swipe right = confirm into the location it is
   meant for, left = ignore / delete – a red button without the destructive role, the question first), `ScanView`, `SettingsView` (MatKit's
   `MatAppHeader` at the very top: logo, "MatPaper", the version – never a server or its address), `ConnectionView`, `WelcomeView`.
+- **Searching by names** (`App/Views/NameSearch.swift`, user 10.12.2026 "Wo kann man nach Tags gut suchen?"; MatPaper and a NAS library alike):
+  `NameSuggestions` – the tags, correspondents, types and projects whose name contains what is typed, as chips ABOVE the results (iOS's
+  `searchSuggestions` would hide the results of the text): a tap makes it a filter and empties the field; `BrowseBar` above the list while nothing is
+  searched – Schlagwörter · Korrespondenten · Dokumenttypen · Projekte (`NameBrowser`: every name with its colour and number of documents, by number
+  or name, searchable) and the twelve most used tags one tap each; on a document's page `FilingLinks`: its correspondent, type, project and every tag
+  open the documents that have it (`DocumentResultsView` with a `DocumentQuery` of its own, `LibraryResultsView`). `DocumentFilter.add`/`only`.
+- **The review of the inbox** (`App/Views/InboxReview.swift`, user 10.12.2026 "Wenn man eins abhakt, sollte das nächste kommen"): a document
+  waiting opens `InboxReviewView` (also "Einzeln durchgehen" at the top right of the inbox): `DocumentView(flow: InboxFlow)` – the first page larger
+  (470 pt; 420 outside the review; the rows' thumbnails 56 × 76), "2 von 7" and up/down in the bar at the top, the tab bar hidden, the decisions in the
+  bar at the bottom: Löschen und sperren (or Löschen), Ignorieren, Bearbeiten (the confirm editor), **Übernehmen** at once (into the location it is meant
+  for). Ignorieren only where MatPaper allows it: `PaperDocument.isStaged` (MatPaper `feature/api-staged`: a file still in the staging area – an upload, a scan, an import – is confirmed or deleted, never ignored; nil from an older MatPaper = offered as before, its 409 shown) → `mayBeIgnored`, also for the swipe. Every decision shows the next document (the one that moved up into its place; `PaperStore.take` keeps a document changed in the inbox at its
+  place) with a line for 4 s – ignoring and deleting into the bin can be undone (back at its place: `moveInInbox`); the last one leads to "Alles
+  erledigt". A haptic per decision.
+- **MatPaper's tasks** (`App/Tasks/PaperTasks.swift`, `App/Views/TasksView.swift`; MatPaper docs/API.md "Import, export and connections", as ThixPaper's
+  page Aufgaben › In MatPaper): the tab Aufgaben with Import (groups with their rules, single rules), Export, Verlauf (all/failed/running, pages of 50).
+  A row: kind, schedule in words (`CronText` = ThixPaper's `DescribeCron`), next run, how the last run went; swipe right = Jetzt ausführen / Stoppen
+  (`runs/cancel`), left = aus/ein (`PATCH enabled`). A rule's page: on/off, run/stop, schedule, source, target, the dry run (`preview`, window 500),
+  Neu beginnen (asks), its latest runs (→ the log, a running one stops), what it brought in (→ the document). A group: its rules in order, its source
+  and target. An export: backup or the filters and the target. Everything asked again every 3 s while something waits or runs. Making and changing
+  rules, mailboxes, shares and passwords stays in MatPaper's browser ("In MatPaper bearbeiten" opens `System/ImportTasks` …). The phone never
+  shows a password (MatPaper sends none).
 - **Scan and upload** (user 10.12.2026: "schneller, live Dokumenterkennung und Ausschnitt erkennen – später anpassen"): MatPaper's own scanner
   (`App/Scan`, no VisionKit camera). `ScanCamera`: AVFoundation (`.photo`, a video output for the analysis, a photo output for the pages, the torch);
   about eight frames a second go through `DocumentDetector` (Vision's `VNDetectDocumentSegmentationRequest`, else `VNDetectRectanglesRequest` – the
@@ -442,16 +463,16 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   (`SIM_UDID=80F3215E-BAFD-467A-94C4-C607965674FD`), a worktree builds in `MAC_DIR=Development/MatMobile-<name>`. The throwaway test MatPaper: ve-docker-2
   `~/matpaper-mobile-test` (`docker compose`, image `ghcr.io/real-ttx/matpaper:latest`, http://10.10.238.204:14840, invented letters only);
   `node scripts/matpaper-test-token.mjs http://10.10.238.204:14840 --seed` sets it up (admin@example.com / Start12345, a storage location "Archiv",
-  eleven drawn letters – eight filed, three in the inbox) and prints the key of a device sign-in – keep it in the scratchpad, never print or commit it.
+  eleven drawn letters – eight filed, three in the inbox – and, for an administrator with `tasks`, two import rules ("Scanner Flur" on `/data/scanner`, "Rechnungen Postfach" switched off on an invented server) and the backup "Nachts sichern", each run once) and prints the key of a device sign-in – keep it in the scratchpad, never print or commit it.
   DEBUG hooks (`Shared/Account.swift`, `App/Scanner.swift`): `MATPAPER_SERVER` + `MATPAPER_TOKEN` = the connection `test-matpaper` (`MATPAPER_KEEP=1`
   saves it for the extensions), `MATPAPER_RESET=1` (nothing connected; a sign-in kept in memory), `MATPAPER_APPEARANCE=dark|light`,
   `MATPAPER_FAKE_CAMERA=1` (the simulated camera of the scanner), `MATPAPER_FAKE_SCAN=1` (Scan gives two drawn pages without the camera), `MATPAPER_NO_BROWSER=1` (the sign-in opens no page),
   `MATPAPER_WIDGET_GALLERY=1`. `test` hands them to the unit tests: `LiveMatPaperTests` (the store, search, thumbnail, file; a scan uploaded, filed with
   new names, changed, into the bin, back, away; ignore and back) – skipped without. The tour (`UITests/ScreenshotTests.swift`): `test1SignIn` (welcome,
   address, code – the test allows it on the test MatPaper as the test account, then the documents), `test2Tour` (documents, search, filter, a
-  document, QuickLook, the editor, the inbox and a document of it, the tab Scannen → the scanner takes two sheets by itself → the upload sheet
-  with the title read → the page editor and its preview → upload → the queue → the confirm editor → a swipe "Löschen und sperren" → the question →
-  gone: it WRITES – a blocked scan stays on the test MatPaper's blocklist), `test3TourDark` (the same without writing), `test4Widgets` (the gallery light and dark). Screenshots in `docs/images/matpaper/` (none that shows the address of a server: the sign-in code and the settings stay out of the docs).
+  document, QuickLook, the editor, a tag found by typing (11b, 11c) and by browsing (12a), the inbox and its review (21: "1 von 3", down to the next), the tab Scannen → the scanner takes two sheets by itself → the upload sheet
+  with the title read → the page editor and its preview → upload → the queue → the confirm editor → a swipe "Löschen und sperren" → the question (cancelled) → the review of the scan: no Ignorieren (it is staged), Löschen und sperren in the bar → the next document with its line (22) →
+  gone: it WRITES – a blocked scan stays on the test MatPaper's blocklist), then the tab Aufgaben (70 rules, 71 a rule – run now when writing –, 72 the history, 73 a log, 74 the exports); `test3TourDark` (the same without writing), `test4Widgets` (the gallery light and dark). Screenshots in `docs/images/matpaper/` (none that shows the address of a server: the sign-in code and the settings stay out of the docs).
   The test NAS: Samba `matpaper-test-nas` on ve-docker-2 (`dockurr/samba`, 10.10.238.204:14446, share `Ablage`, user `matpaper`, its password in the
   scratchpad of the session, `matpaper-nas.env`), the folder `Familienablage` = ThixPaper's own `SampleDocuments` (15 invented letters, the catalog, two
   saved searches) with thumbnails and texts in `.thixpaper/cache` (made by a small console program over ThixPaper.Core, `~/matpaper-mobile-test/nas`).
