@@ -110,7 +110,7 @@ private struct IDBox: Identifiable {
     let id: String
 }
 
-/// The lists of the person (ThixCloud, MatDo servers): only with two or more.
+/// The lists of the person (this iPhone, ThixCloud, MatDo servers): only with two or more.
 struct ListSwitcher: View {
     @Environment(AppModel.self) private var model
 
@@ -130,7 +130,7 @@ struct ListSwitcher: View {
                 }
             } label: {
                 HStack(spacing: 4) {
-                    Image(systemName: current.isCloud ? "icloud" : "server.rack")
+                    Image(systemName: current.connection.kind.symbol)
                     Text(current.connection.name)
                         .lineLimit(1)
                     Image(systemName: "chevron.down")

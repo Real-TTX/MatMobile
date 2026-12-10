@@ -88,7 +88,7 @@ final class AppModel {
         connections = Connections.all()
         for connection in connections where stores[connection.id]?.connection != connection {
             stores[connection.id]?.stopLive()
-            let store = ListStore(connection: connection)
+            let store = ListStore(connection: connection, folder: ListStore.folder(for: connection.kind))
             store.onChange = { Reminders.shared.scheduleSoon() }
             stores[connection.id] = store
         }
@@ -135,6 +135,55 @@ final class AppModel {
         show(connection.id)
         Task { await stores[connection.id]?.sync() }
         return connection
+    }
+
+    /// A new list on this iPhone (no account): made with its inbox and shown.
+    @discardableResult
+    func startLocal(name: String) -> Connection {
+        let connection = Connection.local(name: name)
+        Connections.put(connection)
+        reload()
+        show(connection.id)
+        return connection
+    }
+
+    /// A name for a new list on this iPhone: "My iPhone", then "My iPhone 2" …
+    var suggestedLocalName: String {
+        let base = String(localized: "My iPhone")
+        var name = base
+        var number = 2
+        while connections.contains(where: { $0.name == name }) {
+            name = "\(base) \(number)"
+            number += 1
+        }
+
+        return name
+    }
+
+    /// Moves a list on this iPhone into a ThixCloud list: the cloud is read first (its inbox, its projects), every record is taken over and saved, then the
+    /// list on this iPhone is deleted and the cloud list shown; the sync pushes it. Throws when the cloud cannot be read (nothing changed then).
+    @discardableResult
+    func move(_ local: Connection, into cloud: Connection) async throws -> Int {
+        guard local.isLocal, cloud.kind == .matcloud, let source = stores[local.id], let target = stores[cloud.id] else {
+            throw MoveError.notPossible
+        }
+
+        await target.sync()
+        guard target.state == .ok, target.data.inbox != nil else {
+            throw MoveError.cloudUnreachable
+        }
+
+        let count = target.adopt(source.data)
+        await target.flush()
+        remove(local)
+        show(cloud.id)
+        await target.sync()
+        return count
+    }
+
+    enum MoveError: Error {
+        case notPossible
+        case cloudUnreachable
     }
 
     func rename(_ connection: Connection, to name: String) {

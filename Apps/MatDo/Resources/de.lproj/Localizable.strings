@@ -152,7 +152,7 @@
 "last" = "letzten";
 
 /* Anmelden */
-"Your tasks on every device – in ThixCloud or on your own MatDo." = "Deine Aufgaben auf jedem Gerät – in der ThixCloud oder auf deinem eigenen MatDo.";
+"Your tasks – on this iPhone, in ThixCloud or on your own MatDo." = "Deine Aufgaben – auf diesem iPhone, in der ThixCloud oder auf deinem eigenen MatDo.";
 "ThixCloud" = "ThixCloud";
 "The cloud of the Thix apps: your tasks on the iPhone and with ThixDo on your computers." = "Die Cloud der Thix-Apps: deine Aufgaben auf dem iPhone und mit ThixDo auf deinen Computern.";
 "MatDo server" = "MatDo-Server";
@@ -190,7 +190,7 @@
 "Lists" = "Listen";
 "Add a ThixCloud list" = "ThixCloud-Liste hinzufügen";
 "Connect a MatDo" = "MatDo verbinden";
-"A ThixCloud list is the same on the iPhone and with ThixDo on your computers; a MatDo list is the one of your server, with its teams." = "Eine ThixCloud-Liste ist auf dem iPhone und mit ThixDo auf deinen Computern dieselbe; eine MatDo-Liste ist die deines Servers, mit seinen Teams.";
+"A list on this iPhone needs no account and stays here; a ThixCloud list is the same on the iPhone and with ThixDo on your computers; a MatDo list is the one of your server, with its teams." = "Eine Liste auf diesem iPhone braucht kein Konto und bleibt hier; eine ThixCloud-Liste ist auf dem iPhone und mit ThixDo auf deinen Computern dieselbe; eine MatDo-Liste ist die deines Servers, mit seinen Teams.";
 "Notifications" = "Mitteilungen";
 "Reminders at the time of a task" = "Erinnerungen zur Uhrzeit einer Aufgabe";
 "Number on the app icon" = "Zahl am App-Symbol";
@@ -219,3 +219,26 @@
 "Remove “%@” from this iPhone?" = "„%@“ von diesem iPhone entfernen?";
 "Remove" = "Entfernen";
 "Mark done" = "Erledigt";
+
+/* Lists on this iPhone */
+"On this iPhone" = "Auf diesem iPhone";
+"My iPhone" = "Mein iPhone";
+"Start on this iPhone" = "Auf diesem iPhone loslegen";
+"No account: your tasks stay on this iPhone. Later you can connect ThixCloud or a MatDo – and move the list into ThixCloud." = "Ohne Konto: Deine Aufgaben bleiben auf diesem iPhone. Später kannst du die ThixCloud oder ein MatDo verbinden – und die Liste in die ThixCloud übertragen.";
+"Add a list on this iPhone" = "Liste auf diesem iPhone hinzufügen";
+"New list on this iPhone" = "Neue Liste auf diesem iPhone";
+"Its tasks stay on this iPhone; no account needed." = "Ihre Aufgaben bleiben auf diesem iPhone; kein Konto nötig.";
+"Stored" = "Gespeichert";
+"This list has no account and is not synced: its tasks are only on this iPhone (and in its backup)." = "Diese Liste hat kein Konto und wird nicht synchronisiert: Ihre Aufgaben sind nur auf diesem iPhone (und in seinem Backup).";
+"Add a ThixCloud list first (Settings › Lists); then this list can move into it." = "Füge zuerst eine ThixCloud-Liste hinzu (Einstellungen › Listen); dann kann diese Liste dorthin umziehen.";
+"Move into “%@”" = "In „%@“ übertragen";
+"Moves every task, project and label into the ThixCloud list (projects and labels of the same name are joined); then this list is deleted from the iPhone." = "Überträgt alle Aufgaben, Projekte und Labels in die ThixCloud-Liste (Projekte und Labels mit gleichem Namen werden zusammengeführt); danach wird diese Liste vom iPhone gelöscht.";
+"Delete list" = "Liste löschen";
+"Deletes the list and its tasks from this iPhone. This cannot be undone." = "Löscht die Liste und ihre Aufgaben von diesem iPhone. Das lässt sich nicht rückgängig machen.";
+"Delete “%@” and its tasks?" = "„%@“ und ihre Aufgaben löschen?";
+"This cannot be undone." = "Das lässt sich nicht rückgängig machen.";
+"Move into “%@”?" = "In „%@“ übertragen?";
+"Move" = "Übertragen";
+"They go into ThixCloud; this list is deleted from the iPhone afterwards." = "Sie kommen in die ThixCloud; diese Liste wird danach vom iPhone gelöscht.";
+"Not moved" = "Nicht übertragen";
+"ThixCloud could not be reached. Nothing was changed – please try again with a network." = "Die ThixCloud war nicht erreichbar. Es wurde nichts geändert – bitte versuch es mit Netz noch einmal.";

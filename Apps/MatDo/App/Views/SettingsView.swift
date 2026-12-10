@@ -12,6 +12,8 @@ struct SettingsView: View {
     @State private var badge = Reminders.badge
     @State private var deviceName = Connections.deviceName
     @State private var denied = false
+    @State private var naming = false
+    @State private var newName = ""
 
     var body: some View {
         NavigationStack {
@@ -19,13 +21,24 @@ struct SettingsView: View {
                 Section {
                     ForEach(model.connections) { connection in
                         NavigationLink {
-                            ConnectionView(connection: connection)
+                            if connection.isLocal {
+                                LocalListView(connection: connection)
+                            } else {
+                                ConnectionView(connection: connection)
+                            }
                         } label: {
                             ConnectionRow(connection: connection, store: model.stores[connection.id], shown: connection.id == model.currentID && model.connections.count > 1)
                         }
                         .accessibilityIdentifier("connection")
                     }
 
+                    Button {
+                        newName = model.suggestedLocalName
+                        naming = true
+                    } label: {
+                        Label("Add a list on this iPhone", systemImage: "plus")
+                    }
+                    .accessibilityIdentifier("addLocal")
                     Button {
                         adding = .matcloud
                     } label: {
@@ -41,7 +54,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Lists")
                 } footer: {
-                    Text("A ThixCloud list is the same on the iPhone and with ThixDo on your computers; a MatDo list is the one of your server, with its teams.")
+                    Text("A list on this iPhone needs no account and stays here; a ThixCloud list is the same on the iPhone and with ThixDo on your computers; a MatDo list is the one of your server, with its teams.")
                 }
 
                 Section {
@@ -120,6 +133,19 @@ struct SettingsView: View {
             .sheet(item: Binding(get: { adding.map(AddKind.init) }, set: { adding = $0?.kind })) { item in
                 SignInView(kind: item.kind, server: nil) { adding = nil }
             }
+            .alert(String(localized: "New list on this iPhone"), isPresented: $naming) {
+                TextField("Name", text: $newName)
+                    .accessibilityIdentifier("localName")
+                Button("Add") {
+                    let name = newName.trimmingCharacters(in: .whitespaces)
+                    model.startLocal(name: name.isEmpty ? model.suggestedLocalName : name)
+                    dismiss()
+                }
+                .accessibilityIdentifier("addLocalConfirm")
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Its tasks stay on this iPhone; no account needed.")
+            }
             .task {
                 let settings = await UNUserNotificationCenter.current().notificationSettings()
                 denied = settings.authorizationStatus == .denied && (reminders || badge)
@@ -151,12 +177,12 @@ struct ConnectionRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: connection.kind == .matcloud ? "icloud" : "server.rack")
+            Image(systemName: connection.kind.symbol)
                 .foregroundStyle(MatTheme.doRedText)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(connection.name)
-                Text(connection.kind == .matcloud ? "ThixCloud · \(connection.detail)" : "MatDo · \(connection.detail)")
+                Text(connection.kind == .matcloud ? "ThixCloud · \(connection.detail)" : connection.isLocal ? connection.detail : "MatDo · \(connection.detail)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -241,6 +267,126 @@ struct ConnectionView: View {
             Button("Remove", role: .destructive) {
                 model.remove(connection)
                 dismiss()
+            }
+        }
+    }
+
+    private func save() {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        if !trimmed.isEmpty, trimmed != connection.name, model.connections.contains(where: { $0.id == connection.id }) {
+            model.rename(connection, to: trimmed)
+        }
+    }
+}
+
+/// A list on this iPhone: its name, what it holds, moving it into a ThixCloud list, deleting it (its tasks with it).
+struct LocalListView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let connection: Connection
+    @State private var name = ""
+    @State private var confirmDelete = false
+    @State private var moveTarget: Connection?
+    @State private var confirmMove = false
+    @State private var moving = false
+    @State private var failure: String?
+
+    var body: some View {
+        let store = model.stores[connection.id]
+        let open = store?.index.open.count ?? 0
+        let clouds = model.connections.filter { $0.kind == .matcloud }
+        Form {
+            Section {
+                TextField("Name", text: $name)
+                    .onSubmit { save() }
+                    .accessibilityIdentifier("listName")
+                LabeledContent("Stored", value: String(localized: "On this iPhone"))
+                LabeledContent("Tasks", value: "\(open)")
+                LabeledContent("Projects", value: "\(max((store?.index.projects.count ?? 1) - 1, 0))")
+                if model.currentID != connection.id {
+                    Button("Show this list") {
+                        model.show(connection.id)
+                    }
+                }
+            } footer: {
+                Text("This list has no account and is not synced: its tasks are only on this iPhone (and in its backup).")
+            }
+
+            Section {
+                if clouds.isEmpty {
+                    Text("Add a ThixCloud list first (Settings › Lists); then this list can move into it.")
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(clouds) { cloud in
+                        Button {
+                            moveTarget = cloud
+                            confirmMove = true
+                        } label: {
+                            HStack {
+                                Label(String(localized: "Move into “\(cloud.name)”"), systemImage: "icloud.and.arrow.up")
+                                Spacer()
+                                if moving && moveTarget?.id == cloud.id { ProgressView() }
+                            }
+                        }
+                        .disabled(moving)
+                    }
+                }
+            } header: {
+                Text("ThixCloud")
+            } footer: {
+                Text("Moves every task, project and label into the ThixCloud list (projects and labels of the same name are joined); then this list is deleted from the iPhone.")
+            }
+
+            Section {
+                Button("Delete list", role: .destructive) {
+                    confirmDelete = true
+                }
+                .accessibilityIdentifier("deleteList")
+            } footer: {
+                Text("Deletes the list and its tasks from this iPhone. This cannot be undone.")
+            }
+        }
+        .navigationTitle(connection.name)
+        .onAppear { name = connection.name }
+        .onDisappear { save() }
+        .confirmationDialog(String(localized: "Delete “\(connection.name)” and its tasks?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete list", role: .destructive) {
+                model.remove(connection)
+                dismiss()
+            }
+        } message: {
+            Text("\(open) tasks") + Text(verbatim: " · ") + Text("This cannot be undone.")
+        }
+        .confirmationDialog(String(localized: "Move into “\(moveTarget?.name ?? "")”?"),
+                            isPresented: $confirmMove,
+                            titleVisibility: .visible) {
+            Button("Move") {
+                guard let target = moveTarget else { return }
+                move(into: target)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("\(open) tasks") + Text(verbatim: " · ") + Text("They go into ThixCloud; this list is deleted from the iPhone afterwards.")
+        }
+        .alert(String(localized: "Not moved"), isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK", role: .cancel) { failure = nil }
+        } message: {
+            Text(failure ?? "")
+        }
+    }
+
+    private func move(into target: Connection) {
+        moving = true
+        Task {
+            defer {
+                moving = false
+                moveTarget = nil
+            }
+            do {
+                try await model.move(connection, into: target)
+                dismiss()
+            } catch {
+                failure = String(localized: "ThixCloud could not be reached. Nothing was changed – please try again with a network.")
             }
         }
     }

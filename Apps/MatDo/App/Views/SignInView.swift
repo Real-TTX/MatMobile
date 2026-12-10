@@ -2,8 +2,9 @@ import MatKit
 import SafariServices
 import SwiftUI
 
-/// The first start: where the tasks live – ThixCloud or a MatDo server.
+/// The first start: where the tasks live – on this iPhone (one tap, no account), in ThixCloud or on a MatDo server.
 struct WelcomeView: View {
+    @Environment(AppModel.self) private var model
     @State private var kind: Connection.Kind?
 
     var body: some View {
@@ -16,7 +17,7 @@ struct WelcomeView: View {
                             .foregroundStyle(MatTheme.doRedText)
                         Text(verbatim: "MatDo")
                             .font(.largeTitle.bold())
-                        Text("Your tasks on every device – in ThixCloud or on your own MatDo.")
+                        Text("Your tasks – on this iPhone, in ThixCloud or on your own MatDo.")
                             .font(.callout)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -25,6 +26,21 @@ struct WelcomeView: View {
                     .padding(.vertical, 8)
                 }
                 .listRowBackground(Color.clear)
+
+                Section {
+                    Button {
+                        model.startLocal(name: model.suggestedLocalName)
+                    } label: {
+                        Label("Start on this iPhone", systemImage: "iphone")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .listRowBackground(MatTheme.doRed)
+                    .accessibilityIdentifier("startLocal")
+                } footer: {
+                    Text("No account: your tasks stay on this iPhone. Later you can connect ThixCloud or a MatDo – and move the list into ThixCloud.")
+                }
 
                 Section {
                     Button {

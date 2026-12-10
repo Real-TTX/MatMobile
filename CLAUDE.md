@@ -99,7 +99,7 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
 `matdo-ios` (MatDo names it "MatDo für iPhone" and still accepts the old `thixdo-ios`). User agent `MatDo/<version> (ios)`. No extension.
 
 - **Connections** (`Shared/Account.swift`): kind `matcloud` (one list per cloud account; the address defaults to https://cloud.thixapps.de and may be another
-  cloud) or `matdo` (a server). Name, address and account in the app group's defaults; the token in the keychain (`token.<id>`, the app group as access
+  cloud), `matdo` (a server) or `local` ("Auf diesem iPhone": no account, no token, no address, no network; several allowed). Name, address and account in the app group's defaults; the token in the keychain (`token.<id>`, the app group as access
   group); never a secret in anything that syncs. `Connections.deviceName` (Settings › This device) is `updatedBy` of what this iPhone saves.
 - **Records** (`Shared/Model`): `DoProject`, `DoLabel`, `DoTask`, `DoSettings` keep the JSON they came as (`fields: [String: JSONValue]`) and read it
   through typed properties – a newer client's fields survive; `formatVersion` above 1 = shown, not changed. `LocalDate`/`LocalTime` are the floating days and
@@ -113,6 +113,15 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
   share a name in .NET (`bang`, `wdows`, `mday` …) names of their own for ICU and reads them back as one; positions are UTF-16 offsets as in C#.
   `Tests/QuickAddParserTests.swift` carries MatDo's `QuickAddParserTests` and `RecurrenceTests` with the same expected results (Monday 19 Oct 2026, 10:00).
   `RecurrenceText` = MatDo's `Recurrence.Describe` (its texts `Recurrence.*` as keys), `DayText` the dates in words.
+- **Lists on this iPhone** (kind `local`): the first start offers "Auf diesem iPhone loslegen" first (`WelcomeView`, one tap = `AppModel.startLocal`,
+  named "Mein iPhone", Heute opens); Settings › Lists adds more ("Liste auf diesem iPhone hinzufügen", a name), `LocalListView` renames, deletes (asks;
+  the file goes with it) and moves the list into a ThixCloud list (`AppModel.move`: the cloud is synced first – unreachable = nothing changes –, then
+  `ListStore.adopt` takes every record over: the inbox is `inbox` in both, projects, sections and labels of the same name are joined, the rest keeps its
+  GUID; the cloud's settings stay; saved, then the local list is deleted and the cloud pushes). The store of a local list is the ThixCloud store
+  without the sync: `keepsRecords` (cloud and local) changes the records themselves, `dirty()` marks nothing for a local list, `sync()` only says `.ok`,
+  no live loop; its basics (inbox `inbox`, MatDo's keywords) are made when the store is created. Its snapshot (the same `ListSnapshot`, the records of
+  FORMAT.md) lies in the app group: `Library/Application Support/Lists/<id>.json` (`ListStore.localFolder`; the app's own folder without an app group).
+  Writes are chained (`writing`), `flush()` waits for them, `forget()` deletes the file and stops every later write.
 - **Store** (`Shared/Sync/ListStore.swift`, one per connection, all of them loaded): a snapshot in Application Support/Lists/<id>.json (`ListSnapshot`:
   the records; MatDo: cursor, queue, `idMap`, `me`; ThixCloud: `latest`, `bases`, `dirty`). Every change is made locally at once (it works offline) and then
   synced. **MatDo**: the queue of calls (`PendingOp`: method, path, body) replayed in order before the feed is read – a record made here has the id
@@ -181,12 +190,14 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
   today – the screenshots); `MATDO_SERVER` + `MATDO_TOKEN` = the connection `test-matdo` (the token of a device sign-in of a test MatDo:
   `node scripts/test-token.mjs <MatDo> matdo-ios "<device name>"` in the MatDo repository – it signs in as `admin@example.com` / `Start12345`; never print
   or commit the token, keep it in the scratchpad); `MATDO_CLOUD_SERVER` + `MATDO_CLOUD_TOKEN` a test cloud; `MATDO_SHOW=<id>` shows that list;
-  `MATDO_RESET=1` starts as if nothing were connected; `MATDO_KEEP=1` (`run` sets it) keeps them; `MATDO_APPEARANCE=dark|light`; `MATDO_NO_ASK=1` asks
+  `MATDO_RESET=1` starts as if nothing were connected (what is added then is kept only in memory: the first start every run); `MATDO_KEEP=1` (`run` sets it) keeps them; `MATDO_APPEARANCE=dark|light`; `MATDO_NO_ASK=1` asks
   no permission for notifications (the screenshots). `test` hands the `MATDO_*` to the unit tests: `LiveMatDoTests` then runs a quick add, change, comment,
   check-off, reopen and delete against the test MatDo (skipped without). The unit tests talk to `FakeCloud` and `FakeMatDo` (`Tests/FakeMatDo.swift`) through
   `FakeServerProtocol` (offline, a lost answer, a push that loses, a revoked token). The tour (`UITests/ScreenshotTests.swift`): welcome, then the demo list
-  light (`test2Tour`: Heute, quick add, Demnächst, a task, its date, the menu, Eingang, Projekte, a project, Erledigt, Suche, settings) and dark, and the test
-  MatDo (`test4MatDo`, skipped without it; it ADDS a task there each run). Test MatDo of the MatDo agent: http://10.10.238.204:14860 (9.12.2026).
+  light (`test2Tour`: Heute, quick add, Demnächst, a task, its date, the menu, Eingang, Projekte, a project, Erledigt, Suche, settings) and dark, the test
+  MatDo (`test4MatDo`, skipped without it; it ADDS a task there each run), and the first start on this iPhone (`test5Local`/`test6LocalDark`: welcome,
+  "Auf diesem iPhone loslegen", an empty Heute, two quick adds, settings, the list's page). `LocalStoreTests`: a new list, quick add, a repeating
+  check-off, a restart, deleting, the move into ThixCloud. Test MatDo of the MatDo agent: http://10.10.238.204:14860 (9.12.2026).
 - MatDo's icon: MatDo's mark (`MatDo/docs/logo/matdo-mark.svg`: two checks and two lines on #d03d33), drawn at 1024 px full bleed without alpha with
   CoreGraphics on the Mac (9.12.2026). Once MatDo has an iOS icon of its own in its branding, `AppIcon.png` becomes a COPY of it – then never draw it here.
 - CI: `.github/workflows/ios.yml` (macos-15, dispatch and pull requests; GitHub's macOS runners sometimes get no machine – dispatch again).

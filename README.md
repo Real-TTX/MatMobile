@@ -72,9 +72,9 @@ Languages: German and English (for every other language of the iPhone), chosen i
   <img src="docs/images/matdo/02-today-dark.png" width="190" alt="Heute in dark mode">
 </p>
 
-The phone app of [MatDo](https://github.com/Real-TTX/MatDo) – its sister on Windows and macOS is ThixDo. A list lives in
-**ThixCloud** (the same list as ThixDo on your computers) or on your own **MatDo** server (with its teams and its quick add); you can have both and switch
-at the top left. One line becomes a task, read as MatDo reads it – German and English, dates, times, repetitions, `#Projekt`, `/Abschnitt`, `@label`,
+The phone app of [MatDo](https://github.com/Real-TTX/MatDo) – its sister on Windows and macOS is ThixDo. A list lives **on this iPhone**
+(one tap at the first start, no account – it can move into ThixCloud later), in **ThixCloud** (the same list as ThixDo on your computers) or on your own
+**MatDo** server (with its teams and its quick add); you can have several and switch at the top left. One line becomes a task, read as MatDo reads it – German and English, dates, times, repetitions, `#Projekt`, `/Abschnitt`, `@label`,
 `p1`–`p4`, `{Frist}` and your keywords –, with what it read marked in the text. Heute, Demnächst, Eingang, Projekte with sections and sub-tasks, labels,
 filters, search and Erledigt; swipe right to complete, left for tomorrow or delete, a long press for the menu. Everything works offline and goes up when
 the network is back (nothing is made twice, nothing is overwritten silently). Reminders at the time of a task with "Erledigt" and "Morgen"; the number of
@@ -83,7 +83,7 @@ what is due on the icon if you like. The screenshots come from the UI test again
 | | |
 |---|---|
 | Bundle | `info.schmoldt.matdo`, app group `group.info.schmoldt.matdo` |
-| Sign-in | in the browser: ThixCloud app `do`, MatDo client `matdo-ios` |
+| Sign-in | none for a list on this iPhone; in the browser: ThixCloud app `do`, MatDo client `matdo-ios` |
 
 ## Building
 

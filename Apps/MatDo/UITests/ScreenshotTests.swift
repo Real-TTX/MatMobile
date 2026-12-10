@@ -12,6 +12,8 @@ final class ScreenshotTests: XCTestCase {
     private func launch(reset: Bool = false, appearance: String = "light", show: String? = nil) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(\(environment["SCREENSHOT_LANGUAGE"] ?? "de"))", "-AppleLocale", environment["SCREENSHOT_LOCALE"] ?? "de_DE"]
+        // no question of the system over the list
+        app.launchEnvironment["MATDO_NO_ASK"] = "1"
         if reset {
             app.launchEnvironment["MATDO_RESET"] = "1"
         } else {
@@ -39,6 +41,57 @@ final class ScreenshotTests: XCTestCase {
         app.buttons["chooseCloud"].tap()
         XCTAssertTrue(app.textFields["server"].waitForExistence(timeout: 5))
         shot(app, "01b-sign-in-cloud")
+    }
+
+    /// The first start without an account: one tap makes a list on this iPhone and opens Heute.
+    func test5Local() throws {
+        try localTour(appearance: "light", suffix: "")
+    }
+
+    func test6LocalDark() throws {
+        try localTour(appearance: "dark", suffix: "-dark")
+    }
+
+    private func localTour(appearance: String, suffix: String) throws {
+        let app = launch(reset: true, appearance: appearance)
+        let start = app.buttons["startLocal"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        sleep(1)
+        shot(app, "12-local-welcome" + suffix)
+        start.tap()
+        XCTAssertTrue(app.buttons["add"].firstMatch.waitForExistence(timeout: 10), "Heute opens")
+        XCTAssertTrue(app.tabBars.buttons.element(boundBy: 0).isSelected)
+        sleep(1)
+        shot(app, "13-local-today-empty" + suffix)
+
+        app.buttons["add"].firstMatch.tap()
+        let text = app.textViews["quickText"]
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        text.typeText("Blumen gießen heute um 18 Uhr jeden Tag @haus p2")
+        sleep(1)
+        app.buttons["addTask"].tap()
+        sleep(1)
+        text.tap()
+        text.typeText("Zahnarzt anrufen heute p1")
+        app.buttons["addTask"].tap()
+        sleep(1)
+        app.swipeDown(velocity: .fast)
+        if app.navigationBars.buttons.element(boundBy: 0).exists && app.textViews["quickText"].exists {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        let task = app.descendants(matching: .any).matching(identifier: "task").firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 5), "the task is on Heute")
+        sleep(1)
+        shot(app, "14-local-today" + suffix)
+
+        app.buttons["settings"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["closeSettings"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot(app, "15-local-settings" + suffix)
+        app.buttons["connection"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["deleteList"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot(app, "16-local-list" + suffix)
     }
 
     func test2Tour() throws {

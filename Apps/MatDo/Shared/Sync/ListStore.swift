@@ -78,10 +78,11 @@ struct ListIndex: Sendable {
     }
 }
 
-/// One list of tasks – a ThixCloud list or a MatDo – kept on the device and in sync: every change is made here at once (it works offline) and goes to
-/// the server by the sync. **MatDo**: the change feed (`changes?since=`, a full one replaces everything), the offline queue of calls replayed in order,
-/// `events` while the app is in front. **ThixCloud**: the items of app `do` (changes, the long poll while in front, push); a push that lost is merged per
-/// field against its base and pushed again; check-offs follow MatDo's rules (`ListData`). A 401 signs the list out with a message.
+/// One list of tasks – a ThixCloud list, a MatDo or a list on this iPhone – kept on the device and in sync: every change is made here at once (it works
+/// offline) and goes to the server by the sync. **MatDo**: the change feed (`changes?since=`, a full one replaces everything), the offline queue of calls
+/// replayed in order, `events` while the app is in front. **ThixCloud**: the items of app `do` (changes, the long poll while in front, push); a push that
+/// lost is merged per field against its base and pushed again; check-offs follow MatDo's rules (`ListData`). A 401 signs the list out with a message.
+/// **This iPhone** (`local`): a ThixCloud list without the sync – the same records, changed by the same code (`keepsRecords`), nothing to push.
 @MainActor
 @Observable
 final class ListStore {
@@ -106,11 +107,19 @@ final class ListStore {
     @ObservationIgnored private var syncTask: Task<Void, Never>?
     @ObservationIgnored private var syncAgain = false
     @ObservationIgnored private var liveTask: Task<Void, Never>?
+    /// The last write of the snapshot: the next one waits for it (the order on disk is the order of the changes), `flush` too.
+    @ObservationIgnored private var writing: Task<Void, Never>?
+    /// The list was removed: nothing is written any more.
+    @ObservationIgnored private var forgotten = false
     /// Called after every change of the data (notifications, the badge).
     @ObservationIgnored var onChange: (() -> Void)?
     @ObservationIgnored var tokenProvider: () -> String?
 
     var isCloud: Bool { connection.kind == .matcloud }
+    var isMatDo: Bool { connection.kind == .matdo }
+    var isLocal: Bool { connection.kind == .local }
+    /// The records themselves are what changes (ThixCloud, this iPhone: FORMAT.md); a MatDo list sends calls instead.
+    var keepsRecords: Bool { connection.kind != .matdo }
     var device: String { Connections.deviceName }
     var person: String { me?.name ?? connection.accountName ?? device }
 
@@ -129,32 +138,64 @@ final class ListStore {
             snapshot = stored
         }
 
+        if isLocal && (snapshot.data.projects[DoProject.inboxID] == nil || snapshot.data.settings == nil) {
+            // a new list on this iPhone: its inbox `inbox` and MatDo's keywords at once (a cloud list waits for the cloud)
+            ensureBasics()
+            save()
+        }
+
         publish()
     }
 
+    /// Where the snapshots of the synced lists are kept (the app's Application Support).
     nonisolated static var defaultFolder: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Lists")
     }
 
-    /// Forgets what is kept of the list (the connection was removed).
+    /// Where the lists on this iPhone are kept: Application Support in the app group (their one copy; shared with the widgets).
+    nonisolated static var localFolder: URL {
+        AppGroup.applicationSupport.appendingPathComponent("Lists", isDirectory: true)
+    }
+
+    nonisolated static func folder(for kind: Connection.Kind) -> URL {
+        kind == .local ? localFolder : defaultFolder
+    }
+
+    /// The file of the list (nil: only in memory).
+    var fileURL: URL? { file }
+
+    /// Forgets what is kept of the list (the connection was removed; a list on this iPhone is deleted with it).
     func forget() {
         stopLive()
+        forgotten = true
         if let file {
-            Task { await SnapshotWriter.shared.remove(file) }
+            let previous = writing
+            writing = Task {
+                await previous?.value
+                await SnapshotWriter.shared.remove(file)
+            }
         }
     }
 
     private func save() {
-        if let file {
-            let copy = snapshot
-            Task { await SnapshotWriter.shared.write(copy, to: file) }
+        guard let file, !forgotten else { return }
+        let copy = snapshot
+        let previous = writing
+        writing = Task {
+            await previous?.value
+            await SnapshotWriter.shared.write(copy, to: file)
         }
+    }
+
+    /// Waits until what was changed is on disk (before a list is removed after a move, the tests).
+    func flush() async {
+        await writing?.value
     }
 
     private func publish() {
         data = snapshot.data
         index = ListIndex(snapshot.data)
-        pending = isCloud ? snapshot.dirty.count : snapshot.queue.count
+        pending = isCloud ? snapshot.dirty.count : isMatDo ? snapshot.queue.count : 0
         lastSync = snapshot.lastSync
         me = snapshot.me
         onChange?()
@@ -191,6 +232,12 @@ final class ListStore {
     }
 
     private func syncOnce() async {
+        if isLocal {
+            // nothing to sync: the list is only here
+            state = .ok
+            return
+        }
+
         guard let token = tokenProvider(), let server = connection.serverURL else {
             state = .signedOut
             return
@@ -469,18 +516,18 @@ final class ListStore {
         if snapshot.data.projects[DoProject.inboxID] == nil {
             let inbox = DoProject.new(name: "Eingang", isInbox: true, sortOrder: 0, by: device, now: now())
             snapshot.data.projects[inbox.id] = inbox
-            snapshot.dirty[ListSnapshot.key("projects", inbox.id)] = now()
+            dirty("projects", [inbox.id])
         }
 
         let adopted = snapshot.data.adoptStrayInboxes(now: now(), device: device)
         dirty("tasks", adopted.tasks)
         for project in adopted.projects {
-            snapshot.dirty[ListSnapshot.key("projects", project)] = now()
+            dirty("projects", [project])
         }
 
         if snapshot.data.settings == nil {
             snapshot.data.settings = DoSettings.defaults(by: device, now: now())
-            snapshot.dirty[ListSnapshot.key("settings", "settings")] = now()
+            dirty("settings", ["settings"])
         }
     }
 
@@ -616,7 +663,72 @@ final class ListStore {
         snapshot.dirty[key] = moment
     }
 
+    // MARK: moving a list on this iPhone into ThixCloud
+
+    /// Takes over every record of a list on this iPhone (a ThixCloud list only; the records are the same, FORMAT.md): projects, sections and labels of
+    /// the same name are joined (the inbox `inbox` is the inbox of both), everything else keeps its id; the settings of the cloud stay. Saved here at
+    /// once and pushed by the sync. Answers the number of tasks taken over.
+    @discardableResult
+    func adopt(_ other: ListData) -> Int {
+        guard isCloud else { return 0 }
+        var projectMap: [String: String] = [:]
+        var sectionMap: [String: String] = [:]
+        var labelMap: [String: String] = [:]
+
+        let theirs = other.projects.values.sorted { ($0.sortOrder, $0.name) < ($1.sortOrder, $1.name) }
+        for project in theirs {
+            let same = project.isInbox ? snapshot.data.inbox
+                : snapshot.data.projects.values.first { !$0.isInbox && !$0.isArchived && $0.name.caseInsensitiveCompare(project.name) == .orderedSame }
+            guard var target = same ?? snapshot.data.projects[project.id] else {
+                snapshot.data.projects[project.id] = project
+                dirty("projects", [project.id])
+                continue
+            }
+
+            projectMap[project.id] = target.id
+            var sections = target.sections
+            for section in project.sections {
+                if let match = sections.first(where: { $0.name.caseInsensitiveCompare(section.name) == .orderedSame }) {
+                    sectionMap[section.id] = match.id
+                } else {
+                    sections.append(DoSection(id: section.id, name: section.name, sortOrder: sections.count))
+                }
+            }
+
+            if sections.count != target.sections.count {
+                target.sections = sections
+                target.stamp(by: device, at: now())
+                snapshot.data.projects[target.id] = target
+                dirty("projects", [target.id])
+            }
+        }
+
+        for label in other.labels.values {
+            if let match = snapshot.data.label(named: label.name) {
+                labelMap[label.id] = match.id
+            } else if snapshot.data.labels[label.id] == nil {
+                snapshot.data.labels[label.id] = label
+                dirty("labels", [label.id])
+            }
+        }
+
+        var count = 0
+        for var task in other.tasks.values where snapshot.data.tasks[task.id] == nil {
+            if let project = task.projectId, let mapped = projectMap[project] { task.projectId = mapped }
+            if let section = task.sectionId, let mapped = sectionMap[section] { task.sectionId = mapped }
+            task.labels = task.labels.map { labelMap[$0] ?? $0 }
+            snapshot.data.tasks[task.id] = task
+            dirty("tasks", [task.id])
+            count += 1
+        }
+
+        changed()
+        return count
+    }
+
+    /// Marks items to be pushed (a list on this iPhone pushes nothing).
     private func dirty(_ collection: String, _ ids: [String]) {
+        guard isCloud else { return }
         for id in ids {
             snapshot.dirty[ListSnapshot.key(collection, id)] = now()
         }
@@ -624,9 +736,9 @@ final class ListStore {
 
     // MARK: - live while the app is in front
 
-    /// MatDo: `events` (and every 30 s); ThixCloud: the long poll. Stopped when the app goes to the background.
+    /// MatDo: `events` (and every 30 s); ThixCloud: the long poll. Stopped when the app goes to the background. A list on this iPhone has nothing to wait for.
     func startLive() {
-        guard liveTask == nil, state != .signedOut else {
+        guard liveTask == nil, state != .signedOut, !isLocal else {
             return
         }
 
@@ -720,7 +832,7 @@ final class ListStore {
         for name in result.labels {
             if let label = snapshot.data.label(named: name) ?? newLabels.first(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
                 if !labelIDs.contains(label.id) { labelIDs.append(label.id) }
-            } else if isCloud {
+            } else if keepsRecords {
                 let label = DoLabel.new(name: name, sortOrder: snapshot.data.labels.count + newLabels.count, by: device, now: now())
                 newLabels.append(label)
                 labelIDs.append(label.id)
@@ -728,7 +840,7 @@ final class ListStore {
         }
 
         task.labels = labelIDs
-        if isCloud {
+        if keepsRecords {
             for label in newLabels {
                 snapshot.data.labels[label.id] = label
             }
@@ -764,7 +876,7 @@ final class ListStore {
             task.projectId = snapshot.data.inbox?.id
         }
 
-        if isCloud {
+        if keepsRecords {
             snapshot.data.tasks[task.id] = task
             dirty("tasks", [task.id])
         } else {
@@ -801,7 +913,7 @@ final class ListStore {
             rest.removeValue(forKey: "projectId")
             rest.removeValue(forKey: "sectionId")
             rest.removeValue(forKey: "parentId")
-            if !isCloud {
+            if !keepsRecords {
                 var body: [String: JSONValue] = ["projectId": .optional(projectId), "sectionId": .optional(sectionId), "parentId": .optional(parentId)]
                 body.merge(rest) { _, new in new }
                 enqueue(PendingOp(method: "PATCH", path: "tasks/\(id)", body: .object(body), kind: .task))
@@ -816,7 +928,7 @@ final class ListStore {
 
             task.stamp(by: device, at: now())
             snapshot.data.tasks[id] = task
-            if isCloud {
+            if keepsRecords {
                 dirty("tasks", [id])
             } else {
                 enqueue(PendingOp(method: "PATCH", path: "tasks/\(id)", body: .object(rest), kind: .task))
@@ -827,7 +939,7 @@ final class ListStore {
     }
 
     private func markTask(_ id: String) {
-        if isCloud {
+        if keepsRecords {
             dirty("tasks", [id])
         }
     }
@@ -835,7 +947,7 @@ final class ListStore {
     func complete(_ id: String) {
         let ids = snapshot.data.complete(id, today: today(), now: now(), by: person, device: device)
         guard !ids.isEmpty else { return }
-        if isCloud {
+        if keepsRecords {
             dirty("tasks", ids)
         } else {
             enqueue(PendingOp(method: "POST", path: "tasks/\(id)/complete", kind: .task))
@@ -847,7 +959,7 @@ final class ListStore {
     func reopen(_ id: String) {
         let ids = snapshot.data.reopen(id, now: now(), device: device)
         guard !ids.isEmpty else { return }
-        if isCloud {
+        if keepsRecords {
             dirty("tasks", ids)
         } else {
             enqueue(PendingOp(method: "POST", path: "tasks/\(id)/reopen", kind: .task))
@@ -859,7 +971,7 @@ final class ListStore {
     func delete(_ id: String) {
         let ids = snapshot.data.deleteTask(id)
         guard !ids.isEmpty else { return }
-        if isCloud {
+        if keepsRecords {
             dirty("tasks", ids)
         } else {
             enqueue(PendingOp(method: "DELETE", path: "tasks/\(id)", kind: .none))
@@ -872,7 +984,7 @@ final class ListStore {
     func setDue(_ id: String, _ date: LocalDate?) {
         guard snapshot.data.tasks[id] != nil else { return }
         snapshot.data.setDue(id, date, now: now(), device: device)
-        if isCloud {
+        if keepsRecords {
             dirty("tasks", [id])
         } else {
             var body: [String: JSONValue] = ["dueDate": .optional(date?.iso)]
@@ -893,7 +1005,7 @@ final class ListStore {
         task.comments = task.comments + [DoComment(author: person, text: text, at: now())]
         task.stamp(by: device, at: now())
         snapshot.data.tasks[taskID] = task
-        if isCloud {
+        if keepsRecords {
             dirty("tasks", [taskID])
         } else {
             enqueue(PendingOp(method: "POST", path: "tasks/\(taskID)/comments", body: ["text": .string(text)], kind: .task))
@@ -907,7 +1019,7 @@ final class ListStore {
         task.comments = task.comments.filter { $0.id != commentID }
         task.stamp(by: device, at: now())
         snapshot.data.tasks[taskID] = task
-        if isCloud {
+        if keepsRecords {
             dirty("tasks", [taskID])
         } else {
             enqueue(PendingOp(method: "DELETE", path: "tasks/\(taskID)/comments/\(commentID)", kind: .task))
@@ -922,7 +1034,7 @@ final class ListStore {
     func addProject(name: String, color: String) -> String {
         var project = DoProject.new(name: name, color: color, sortOrder: (snapshot.data.projects.values.map { Int($0.sortOrder) }.max() ?? 0) + 1,
                                     by: device, now: now())
-        if isCloud {
+        if keepsRecords {
             snapshot.data.projects[project.id] = project
             dirty("projects", [project.id])
         } else {
@@ -943,7 +1055,7 @@ final class ListStore {
 
         project.stamp(by: device, at: now())
         snapshot.data.projects[id] = project
-        if isCloud {
+        if keepsRecords {
             dirty("projects", [id])
         } else {
             enqueue(PendingOp(method: "PATCH", path: "projects/\(id)", body: .object(changes), kind: .project))
@@ -958,7 +1070,7 @@ final class ListStore {
         snapshot.data.projects.removeValue(forKey: id)
         let tasks = snapshot.data.tasks.values.filter { $0.projectId == id }.map(\.id)
         tasks.forEach { snapshot.data.tasks.removeValue(forKey: $0) }
-        if isCloud {
+        if keepsRecords {
             dirty("projects", [id])
             dirty("tasks", tasks)
         } else {
@@ -970,11 +1082,11 @@ final class ListStore {
 
     func addSection(_ projectID: String, name: String) {
         guard var project = snapshot.data.projects[projectID] else { return }
-        let localID = isCloud ? Format.newID() : PendingOp.localPrefix + Format.newID()
+        let localID = keepsRecords ? Format.newID() : PendingOp.localPrefix + Format.newID()
         project.sections = project.sections + [DoSection(id: localID, name: name, sortOrder: project.sections.count)]
         project.stamp(by: device, at: now())
         snapshot.data.projects[projectID] = project
-        if isCloud {
+        if keepsRecords {
             dirty("projects", [projectID])
         } else {
             enqueue(PendingOp(method: "POST", path: "projects/\(projectID)/sections", body: ["name": .string(name)], kind: .project, localID: localID))
@@ -992,7 +1104,7 @@ final class ListStore {
         }
         project.stamp(by: device, at: now())
         snapshot.data.projects[projectID] = project
-        if isCloud {
+        if keepsRecords {
             dirty("projects", [projectID])
         } else {
             enqueue(PendingOp(method: "PATCH", path: "sections/\(sectionID)", body: ["name": .string(name)], kind: .project))
@@ -1015,7 +1127,7 @@ final class ListStore {
             touched.append(key)
         }
 
-        if isCloud {
+        if keepsRecords {
             dirty("projects", [projectID])
             dirty("tasks", touched)
         } else {
@@ -1028,7 +1140,7 @@ final class ListStore {
     @discardableResult
     func addLabel(name: String, color: String) -> String {
         var label = DoLabel.new(name: name, color: color, sortOrder: snapshot.data.labels.count, by: device, now: now())
-        if isCloud {
+        if keepsRecords {
             snapshot.data.labels[label.id] = label
             dirty("labels", [label.id])
         } else {
@@ -1049,7 +1161,7 @@ final class ListStore {
 
         label.stamp(by: device, at: now())
         snapshot.data.labels[id] = label
-        if isCloud {
+        if keepsRecords {
             dirty("labels", [id])
         } else {
             enqueue(PendingOp(method: "PATCH", path: "labels/\(id)", body: .object(changes), kind: .label))
@@ -1069,7 +1181,7 @@ final class ListStore {
             touched.append(key)
         }
 
-        if isCloud {
+        if keepsRecords {
             dirty("labels", [id])
             dirty("tasks", touched)
         } else {
@@ -1083,7 +1195,7 @@ final class ListStore {
 
     /// MatDo's own reading of the text (live marks), or nil when it cannot be asked (offline, an older MatDo): the local parser stands in.
     func serverParse(_ text: String) async -> ParsePreview? {
-        guard !isCloud, me?.has("parse") != false, let token = tokenProvider(), let server = connection.serverURL else {
+        guard isMatDo, me?.has("parse") != false, let token = tokenProvider(), let server = connection.serverURL else {
             return nil
         }
 
@@ -1096,7 +1208,7 @@ final class ListStore {
 
     /// The members of a team project (the assignee), MatDo only.
     func members(of projectID: String) async -> [(id: String, name: String)] {
-        guard !isCloud, let token = tokenProvider(), let server = connection.serverURL, !PendingOp.isLocal(projectID) else {
+        guard isMatDo, let token = tokenProvider(), let server = connection.serverURL, !PendingOp.isLocal(projectID) else {
             return []
         }
 

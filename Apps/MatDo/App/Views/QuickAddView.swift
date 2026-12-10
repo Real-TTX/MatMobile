@@ -81,7 +81,7 @@ struct QuickAddView: View {
             }
             .task(id: text) {
                 // MatDo reads it as MatDo will (its keywords and parser are the truth there)
-                guard !store.isCloud, !text.isEmpty else { return }
+                guard store.isMatDo, !text.isEmpty else { return }
                 try? await Task.sleep(nanoseconds: 350_000_000)
                 guard !Task.isCancelled else { return }
                 let current = text

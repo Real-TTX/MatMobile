@@ -8,8 +8,11 @@ import XCTest
 final class LiveMatDoTests: XCTestCase {
     func testAQuickAddCheckedOffTakenBackCommentedAndDeleted() async throws {
         let environment = ProcessInfo.processInfo.environment
-        let server = try XCTUnwrap(environment["MATDO_SERVER"].flatMap { $0.isEmpty ? nil : MatServer.normalize($0) }
-                                   ?? { throw XCTSkip("no test MatDo") }())
+        // XCTUnwrap would make the skip a failure: skip first
+        guard let server = environment["MATDO_SERVER"].flatMap({ $0.isEmpty ? nil : MatServer.normalize($0) }) else {
+            throw XCTSkip("no test MatDo")
+        }
+
         let token = environment["MATDO_TOKEN"] ?? ""
         try XCTSkipIf(token.isEmpty, "no token of the test MatDo")
 

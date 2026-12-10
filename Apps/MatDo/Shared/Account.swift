@@ -9,14 +9,37 @@ enum AppGroup {
     static var defaults: UserDefaults { UserDefaults(suiteName: identifier) ?? .standard }
 
     static var keychain: KeychainStore { KeychainStore(service: keychainService, accessGroup: identifier) }
+
+    /// The app group's folder (shared with the widgets); nil when the build has no app group, then the app's own folders stand in.
+    static var container: URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: identifier)
+    }
+
+    /// Application Support in the app group (`Library/Application Support`), else the app's own.
+    static var applicationSupport: URL {
+        container.map { $0.appendingPathComponent("Library/Application Support", isDirectory: true) }
+            ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    }
 }
 
-/// A place a list of tasks lives: **ThixCloud** (MatCloud's general sync, app id `do`, one list per cloud account) or a **MatDo** server (its app API).
+/// A place a list of tasks lives: **ThixCloud** (MatCloud's general sync, app id `do`, one list per cloud account), a **MatDo** server (its app API) or
+/// **this iPhone** (`local`: the records of FORMAT.md kept only on the device – no account, no token, no network).
 /// The token of the device sign-in is in the keychain, never in this record (nor in anything that syncs).
 struct Connection: Codable, Identifiable, Hashable, Sendable {
     enum Kind: String, Codable, Sendable {
         case matcloud
         case matdo
+        /// Only on this iPhone: the same records as a ThixCloud list, never synced.
+        case local
+
+        /// The symbol of the kind (the list switcher, the settings).
+        var symbol: String {
+            switch self {
+            case .matcloud: return "icloud"
+            case .matdo: return "server.rack"
+            case .local: return "iphone"
+            }
+        }
     }
 
     let id: String
@@ -31,7 +54,18 @@ struct Connection: Codable, Identifiable, Hashable, Sendable {
     var serverURL: URL? { URL(string: server) }
 
     var detail: String {
-        serverURL.map(MatServer.display) ?? server
+        if kind == .local {
+            return String(localized: "On this iPhone")
+        }
+
+        return serverURL.map(MatServer.display) ?? server
+    }
+
+    var isLocal: Bool { kind == .local }
+
+    /// A new list on this iPhone.
+    static func local(name: String) -> Connection {
+        Connection(id: Format.newID(), kind: .local, name: name, server: "", accountName: nil)
     }
 
     /// MatCloud's app id of the task family (MatDo, ThixDo on the desktop): the cloud data of the lists.
@@ -49,8 +83,8 @@ enum Connections {
 
     static func all() -> [Connection] {
         #if DEBUG
-        if ProcessInfo.processInfo.environment["MATDO_RESET"] == "1" {
-            return []
+        if let memory {
+            return memory
         }
 
         return withTestConnections(stored())
@@ -60,6 +94,9 @@ enum Connections {
     }
 
     private static func stored() -> [Connection] {
+        #if DEBUG
+        if let memory { return memory }
+        #endif
         guard let data = AppGroup.defaults.data(forKey: key), let list = try? JSONDecoder().decode([Connection].self, from: data) else {
             return []
         }
@@ -68,6 +105,12 @@ enum Connections {
     }
 
     static func save(_ list: [Connection]) {
+        #if DEBUG
+        if memory != nil {
+            memory = list
+            return
+        }
+        #endif
         if let data = try? JSONEncoder().encode(list) {
             AppGroup.defaults.set(data, forKey: key)
         }
@@ -155,6 +198,8 @@ enum Connections {
     static let demoID = "demo-cloud"
 
     nonisolated(unsafe) private static var testTokens: [String: String] = [:]
+    /// `MATDO_RESET=1`: the app starts as if nothing were connected and keeps what is added only in memory (the first start of the tour, every run).
+    nonisolated(unsafe) private static var memory: [Connection]? = ProcessInfo.processInfo.environment["MATDO_RESET"] == "1" ? [] : nil
 
     /// Tests and screenshots start connected: `MATDO_SERVER` + `MATDO_TOKEN` (a test MatDo), `MATDO_CLOUD_SERVER` + `MATDO_CLOUD_TOKEN`
     /// (a test MatCloud), `MATDO_DEMO=1` a ThixCloud list in memory with sample tasks (the cloud is the app's own `DemoCloud`). With `MATDO_KEEP=1`
