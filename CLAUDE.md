@@ -111,17 +111,25 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
 - **Widgets** (`Widgets/`, extension `info.schmoldt.matphoto.widgets`, app group `group.info.schmoldt.matphoto`): "An diesem Tag" (`MatPhotoMemories`:
   small/medium/large, lock screen circular (the number of photos)/rectangular/inline – words and numbers only: a photo is one colour there and
   would show itself to anyone holding the iPhone), "Foto" (`MatPhotoPhoto`, an `AppIntentConfiguration`:
-  `PhotoWidgetIntent` in `WidgetShared/` – by chance, favorites or an album, `AlbumEntity` from the feed – compiled into the app too, which reads the
-  albums the widgets show through `WidgetCenter.getCurrentConfigurations`) and "Sicherung" (`MatPhotoBackup`: small/medium, lock screen circular/
+  `PhotoWidgetIntent` in `WidgetShared/` – by chance, favorites, one album (the widgets of before 10.12.) or **"People, albums and more"** (`.chosen`:
+  people, albums, keywords, lists – several each, ANY of them; "All of them on one photo" = the people together; "Only favorites"; "Which photos" any of
+  them / the newest) and for all of them **"New photo"** every 15/30 minutes, hour, 3 hours, once a day (`PhotoInterval`; user 10.12.2026: "dass ich
+  immer ein neues Foto meiner Familie sehe"); `AlbumEntity`, `PersonEntity`, `KeywordEntity`, `PhotoListEntity` from the feed – compiled into the app too,
+  which reads what the widgets show through `WidgetCenter.getCurrentConfigurations` and makes the photos of each `PhotoSelection` (ids sorted: the same
+  choice is the same selection; the widget finds its `SelectionPhotos` by it)) and "Sicherung" (`MatPhotoBackup`: small/medium, lock screen circular/
   rectangular/inline). They read what the app leaves in the app group (`Shared/WidgetData.swift`, `Widgets/` in the container): `feed.json`
   (`PhotoFeed` of the MatPhoto shown: memories of the next 8 days – that day of the year in earlier years, else the week around it, at most 6 spread over
-  the years, favorites and stars first –, 12 favorites, 12 by chance, every album with a few photos; `DailyPick` = a choice that changes once a day,
+  the years, favorites and stars first –, 12 favorites, 12 by chance, every album with a few photos, the named people (`people`, `WidgetPeople`: read again after an hour,
+  their photos – `people/{id}/media` – after ten minutes; offline the selection of the feed before stays), the keywords (500, most used first), the lists,
+  and 24 photos of each selection a widget shows (`WidgetFeedBuilder.photos(of:)`: rejected ones never); `DailyPick` = a choice that changes once a day,
   FNV-1a), the pictures (`Pictures/<sha of connection/library/media/pictureVersion>.jpg`, a preview made ≤ 1024 px) and `backup.json` (`BackupSummary`,
   written by `BackupService.publish` through `BackupWidgetFeed` when it changed, a reload at most every 10 s). `WidgetFeed` (app) makes the feed 3 s after
   every change of the index (`PhotoLibrary.onChange`), flushes it when the app is left, prepares the pictures (from `ImagePipeline`, three at a time),
-  removes the others and reloads the timelines; no MatPhoto → the feed is removed ("Nicht verbunden"). Only a photo of an album the app has not prepared
-  is fetched by the widget itself (`WidgetPictures.fetch`, the token of the keychain group, ≤ 6 in ≤ 8 s). Timelines: an entry per hour for **6 hours**
-  (a day of large photos made a timeline archive of 13 MB, which WidgetKit refuses: the placeholder shows), each picture decoded no larger than its cell
+  removes the others and reloads the timelines; again whenever the app comes to the front (`activated`: a widget set to other photos meanwhile –
+  until then it says "MatPhoto öffnen"); no MatPhoto → the feed is removed ("Nicht verbunden"). Only a photo of an album the app has not prepared
+  is fetched by the widget itself (`WidgetPictures.fetch`, the token of the keychain group, ≤ 6 in ≤ 8 s). Timelines: **6 entries**, one per interval (`PhotoTimeline.moments`; every 15 minutes = a new
+  timeline every 1.5 hours, some 16 a day; memories every hour), the photo of each by `slot` (the interval counted on, also across midnight) – a day of
+  large photos made a timeline archive of 13 MB, which WidgetKit refuses: the placeholder shows, each picture decoded no larger than its cell
   (`WidgetImage.load(filling:)` – more pixels than the cell are refused as well). A tap opens `matphoto://photo?connection=…&library=…&media=…` (the
   viewer over the tabs, among the photos of the timeline, once the library has the photo; another MatPhoto is shown first) or `matphoto://backup`
   (`WidgetLink`, `CFBundleURLTypes`). The entries and views (`PhotoEntry`, `PhotoEntryView`, `BackupEntryView` … with `forcedFamily`) are in
@@ -384,7 +392,9 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   scripts/mac.sh widget-shots` (`WidgetScreenshotTests`): the app fills the feed, the test adds the widgets through the editing of the home screen
   (`SCREENSHOT_WIDGETS=1,3,6;2,7;4,5` – the pages of the gallery per page of the home screen), sets the top one of the last page to the album
   `SCREENSHOT_ALBUM` (Gardasee), taps the small photo (the viewer must open), then light and dark (`simctl ui appearance`); `WIDGET_TESTS=shots` only
-  photographs, `WIDGET_TESTS=gallery` only the gallery (`test3Gallery`, pages 1–3 light and dark). `MATPHOTO_KEEP=1` is needed: the widget reads the connection from the app group. `MATPHOTO_WIDGET_DAY` (DEBUG) gives the memories of
+  photographs, `WIDGET_TESTS=gallery` only the gallery (`test3Gallery`, pages 1–3 light and dark), `WIDGET_TESTS=selection` (`test4Selection`) sets the
+  large photo widget of the last page to "Personen, Alben und mehr" with `SCREENSHOT_ALBUM` and `SCREENSHOT_KEYWORD` (the test MatPhoto: "Familie" on
+  three photos, set by `PUT …/marks` on 10.12.; it has no people) and every 15 minutes, photographing the edit dialog. `MATPHOTO_KEEP=1` is needed: the widget reads the connection from the app group. `MATPHOTO_WIDGET_DAY` (DEBUG) gives the memories of
   that day as today's (the test MatPhoto has no photo near every day). The real lock screen is not photographed (no automation for its editing yet): the gallery stands in.
 - Test stack on ve-docker-2 (`~/matmobile-test`, throwaway): MatPhoto (port 14830, image `matphoto:mobile-test` built from the MatPhoto worktree
   `.claude/worktrees/app-api-mobile`, since 7.12. on `feature/device-backup`; its library "Beispiele" has the import folder `Imports`), Postgres for MatPhoto's tests (`matmobile-test-pg`, 15433), a Samba share (`matmobile-test-nas`, port 14445, share `Data`,

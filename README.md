@@ -50,11 +50,18 @@ The screenshots come from the UI test (`scripts/mac.sh screenshots`) against a t
 | **Trash** | Under Settings, per library: photos brought back, or the trash emptied. |
 | **Backup** | The photos of the iPhone – all, or the albums you choose; videos and screenshots or not; from a date – to every **target** switched on: originals, Live Photos with their video under the names the camera gave them; what is there already counts as done. **MatPhoto** = its backup of devices: this iPhone (named in the app) backs up into the import folder of one library (`Imports/Backup <person> <device>`), where the photos **wait** until they are sorted into albums with the review of MatPhoto's import – here (*Sort into albums*), on the page Import in the web, or by MatPhoto itself (*Sort into albums by itself*). A **NAS** gets the same layout: `<folder>/Imports/Backup <device>/2026/2026.12`. MatPhoto through the upload session of iOS (many photos prepared while the app is open, uploaded after it was left; each upload wakes the app for the next ones); a NAS while the app runs, in the background time iOS gives and after *Back up now*, which goes on after the app was left (iOS 26: a continued task with its progress shown by iOS). Every run – why it started, when, what it did per target – is in the **history**; a message after a backup in the background if you like; warnings when Background App Refresh or Low Power Mode stop it. |
 | **Share** | *MatPhoto* in the share sheet of every app: the photos and videos shared go into an album you name (of the MatPhoto you choose). |
+| **Widgets** | *An diesem Tag*, *Foto* and *Sicherung* on the home screen (the first and the last on the lock screen too). *Foto* shows photos by chance, your favourites, or – *Personen, Alben und mehr* – the people, albums, keywords and lists you choose, several of each (only those with all the people together if you like; only favourites; any of them or the newest), a new one every 15 minutes up to once a day: hold the widget, *Widget bearbeiten*. A tap opens the photo. |
 
 Changing anything (marks, albums, lists, the import, the trash) needs the account to be an Editor of the library; the heart and the names of people need
 less, as in the web. Needs a MatPhoto with the API for apps (`/api/apps/v1`); favourites, people, explore and the import need the additions of MatPhoto's
 `docs/APP-API.md` ("MatMobile") – an older MatPhoto shows the rest and says what needs an update; the backup into MatPhoto needs its backup of devices (MatPhoto `docs/DEVICE-BACKUP.md`).
 Languages: German and English (for every other language of the iPhone), chosen in the settings of iOS (Settings › Language in the app opens them).
+
+<p align="center">
+  <img src="docs/images/20-widget-edit-1.jpg" width="190" alt="Editing the photo widget: People, albums and more">
+  <img src="docs/images/20-widget-edit-2.jpg" width="190" alt="Only favourites, which photos, a new photo every 15 minutes">
+  <img src="docs/images/20-widget-selection.jpg" width="190" alt="The widget with an album and a keyword">
+</p>
 
 ## MatDo for iOS
 

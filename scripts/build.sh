@@ -170,6 +170,14 @@ case "${1:-test}" in
       ls build/screenshots
       exit $status
     fi
+    # WIDGET_TESTS=selection: "People, albums and more" set on the large photo widget of the last page (added before), its edit dialog photographed
+    if [ "${WIDGET_TESTS:-add}" = selection ]; then
+      xcrun simctl ui "$udid" appearance "${SCREENSHOT_LOOK:-light}"
+      xcode -scheme MatPhotoScreenshots -destination "id=$udid" -resultBundlePath build/widgets-selection.xcresult \
+        -only-testing:MatPhotoUITests/WidgetScreenshotTests/test4Selection test || status=1
+      ls build/screenshots
+      exit $status
+    fi
     if [ "${WIDGET_TESTS:-add}" = add ]; then
       xcrun simctl ui "$udid" appearance light
       xcode -scheme MatPhotoScreenshots -destination "id=$udid" -resultBundlePath build/widgets-add.xcresult \
