@@ -83,6 +83,17 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   session – in front, in background tasks AND in every wake of the session –, which sends `uploadsPerServer` (6) at a time; off: `aheadFiles` in front,
   a few in the background. NAS unchanged. DEBUG: `MATPHOTO_DEMO_STATS=1` = a month of made-up days (`BackupStats.demo`) for the screenshots
   (`test7BackupStats`: 17-backup, 17b–e history, 17f-turbo, light and dark; needs `MATPHOTO_BACKUP_LIBRARY` and the simulator's photos).
+- **The backup in the Dynamic Island and on the lock screen** (a Live Activity; `WidgetShared/BackupActivity.swift`: `BackupActivityAttributes` – the
+  phase uploading/waiting/done/stopped, done, total, bytes left, speed, `endsAt`, the reason –, `BackupActivityLockView`, `BackupActivityRing`,
+  `BackupActivityLines`, `BackupCountdown` (counts down by itself); `Widgets/BackupActivityWidget.swift`: the `ActivityConfiguration` – compact: the
+  ring and the percent, expanded: name, percent, title, bar, what is left, speed, the countdown; `NSSupportsLiveActivities`). `App/Backup/BackupLiveActivity`
+  (main actor, called by every `publish`): started only with the app open while it uploads with photos left (iOS refuses a start in the background),
+  updated by every state – also in the background wakes of the upload session – at most every 5 s per phase (a minute with the same numbers), the stale
+  date 15 min ahead; ended when all is done (it stays 15 min) or a target stopped (1 h, with the reason); one activity (an earlier start's extra ones end).
+  Its name is "MatPhoto", "NAS" or "N Ziele" – never a connection's name (often a server's address, seen by anyone near the iPhone). Switch
+  `BackupTargets.liveActivity` (on by default) under In the background. Unit test in `BackupStatsTests`; screenshots `test8LiveActivity` (18-island,
+  18b-island-open – held –, 18c-lock-screen; answers iOS's "Live-Aktivitäten erlauben?"; with `MATPHOTO_DEMO_STATS=1` an activity of an earlier run ends
+  first).
 - **Rejected** (MatPhoto `docs/INBOX-RULES.md`, step 1: "Abgelehnt" = a throwaway photo, not kept): `Media.isRejected` = `marks.flag == "reject"`;
   `marks.rejectedAt` (MatPhoto's moment of the rejection, its timer counts from it; nil from an older MatPhoto or for a reject of Lightroom) is decoded
   and sent back by `PUT …/marks` only while the flag stays `reject` (`Marks.encode`; `setRejected` leaves the new moment to MatPhoto); `Library.rejectedTrashDays`
