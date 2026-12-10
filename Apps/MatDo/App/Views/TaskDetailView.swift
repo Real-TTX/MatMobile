@@ -56,17 +56,17 @@ struct TaskDetailView: View {
             }
             .sheet(isPresented: $editingDue) {
                 if let task = draft {
-                    DueEditor(date: task.dueDate, time: task.dueTime, rule: task.recurrence) { date, time, rule in
-                        draft?.dueDate = date
-                        draft?.dueTime = date == nil ? nil : time
-                        draft?.recurrence = date == nil ? nil : rule
-                        if rule != task.recurrence {
-                            draft?.recurrenceText = rule.map { RecurrenceText.describe($0) }
+                    // the same sheet as the swipe and the menu; here it changes the draft (saved with "Save")
+                    ScheduleSheet(value: DueValue(task)) { value in
+                        for (key, field) in Schedule.changes(task, to: value) {
+                            draft?.fields[key] = field
                         }
                     }
                 }
             }
         }
+        // the rows of the sub-tasks: their schedule sheet and the question before a delete
+        .modifier(TaskActionsHost(store: store))
     }
 
     private func binding<T>(_ path: WritableKeyPath<DoTask, T>, _ fallback: T) -> Binding<T> {
@@ -393,110 +393,6 @@ struct LabelPicker: View {
             }
         }
         .navigationTitle(String(localized: "Labels"))
-    }
-}
-
-/// The date of a task: quick choices, a calendar, the time, and the repetition – MatDo's presets for the date and a rule of one's own.
-struct DueEditor: View {
-    @Environment(\.dismiss) private var dismiss
-    @State var date: LocalDate?
-    @State var time: LocalTime?
-    @State var rule: String?
-    let onDone: (LocalDate?, LocalTime?, String?) -> Void
-
-    init(date: LocalDate?, time: LocalTime?, rule: String?, onDone: @escaping (LocalDate?, LocalTime?, String?) -> Void) {
-        _date = State(initialValue: date)
-        _time = State(initialValue: time)
-        _rule = State(initialValue: rule)
-        self.onDone = onDone
-    }
-
-    var body: some View {
-        let today = LocalDate.today()
-        NavigationStack {
-            Form {
-                Section {
-                    quick(String(localized: "Today"), "star", today)
-                    quick(String(localized: "Tomorrow"), "sun.max", today.adding(days: 1))
-                    quick(String(localized: "This weekend"), "sofa", QuickAddParser.nextWeekday(today, 6, strictlyAfter: false))
-                    quick(String(localized: "Next week"), "arrow.right.circle", QuickAddParser.nextWeekday(today, 1, strictlyAfter: true))
-                    Button(role: .destructive) {
-                        date = nil
-                        time = nil
-                        rule = nil
-                    } label: {
-                        Label("No date", systemImage: "calendar.badge.minus")
-                    }
-                }
-
-                Section {
-                    DatePicker("Date", selection: Binding(get: { (date ?? today).date() }, set: { date = LocalDate($0) }), displayedComponents: .date)
-                        .datePickerStyle(.graphical)
-                }
-
-                Section {
-                    Toggle(isOn: Binding(get: { time != nil }, set: { time = $0 ? (time ?? LocalTime(9, 0)) : nil; if $0 && date == nil { date = today } })) {
-                        Label("Time", systemImage: "clock")
-                    }
-
-                    if let current = time {
-                        DatePicker("Time", selection: Binding(get: { (date ?? today).date(time: current) }, set: { time = LocalTime.now($0) }),
-                                   displayedComponents: .hourAndMinute)
-                    }
-                }
-
-                Section {
-                    NavigationLink {
-                        RepeatEditor(due: date ?? today, rule: $rule)
-                    } label: {
-                        LabeledContent {
-                            Text(rule.map { RecurrenceText.describe($0) } ?? String(localized: "Never"))
-                                .lineLimit(2)
-                        } label: {
-                            Label("Repeat", systemImage: "repeat")
-                        }
-                    }
-                }
-            }
-            .navigationTitle(String(localized: "Date"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        // a rule bound to weekdays starts on its first day on or after the date
-                        var start = date
-                        if let rule, let chosen = date {
-                            start = Recurrence.firstOnOrAfter(rule, chosen)
-                        }
-
-                        onDone(rule != nil && start == nil ? today : start, time, rule)
-                        dismiss()
-                    }
-                    .fontWeight(.semibold)
-                    .accessibilityIdentifier("dueDone")
-                }
-            }
-        }
-    }
-
-    private func quick(_ title: String, _ icon: String, _ value: LocalDate) -> some View {
-        Button {
-            date = value
-        } label: {
-            HStack {
-                Label(title, systemImage: icon)
-                Spacer()
-                Text(DayText.format(value, "EEE d MMM"))
-                    .foregroundStyle(.secondary)
-                if date == value {
-                    Image(systemName: "checkmark")
-                }
-            }
-        }
-        .tint(.primary)
     }
 }
 

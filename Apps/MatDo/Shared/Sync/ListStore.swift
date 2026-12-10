@@ -426,6 +426,8 @@ final class ListStore {
                 rename(local, to: task.id)
             }
 
+            // deleted here meanwhile (its DELETE waits in the queue): MatDo's answer to an earlier change must not bring it back
+            guard !waitsForDelete(task) else { return }
             snapshot.data.tasks[task.id] = task
         case .project:
             guard let project = DoProject(json: answer) else { return }
@@ -452,6 +454,24 @@ final class ListStore {
         case .none:
             break
         }
+    }
+
+    /// A `DELETE` of that task (or of a task above it) is still to be sent.
+    private func waitsForDelete(_ task: DoTask) -> Bool {
+        let deleting = Set(snapshot.queue.filter { $0.method == "DELETE" && $0.path.hasPrefix("tasks/") }.map { op in
+            let named = String(op.path.dropFirst("tasks/".count))
+            return snapshot.idMap[named] ?? named
+        })
+        guard !deleting.isEmpty else { return false }
+        if deleting.contains(task.id) { return true }
+        var current = task.parentId
+        var seen: Set<String> = []
+        while let step = current, seen.insert(step).inserted {
+            if deleting.contains(step) { return true }
+            current = snapshot.data.tasks[step]?.parentId
+        }
+
+        return false
     }
 
     /// A record made here got its number in MatDo: every reference to it follows.
@@ -980,6 +1000,13 @@ final class ListStore {
         }
 
         changed()
+    }
+
+    /// The choice of the schedule sheet (`Schedule.resolve` made it): only the fields that change – a local list changes the record, MatDo gets a
+    /// `PATCH` of `dueDate`/`dueTime`/`recurrence`/`recurrenceText` (queued offline as every change).
+    func schedule(_ id: String, _ value: DueValue) {
+        guard let task = snapshot.data.tasks[id] else { return }
+        update(id, Schedule.changes(task, to: value))
     }
 
     /// A new date from a menu (today, tomorrow …); none removes the time and the repetition too.

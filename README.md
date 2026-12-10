@@ -67,8 +67,8 @@ Languages: German and English (for every other language of the iPhone), chosen i
 
 <p align="center">
   <img src="docs/images/matdo/04-upcoming.png" width="190" alt="Demnächst: the next two weeks">
-  <img src="docs/images/matdo/05b-date.png" width="190" alt="The date: quick days, calendar, time, repetition">
-  <img src="docs/images/matdo/06-menu.png" width="190" alt="The long press: date, priority, move, delete">
+  <img src="docs/images/matdo/21-schedule.png" width="190" alt="Planen: quick days with their day, calendar, time, repetition">
+  <img src="docs/images/matdo/19-swipe-actions.png" width="190" alt="Swipe left: Planen or Löschen">
   <img src="docs/images/matdo/02-today-dark.png" width="190" alt="Heute in dark mode">
 </p>
 
@@ -83,7 +83,7 @@ The phone app of [MatDo](https://github.com/Real-TTX/MatDo) – its sister on Wi
 (one tap at the first start, no account) – and, if you switch it on, syncs with **ThixCloud** (then it is the same list as ThixDo's on your computers) –
 or on your own **MatDo** server (with its teams and its quick add); you can have several and switch at the top left. One line becomes a task, read as MatDo reads it – German and English, dates, times, repetitions, `#Projekt`, `/Abschnitt`, `@label`,
 `p1`–`p4`, `{Frist}` and your keywords –, with what it read marked in the text. Heute, Demnächst, Eingang, Projekte with sections and sub-tasks, labels,
-filters, search and Erledigt; swipe right to complete, left for tomorrow or delete, a long press for the menu. Everything works offline and goes up when
+filters, search and Erledigt; swipe right to complete, left to schedule (*Planen*: today, tomorrow, later this week, the weekend, next week – each with its day –, any day in the calendar, a time, a repetition) or delete, a long press for the menu. Everything works offline and goes up when
 the network is back (nothing is made twice, nothing is overwritten silently). Reminders at the time of a task with "Erledigt" and "Morgen"; the number of
 what is due on the icon if you like. Widgets for the home and lock screen (Today, Upcoming, a project or a label – check a task off
 right there), "Add task" in Control Center, and Siri: "Aufgabe zu MatDo hinzufügen". The screenshots come from the UI test against a list in memory (`APP=MatDo scripts/mac.sh screenshots`).

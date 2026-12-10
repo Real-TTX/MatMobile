@@ -262,6 +262,7 @@ enum Connections {
     static let demoID = "demo-cloud"
 
     nonisolated(unsafe) private static var testTokens: [String: String] = [:]
+    nonisolated(unsafe) private static var demoFresh = false
     /// `MATDO_RESET=1`: the app starts as if nothing were connected and keeps what is added only in memory (the first start of the tour, every run).
     nonisolated(unsafe) private static var memory: [Connection]? = ProcessInfo.processInfo.environment["MATDO_RESET"] == "1" ? [] : nil
 
@@ -283,6 +284,13 @@ enum Connections {
         }
 
         if environment["MATDO_DEMO"] == "1" {
+            if !demoFresh {
+                // the demo cloud is seeded anew (new ids) every start: the copy on this iPhone of an earlier start goes, else the tasks double and
+                // what a test deleted or moved stays so for the next one
+                demoFresh = true
+                try? FileManager.default.removeItem(at: ListStore.localFolder.appendingPathComponent(ListStore.fileName(demoID)))
+            }
+
             add(Connection(id: demoID, kind: .local, name: environment["MATDO_DEMO_NAME"] ?? "Privat", server: DemoCloud.server.absoluteString,
                            accountName: "Anna"), token: "demo")
         }
