@@ -48,7 +48,6 @@
 "Priority" = "Priorität";
 "Priority 1" = "Priorität 1";
 "Priority %lld" = "Priorität %lld";
-"Move to" = "Verschieben nach";
 
 /* Projekte, Abschnitte, Labels */
 "Add project" = "Projekt hinzufügen";
@@ -270,3 +269,118 @@
 "A list on this iPhone that syncs with ThixCloud: the same tasks as with ThixDo on your computers." = "Eine Liste auf diesem iPhone, die mit der ThixCloud synchronisiert: dieselben Aufgaben wie mit ThixDo auf deinen Computern.";
 "Connect a MatDo server" = "MatDo-Server verbinden";
 "“%@” already syncs with this account – an account has one cloud list. Switch the sync off there first." = "„%@“ synchronisiert schon mit diesem Konto – ein Konto hat eine Cloud-Liste. Schalte dort zuerst den Sync aus.";
+
+/* Teams, Putzplan (MatDo-Server) */
+"Teams" = "Teams";
+"Collaboration" = "Zusammenarbeit";
+"Manage team %@" = "Team %@ verwalten";
+"No connection to MatDo – the teams need the network." = "Keine Verbindung zu MatDo – die Teams brauchen das Netz.";
+"Every member sees and changes the projects of a team; its tasks can be assigned to members." = "Jedes Mitglied sieht und ändert die Projekte eines Teams; seine Aufgaben lassen sich Mitgliedern zuweisen.";
+"No teams yet" = "Noch keine Teams";
+"A team shares projects with people who have an account on this MatDo." = "Ein Team teilt Projekte mit Menschen, die ein Konto auf diesem MatDo haben.";
+"New team" = "Neues Team";
+"Edit team" = "Team bearbeiten";
+"Owner · members: %lld · projects: %lld" = "Eigentümer · Mitglieder: %lld · Projekte: %lld";
+"Member · members: %lld · projects: %lld" = "Mitglied · Mitglieder: %lld · Projekte: %lld";
+"Make member" = "Zum Mitglied machen";
+"Make owner" = "Zum Eigentümer machen";
+"Remove from the team" = "Aus dem Team entfernen";
+"Add member" = "Mitglied hinzufügen";
+"Members" = "Mitglieder";
+"People are added by the address of their account on this MatDo." = "Menschen kommen über die Adresse ihres Kontos auf diesem MatDo dazu.";
+"New team project" = "Neues Teamprojekt";
+"Cleaning plan" = "Putzplan";
+"Repeating tasks that go round the members in turn, week by week." = "Wiederkehrende Aufgaben, die Woche für Woche reihum gehen.";
+"Leave the team" = "Team verlassen";
+"Delete team" = "Team löschen";
+"Deleting the team keeps its projects: they become your own." = "Wer das Team löscht, behält seine Projekte als eigene.";
+"Address of the account" = "Adresse des Kontos";
+"The person needs an account on this MatDo with exactly this address." = "Die Person braucht ein Konto auf diesem MatDo mit genau dieser Adresse.";
+"Remove “%@” from the team?" = "„%@“ aus dem Team entfernen?";
+"Tasks assigned to them lose the assignee." = "Aufgaben, die ihr zugewiesen sind, verlieren die Zuweisung.";
+"Leave “%@”?" = "„%@“ verlassen?";
+"You no longer see its projects." = "Du siehst seine Projekte dann nicht mehr.";
+"Its projects become your own projects; the other members no longer see them." = "Seine Projekte werden deine eigenen; die anderen Mitglieder sehen sie nicht mehr.";
+"(you)" = "(du)";
+"Owner" = "Eigentümer";
+"Member" = "Mitglied";
+"Week before" = "Woche davor";
+"Week after" = "Woche danach";
+"This week" = "Diese Woche";
+"Nothing this week" = "Diese Woche nichts";
+"%@ (you)" = "%@ (du)";
+"No one yet" = "Noch niemand";
+"No cleaning plan yet" = "Noch kein Putzplan";
+"Give a repeating task of a team project the people who take turns – on the page of the task, under “Takes turns”." = "Gib einer wiederkehrenden Aufgabe eines Teamprojekts die Menschen, die sich abwechseln – auf der Seite der Aufgabe unter „Reihum“.";
+"done by %@" = "erledigt von %@";
+"In turn" = "Reihum";
+"Takes turns" = "Reihum";
+"Each check-off hands the task to the next person; after the last one it starts again." = "Jedes Abhaken gibt die Aufgabe an die nächste Person weiter; nach der letzten beginnt es von vorn.";
+
+/* Projekte, Labels, Archiv */
+"Favourites" = "Favoriten";
+"My projects" = "Meine Projekte";
+"Archive (%lld)" = "Archiv (%lld)";
+"Remove from favourites" = "Aus den Favoriten entfernen";
+"Add to favourites" = "Zu den Favoriten";
+"Restore from the archive" = "Aus dem Archiv holen";
+"Archive" = "Archivieren";
+"Archived" = "Archiviert";
+"Edit label" = "Label bearbeiten";
+"Personal – only me" = "Persönlich – nur ich";
+"Team %@" = "Team %@";
+"Shared with" = "Geteilt mit";
+"Every member of the team sees and changes a team project; its tasks can be assigned to them." = "Jedes Mitglied des Teams sieht und ändert ein Teamprojekt; seine Aufgaben lassen sich ihnen zuweisen.";
+"Colour" = "Farbe";
+"Move the project?" = "Projekt verschieben?";
+"Move" = "Verschieben";
+"Its tasks lose their assignees and the people who take turns." = "Seine Aufgaben verlieren ihre Zuweisungen und die Menschen, die sich abwechseln.";
+"You have a label of this name already." = "Ein Label mit diesem Namen hast du schon.";
+"A label is one word: @%@" = "Ein Label ist ein Wort: @%@";
+"Reorder tasks" = "Aufgaben sortieren";
+"Reorder sections" = "Abschnitte sortieren";
+
+/* Filter und Sortierung */
+"Anyone" = "Alle";
+"Assigned" = "Zugewiesen";
+"Assigned to me" = "Mir zugewiesen";
+"Assigned to others" = "Anderen zugewiesen";
+"Manual" = "Manuell";
+"Created" = "Erstellt";
+"Sort by" = "Sortieren nach";
+"Descending" = "Absteigend";
+"Sort" = "Sortieren";
+
+/* Schlüsselwörter */
+"Keywords" = "Schlüsselwörter";
+"Words the quick add reads, as “Projekt EIMER” – those of the list shown." = "Wörter, die die Schnelleingabe liest, etwa „Projekt EIMER“ – die der gezeigten Liste.";
+"“Projekt EIMER” = #EIMER" = "„Projekt EIMER“ = #EIMER";
+"“Label Einkauf” = @Einkauf" = "„Label Einkauf“ = @Einkauf";
+"“Priorität 1” or “Priorität hoch” = p1" = "„Priorität 1“ oder „Priorität hoch“ = p1";
+"“Abschnitt Planung” = /Planung" = "„Abschnitt Planung“ = /Planung";
+"“Frist Freitag” = {Freitag}" = "„Frist Freitag“ = {Freitag}";
+"“Beschreibung …” – the rest is the description" = "„Beschreibung …“ – der Rest ist die Beschreibung";
+"Try it, e.g. Projekt Haus Fenster putzen morgen" = "Ausprobieren, z. B. Projekt Haus Fenster putzen morgen";
+"Try it" = "Ausprobieren";
+"New word" = "Neues Wort";
+"Change them in MatDo" = "In MatDo ändern";
+"MatDo keeps the keywords of your account: change them in its web under Settings › Keywords." = "MatDo hält die Schlüsselwörter deines Kontos: Ändere sie im Web unter Einstellungen › Schlüsselwörter.";
+"Nothing recognised" = "Nichts erkannt";
+
+/* Benachrichtigungen */
+"Remind" = "Erinnern";
+"At the time" = "Zur Uhrzeit";
+"An hour before" = "Eine Stunde vorher";
+"%lld minutes before" = "%lld Minuten vorher";
+"Daily overview" = "Tagesübersicht";
+"Time of the overview" = "Uhrzeit der Übersicht";
+"A task with a time reminds you then, with “Mark done” and “Tomorrow”; the overview says each morning what is due. The number counts what is due today and overdue." = "Eine Aufgabe mit Uhrzeit erinnert dich dann, mit „Erledigt“ und „Morgen“; die Übersicht sagt jeden Morgen, was ansteht. Die Zahl zählt, was heute fällig und überfällig ist.";
+"Today in MatDo" = "Heute in MatDo";
+
+/* Kopf der Einstellungen */
+"Version %@" = "Version %@";
+"None" = "Keines";
+"Inside project" = "In Projekt";
+"Team and members" = "Team und Mitglieder";
+"Share with a team" = "Mit einem Team teilen";
+"Show completed" = "Erledigte zeigen";

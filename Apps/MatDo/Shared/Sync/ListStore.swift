@@ -36,6 +36,8 @@ struct ListIndex: Sendable {
     var labels: [DoLabel] = []
     var labelsByID: [String: DoLabel] = [:]
     var projectsByID: [String: DoProject] = [:]
+    /// Archived projects (not in the lists; MatDo's archive).
+    var archived: [DoProject] = []
 
     init() {}
 
@@ -54,6 +56,7 @@ struct ListIndex: Sendable {
             if a.sortOrder != b.sortOrder { return a.sortOrder < b.sortOrder }
             return a.name.localizedStandardCompare(b.name) == .orderedAscending
         }
+        archived = data.projects.values.filter(\.isArchived).sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         labels = data.labels.values.sorted { ($0.sortOrder, $0.name.lowercased()) < ($1.sortOrder, $1.name.lowercased()) }
         labelsByID = data.labels
         projectsByID = data.projects
@@ -107,6 +110,8 @@ final class ListStore {
     @ObservationIgnored private var syncTask: Task<Void, Never>?
     @ObservationIgnored private var syncAgain = false
     @ObservationIgnored private var liveTask: Task<Void, Never>?
+    /// `me` was read since the start.
+    @ObservationIgnored private var meRead = false
     /// The last write of the snapshot: the next one waits for it (the order on disk is the order of the changes), `flush` too.
     @ObservationIgnored private var writing: Task<Void, Never>?
     /// The list was removed: nothing is written any more.
@@ -308,8 +313,10 @@ final class ListStore {
             return
         }
 
-        if snapshot.me == nil || snapshot.cursor == nil {
+        if snapshot.me == nil || snapshot.cursor == nil || !meRead {
+            // once per start too: an updated MatDo brings new features (teams, the rotation)
             snapshot.me = try await api.me()
+            meRead = true
         }
 
         let changes = try await api.changes(since: snapshot.cursor)
@@ -1059,17 +1066,26 @@ final class ListStore {
 
     // MARK: projects, sections, labels
 
+    /// A new project; `team` (MatDo) makes it a project of that team (id and name).
     @discardableResult
-    func addProject(name: String, color: String) -> String {
+    func addProject(name: String, color: String, favorite: Bool = false, team: (id: String, name: String)? = nil) -> String {
         var project = DoProject.new(name: name, color: color, sortOrder: (snapshot.data.projects.values.map { Int($0.sortOrder) }.max() ?? 0) + 1,
                                     by: device, now: now())
+        project.isFavorite = favorite
         if keepsRecords {
             snapshot.data.projects[project.id] = project
             dirty("projects", [project.id])
         } else {
             project.fields["id"] = .string(PendingOp.localPrefix + Format.newID())
+            var body: [String: JSONValue] = ["name": .string(name), "color": .string(color), "isFavorite": .bool(favorite)]
+            if let team {
+                project.fields["teamId"] = .string(team.id)
+                project.fields["teamName"] = .string(team.name)
+                body["teamId"] = .string(team.id)
+            }
+
             snapshot.data.projects[project.id] = project
-            enqueue(PendingOp(method: "POST", path: "projects", body: ["name": .string(name), "color": .string(color)], kind: .project, localID: project.id))
+            enqueue(PendingOp(method: "POST", path: "projects", body: .object(body), kind: .project, localID: project.id))
         }
 
         changed()
@@ -1218,6 +1234,109 @@ final class ListStore {
         }
 
         changed()
+    }
+
+    /// The order of the sections of a project (ids in the new order): MatDo gets a `PATCH sections/{id}` with the `sortOrder` of each that moved.
+    func reorderSections(_ projectID: String, _ ids: [String]) {
+        guard var project = snapshot.data.projects[projectID], !project.isReadOnly else { return }
+        let old = project.sections
+        var moved: [(id: String, order: Int)] = []
+        var sections: [DoSection] = []
+        for (order, id) in ids.enumerated() {
+            guard var section = old.first(where: { $0.id == id }) else { continue }
+            if Int(section.sortOrder) != order || old.firstIndex(of: section) != order {
+                moved.append((id, order))
+            }
+
+            section.fields["sortOrder"] = .int(Int64(order))
+            sections.append(section)
+        }
+
+        sections += old.filter { !ids.contains($0.id) }
+        guard !moved.isEmpty else { return }
+        project.sections = sections
+        project.stamp(by: device, at: now())
+        snapshot.data.projects[projectID] = project
+        if keepsRecords {
+            dirty("projects", [projectID])
+        } else {
+            for entry in moved {
+                enqueue(PendingOp(method: "PATCH", path: "sections/\(entry.id)", body: ["sortOrder": .int(Int64(entry.order))], kind: .project))
+            }
+        }
+
+        changed()
+    }
+
+    /// The order of one list of tasks (a section of a project, the loose tasks of a project): `sortOrder` 1, 2, … – MatDo `POST tasks/reorder`.
+    func reorder(_ ids: [String]) {
+        var touched: [String] = []
+        for (index, id) in ids.enumerated() {
+            guard var task = snapshot.data.tasks[id], !task.isReadOnly else { continue }
+            if task.sortOrder != Double(index + 1) {
+                task.sortOrder = Double(index + 1)
+                task.stamp(by: device, at: now())
+                snapshot.data.tasks[id] = task
+                touched.append(id)
+            }
+        }
+
+        guard !touched.isEmpty else { return }
+        if keepsRecords {
+            dirty("tasks", touched)
+        } else {
+            enqueue(PendingOp(method: "POST", path: "tasks/reorder", body: ["ids": .array(ids.map(JSONValue.string))], kind: .none))
+        }
+
+        changed()
+    }
+
+    /// The keywords of a list on this iPhone (with the sync: of the cloud account – ThixDo reads the same record). A MatDo list keeps MatDo's (its page
+    /// Einstellungen › Schlüsselwörter).
+    func setKeywords(_ keywords: [KeywordKind: [String]]) {
+        guard keepsRecords else { return }
+        var settings = snapshot.data.settings ?? DoSettings.defaults(by: device, now: now())
+        var words: [String: JSONValue] = [:]
+        for kind in KeywordKind.allCases {
+            words[kind.rawValue] = .array((keywords[kind] ?? []).map(JSONValue.string))
+        }
+
+        settings.fields["keywords"] = .object(words)
+        settings.fields["revision"] = .int((settings.fields["revision"]?.int ?? 0) + 1)
+        settings.fields["updatedAt"] = .string(ISODate.format(now()))
+        settings.fields["updatedBy"] = .string(device)
+        snapshot.data.settings = settings
+        dirty("settings", ["settings"])
+        changed()
+    }
+
+    // MARK: teams (MatDo, online)
+
+    /// MatDo's API of this list for what needs the network (the teams, the plan of a team); nil for a list on this iPhone or without a token.
+    var api: MatDoAPI? {
+        guard isMatDo, let token = tokenProvider(), let server = connection.serverURL else { return nil }
+        return MatDoAPI(server: server, token: token, session: session)
+    }
+
+    /// MatDo manages its teams through the app (`teamAdmin`); an older MatDo only shows the team projects.
+    var managesTeams: Bool { isMatDo && me?.has("teamAdmin") == true }
+
+    /// A MatDo list with projects of a team: assignees, "Assigned to me".
+    var hasTeamProjects: Bool { isMatDo && data.projects.values.contains { $0.teamId != nil } }
+
+    /// A repeating task of a team project can rotate among its members (`rotation`).
+    var rotates: Bool { isMatDo && me?.has("rotation") == true }
+
+    /// The teams the projects of this list belong to (id, name), in the order of their names – what the list knows without asking MatDo.
+    var teamsOfProjects: [(id: String, name: String)] {
+        var seen: [String: String] = [:]
+        for project in data.projects.values {
+            if let id = project.teamId {
+                seen[id] = project.teamName ?? seen[id] ?? id
+            }
+        }
+
+        return seen.map { (id: $0.key, name: $0.value) }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     // MARK: what MatDo knows better

@@ -13,15 +13,21 @@ struct MainView: View {
 
     var body: some View {
         if let store = model.current {
+            let today = LocalDate.today()
+            // the numbers of MatDo's menu: due today and overdue, the open tasks of the inbox
+            let dueCount = store.index.open.filter { $0.dueDate.map { $0 <= today } ?? false }.count
+            let inboxCount = store.data.inbox.map { inbox in store.index.open.filter { $0.projectId == inbox.id }.count } ?? 0
             TabView(selection: $tab) {
                 page { TodayView(store: store) }
                     .tabItem { Label("Today", systemImage: "star") }
+                    .badge(dueCount)
                     .tag("today")
                 page { UpcomingView(store: store) }
                     .tabItem { Label("Upcoming", systemImage: "calendar") }
                     .tag("upcoming")
                 page { InboxView(store: store) }
                     .tabItem { Label("Inbox", systemImage: "tray") }
+                    .badge(inboxCount)
                     .tag("inbox")
                 page { ProjectsView(store: store) }
                     .tabItem { Label("Projects", systemImage: "folder") }

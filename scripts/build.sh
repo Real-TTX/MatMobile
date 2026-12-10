@@ -6,7 +6,7 @@
 #   scripts/build.sh run           builds, installs and starts the app in the simulator (the window of Simulator.app opens)
 #   scripts/build.sh screenshots   the UI tests walking through every screen; PNGs in build/screenshots
 #                                  (MatPhoto: MATPHOTO_SERVER + MATPHOTO_TOKEN for the walk through a real MatPhoto; MatDo: MATDO_DEMO=1, MATDO_SERVER, MATDO_TOKEN;
-#                                  SCREENSHOT_ONLY=<test> runs one test of ScreenshotTests)
+#                                  SCREENSHOT_ONLY=<test> runs one test of ScreenshotTests, SCREENSHOT_CLASS=<class> another class of the UI tests)
 #   scripts/build.sh archive       the app as it ships: an unsigned Release archive and a look at it (scripts/testflight.sh)
 #   scripts/build.sh testflight    the same signed and uploaded to TestFlight (docs/RELEASE.md)
 # SIM_UDID picks a simulator; else build and run take the newest iPhone Pro (the one a person tries the app on), test and
@@ -120,11 +120,18 @@ case "${1:-test}" in
     for name in $(compgen -v | grep -E "^($prefix|SCREENSHOT_)"); do
       export "TEST_RUNNER_$name=${!name}"
     done
+    # SCREENSHOT_CLASS: another class of the UI tests (MatDo: ParityScreenshotTests), alone or with SCREENSHOT_ONLY
+    only=""
+    if [ -n "${SCREENSHOT_ONLY:-}" ]; then
+      only="-only-testing:${app}UITests/${SCREENSHOT_CLASS:-ScreenshotTests}/$SCREENSHOT_ONLY"
+    elif [ -n "${SCREENSHOT_CLASS:-}" ]; then
+      only="-only-testing:${app}UITests/$SCREENSHOT_CLASS"
+    fi
     TEST_RUNNER_SCREENSHOT_DIR="$PWD/build/screenshots" \
     TEST_RUNNER_MATPHOTO_SERVER="${MATPHOTO_SERVER:-}" TEST_RUNNER_MATPHOTO_TOKEN="${MATPHOTO_TOKEN:-}" \
     TEST_RUNNER_SCREENSHOT_LANGUAGE="${SCREENSHOT_LANGUAGE:-de}" TEST_RUNNER_SCREENSHOT_LOCALE="${SCREENSHOT_LOCALE:-de_DE}" \
       xcode -scheme "${app}Screenshots" -destination "id=$udid" -resultBundlePath build/screenshots.xcresult \
-        ${SCREENSHOT_ONLY:+-only-testing:${app}UITests/ScreenshotTests/$SCREENSHOT_ONLY} test
+        $only test
     ls build/screenshots
     ;;
   widget-shots)

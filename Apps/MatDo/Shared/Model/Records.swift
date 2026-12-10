@@ -194,6 +194,8 @@ struct DoComment: Hashable, Sendable, Identifiable {
     var author: String { fields["author"]?.string ?? "" }
     var text: String { fields["text"]?.string ?? "" }
     var createdAt: Date? { fields["createdAt"]?.string.flatMap(ISODate.parse) }
+    /// The person who wrote it (MatDo; a list on this iPhone has none: every comment there is one's own).
+    var authorId: String? { fields["authorId"]?.text }
 
     init(fields: [String: JSONValue]) {
         self.fields = fields
@@ -313,6 +315,9 @@ struct DoTask: Record, Identifiable {
 
     var assigneeId: String? { string("assigneeId") }
     var assigneeName: String? { string("assigneeName") }
+
+    /// The people a repeating task of a MatDo team project hands over to in turn (the "Putzplan"): user ids in order; empty without.
+    var rotation: [String] { (fields["rotation"]?.array ?? []).compactMap(\.text) }
 
     var comments: [DoComment] {
         get { (fields["comments"]?.array ?? []).compactMap { $0.object.map(DoComment.init(fields:)) } }

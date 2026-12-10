@@ -194,6 +194,28 @@ struct TaskDetailView: View {
                     } label: {
                         Label("Assigned to", systemImage: "person")
                     }
+                    .accessibilityIdentifier("assignee")
+
+                    if store.rotates && task.isRepeating && !members.isEmpty {
+                        NavigationLink {
+                            RotationPicker(members: members, chosen: Binding(get: { draft?.rotation ?? [] }, set: { ids in
+                                draft?.fields["rotation"] = .array(ids.map(JSONValue.string))
+                                if let first = ids.first, !ids.contains(draft?.assigneeId ?? "") {
+                                    draft?.fields["assigneeId"] = .string(first)
+                                    draft?.fields["assigneeName"] = .optional(members.first { $0.id == first }?.name)
+                                }
+                            }))
+                        } label: {
+                            LabeledContent {
+                                Text(task.rotation.isEmpty ? String(localized: "Nobody")
+                                     : task.rotation.map { id in members.first { $0.id == id }?.name ?? id }.joined(separator: " → "))
+                                    .lineLimit(1)
+                            } label: {
+                                Label("Takes turns", systemImage: "arrow.triangle.2.circlepath")
+                            }
+                        }
+                        .accessibilityIdentifier("rotation")
+                    }
                 }
             }
 
@@ -227,10 +249,12 @@ struct TaskDetailView: View {
                         .foregroundStyle(.secondary)
                     }
                     .swipeActions {
-                        Button(role: .destructive) {
-                            store.deleteComment(taskID, commentID: item.id)
-                        } label: {
-                            Label("Delete", systemImage: "trash")
+                        if canDelete(item) {
+                            Button(role: .destructive) {
+                                store.deleteComment(taskID, commentID: item.id)
+                            } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
                         }
                     }
                 }
@@ -298,6 +322,16 @@ struct TaskDetailView: View {
                 dismiss()
             }
         }
+    }
+
+    /// Only one's own comment can be deleted in MatDo (a list on this iPhone has only one's own).
+    private func canDelete(_ comment: DoComment) -> Bool {
+        guard store.isMatDo else { return true }
+        if let author = comment.authorId {
+            return author == store.me?.id
+        }
+
+        return comment.author == store.me?.name
     }
 
     private func dueText(_ task: DoTask) -> String {

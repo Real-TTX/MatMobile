@@ -20,6 +20,21 @@ struct TaskFilter: Identifiable, Hashable {
         }
     }
 
+    /// Whom a task of a team project is assigned to (MatDo's filter "Zugewiesen").
+    enum Assigned: String, CaseIterable, Identifiable {
+        case any, me, others
+
+        var id: String { rawValue }
+
+        var title: String {
+            switch self {
+            case .any: return String(localized: "Anyone")
+            case .me: return String(localized: "Assigned to me")
+            case .others: return String(localized: "Assigned to others")
+            }
+        }
+    }
+
     var id: String
     var title: String
     var icon: String
@@ -28,6 +43,11 @@ struct TaskFilter: Identifiable, Hashable {
     var due = Due.any
     var labelID: String?
     var projectID: String?
+    var assigned = Assigned.any
+
+    var isActive: Bool {
+        !text.isEmpty || priority != nil || due != .any || labelID != nil || projectID != nil || assigned != .any
+    }
 
     static let presets: [TaskFilter] = [
         TaskFilter(id: "p1", title: String(localized: "Priority 1"), icon: "flag.fill", priority: 1),
@@ -37,11 +57,28 @@ struct TaskFilter: Identifiable, Hashable {
         TaskFilter(id: "deadline", title: String(localized: "With a deadline"), icon: "flag.checkered", due: .deadline),
     ]
 
+    /// The presets of a list; a MatDo list with team projects also "Assigned to me".
+    @MainActor
+    static func presets(for store: ListStore) -> [TaskFilter] {
+        var list = presets
+        if store.hasTeamProjects {
+            list.insert(TaskFilter(id: "mine", title: String(localized: "Assigned to me"), icon: "person.crop.circle.badge.checkmark", assigned: .me), at: 0)
+        }
+
+        return list
+    }
+
     @MainActor
     func matches(_ task: DoTask, store: ListStore, today: LocalDate) -> Bool {
         if let priority, task.priority != priority { return false }
         if let labelID, !task.labels.contains(labelID) { return false }
         if let projectID, task.projectId != projectID { return false }
+        switch assigned {
+        case .any: break
+        case .me: guard let me = store.me?.id, task.assigneeId == me else { return false }
+        case .others: guard let who = task.assigneeId, who != store.me?.id else { return false }
+        }
+
         switch due {
         case .any: break
         case .overdue: guard let date = task.dueDate, date < today else { return false }
@@ -62,17 +99,50 @@ struct TaskFilter: Identifiable, Hashable {
     }
 }
 
-/// Suche: a text and the filters of MatDo's filter page; with nothing set, the presets.
+/// The order of a list of results, as MatDo's toolbar: manual, date, priority, name, created – ascending or descending.
+enum TaskSort: String, CaseIterable, Identifiable {
+    case manual, due, priority, name, created
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .manual: return String(localized: "Manual")
+        case .due: return String(localized: "Date")
+        case .priority: return String(localized: "Priority")
+        case .name: return String(localized: "Name")
+        case .created: return String(localized: "Created")
+        }
+    }
+
+    func sorted(_ tasks: [DoTask], descending: Bool) -> [DoTask] {
+        let list: [DoTask]
+        switch self {
+        case .manual: list = tasks.sorted(by: ListIndex.order)
+        case .due: list = tasks.sorted(by: ListIndex.byDue)
+        case .priority: list = tasks.sorted { $0.priority == $1.priority ? ListIndex.byDue($0, $1) : $0.priority < $1.priority }
+        case .name: list = tasks.sorted { $0.content.localizedStandardCompare($1.content) == .orderedAscending }
+        case .created: list = tasks.sorted { ($0.createdAt ?? .distantPast, $0.id) < ($1.createdAt ?? .distantPast, $1.id) }
+        }
+
+        return descending ? list.reversed() : list
+    }
+}
+
+/// Suche: a text and the filters of MatDo's filter page (priority, date, label, project, assigned – a MatDo list with team projects –, completed) and its
+/// order; with nothing set, the presets.
 struct SearchView: View {
     let store: ListStore
     @State private var filter = TaskFilter(id: "search", title: "", icon: "magnifyingglass")
     @State private var showCompleted = false
+    @AppStorage("search.sort") private var sort = TaskSort.due
+    @AppStorage("search.descending") private var descending = false
 
     var body: some View {
         let today = LocalDate.today()
-        let active = !filter.text.isEmpty || filter.priority != nil || filter.due != .any || filter.labelID != nil || filter.projectID != nil
+        let active = filter.isActive
         let pool = showCompleted ? Array(store.data.tasks.values) : store.index.open
-        let results = active ? pool.filter { filter.matches($0, store: store, today: today) }.sorted(by: ListIndex.byDue) : []
+        let results = active ? sort.sorted(pool.filter { filter.matches($0, store: store, today: today) }, descending: descending) : []
         List {
             Section {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -85,6 +155,7 @@ struct SearchView: View {
                         } label: {
                             Chip(text: filter.priority.map { String(localized: "Priority \($0)") } ?? String(localized: "Priority"), on: filter.priority != nil, icon: "flag")
                         }
+                        .accessibilityIdentifier("filterPriority")
 
                         Menu {
                             Picker("Date", selection: $filter.due) {
@@ -93,6 +164,7 @@ struct SearchView: View {
                         } label: {
                             Chip(text: filter.due == .any ? String(localized: "Date") : filter.due.title, on: filter.due != .any, icon: "calendar")
                         }
+                        .accessibilityIdentifier("filterDate")
 
                         Menu {
                             Picker("Label", selection: $filter.labelID) {
@@ -112,6 +184,17 @@ struct SearchView: View {
                         } label: {
                             Chip(text: filter.projectID.flatMap { id in store.index.projectsByID[id].map { $0.isInbox ? String(localized: "Inbox") : $0.name } }
                                     ?? String(localized: "Project"), on: filter.projectID != nil, icon: "folder")
+                        }
+
+                        if store.hasTeamProjects {
+                            Menu {
+                                Picker("Assigned", selection: $filter.assigned) {
+                                    ForEach(TaskFilter.Assigned.allCases) { Text($0.title).tag($0) }
+                                }
+                            } label: {
+                                Chip(text: filter.assigned == .any ? String(localized: "Assigned") : filter.assigned.title, on: filter.assigned != .any, icon: "person")
+                            }
+                            .accessibilityIdentifier("filterAssigned")
                         }
 
                         Toggle(isOn: $showCompleted) {
@@ -134,7 +217,7 @@ struct SearchView: View {
                 }
             } else {
                 Section("Filters") {
-                    ForEach(TaskFilter.presets) { preset in
+                    ForEach(TaskFilter.presets(for: store)) { preset in
                         NavigationLink {
                             FilterResultView(store: store, filter: preset)
                         } label: {
@@ -152,11 +235,36 @@ struct SearchView: View {
         }
         .searchable(text: $filter.text, prompt: Text("Tasks, labels, comments"))
         .navigationTitle(String(localized: "Search"))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                SortMenu(sort: $sort, descending: $descending)
+            }
+        }
         .overlay {
             if active && results.isEmpty {
                 ContentUnavailableView.search
             }
         }
+    }
+}
+
+/// The order of a list (the icon of MatDo's toolbar): the sort and its direction.
+struct SortMenu: View {
+    @Binding var sort: TaskSort
+    @Binding var descending: Bool
+
+    var body: some View {
+        Menu {
+            Picker("Sort by", selection: $sort) {
+                ForEach(TaskSort.allCases) { Text($0.title).tag($0) }
+            }
+
+            Toggle("Descending", isOn: $descending)
+        } label: {
+            Image(systemName: "arrow.up.arrow.down")
+        }
+        .accessibilityLabel(String(localized: "Sort"))
+        .accessibilityIdentifier("sort")
     }
 }
 
@@ -185,13 +293,20 @@ struct Chip: View {
 struct FilterResultView: View {
     let store: ListStore
     let filter: TaskFilter
+    @State private var sort = TaskSort.due
+    @State private var descending = false
 
     var body: some View {
         let today = LocalDate.today()
-        let tasks = store.index.open.filter { filter.matches($0, store: store, today: today) }.sorted(by: ListIndex.byDue)
+        let tasks = sort.sorted(store.index.open.filter { filter.matches($0, store: store, today: today) }, descending: descending)
         TaskListPage(store: store, title: filter.title, defaults: QuickDefaults(), isEmpty: tasks.isEmpty, emptyTitle: String(localized: "No tasks")) {
             Section {
                 ForEach(tasks) { TaskRow(store: store, task: $0) }
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                SortMenu(sort: $sort, descending: $descending)
             }
         }
     }

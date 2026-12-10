@@ -159,6 +159,7 @@ struct UpcomingView: View {
                 if !list.isEmpty {
                     Section {
                         ForEach(list) { TaskRow(store: store, task: $0) }
+                        AddInSectionRow(defaults: QuickDefaults(dueDate: day))
                     } header: {
                         Text(offset == 0 ? String(localized: "Today") + " · " + DayText.heading(day)
                              : offset == 1 ? String(localized: "Tomorrow") + " · " + DayText.heading(day) : DayText.heading(day))
@@ -193,6 +194,10 @@ struct ProjectTasksView: View {
     @State private var sectionName = ""
     @State private var renaming: DoSection?
     @State private var confirmDelete = false
+    @State private var reordering = false
+    @State private var orderingSections = false
+    @State private var showTeam = false
+    @State private var showDone = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -202,6 +207,23 @@ struct ProjectTasksView: View {
         let loose = top.filter { task in task.sectionId == nil || !sections.contains { $0.id == task.sectionId } }
         TaskListPage(store: store, title: project.map { $0.isInbox ? String(localized: "Inbox") : $0.name } ?? "",
                      defaults: QuickDefaults(projectId: projectID), isEmpty: top.isEmpty && sections.isEmpty) {
+            if reordering {
+                // the order of each part by dragging (MatDo's drag and drop; sub-tasks move with their task)
+                if !loose.isEmpty {
+                    Section {
+                        ForEach(loose) { ReorderRow(task: $0) }
+                            .onMove { move(loose, $0, $1) }
+                    }
+                }
+
+                ForEach(sections) { section in
+                    let list = top.filter { $0.sectionId == section.id }
+                    Section(section.name) {
+                        ForEach(list) { ReorderRow(task: $0) }
+                            .onMove { move(list, $0, $1) }
+                    }
+                }
+            } else {
             if !loose.isEmpty {
                 Section {
                     TaskTree(store: store, tasks: loose, folded: $folded)
@@ -230,20 +252,74 @@ struct ProjectTasksView: View {
                     }
                 }
             }
+
+            // as the filter "Erledigt" of the web's page of a project
+            if showDone {
+                let done = store.data.tasks.values.filter { $0.projectId == projectID && $0.isCompleted }
+                    .sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
+                Section {
+                    ForEach(done.prefix(200)) { TaskRow(store: store, task: $0, options: RowOptions(showProject: false)) }
+                } header: {
+                    HStack {
+                        Text("Completed")
+                        Text("\(done.count)")
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+            }
+            }
         }
+        .environment(\.editMode, .constant(reordering ? .active : .inactive))
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
+                if reordering {
+                    Button("Done") { withAnimation { reordering = false } }
+                        .fontWeight(.semibold)
+                        .accessibilityIdentifier("reorderDone")
+                } else {
                 Menu {
                     Button { sectionName = ""; addingSection = true } label: { Label("Add section", systemImage: "rectangle.stack.badge.plus") }
+                    Toggle(isOn: $showDone) {
+                        Label("Show completed", systemImage: "checkmark.circle")
+                    }
+
+                    if top.count > 1 {
+                        Button { withAnimation { reordering = true } } label: { Label("Reorder tasks", systemImage: "arrow.up.arrow.down") }
+                            .accessibilityIdentifier("reorderTasks")
+                    }
+
+                    if sections.count > 1 {
+                        Button { orderingSections = true } label: { Label("Reorder sections", systemImage: "list.number") }
+                    }
+
                     if let project, !project.isInbox {
                         Button { editing = true } label: { Label("Edit project", systemImage: "pencil") }
+                            .accessibilityIdentifier("editProject")
+                        if store.managesTeams {
+                            if project.teamId != nil {
+                                // who is in it, inviting by address, roles, leaving – as the web's pages of a team
+                                Button { showTeam = true } label: { Label("Team and members", systemImage: "person.2") }
+                                    .accessibilityIdentifier("projectTeam")
+                            } else {
+                                Button { editing = true } label: { Label("Share with a team", systemImage: "person.badge.plus") }
+                            }
+                        }
                         Button(role: .destructive) { confirmDelete = true } label: { Label("Delete project", systemImage: "trash") }
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
                 .accessibilityIdentifier("projectMenu")
+                }
             }
+        }
+        .navigationDestination(isPresented: $showTeam) {
+            if let id = project?.teamId {
+                TeamView(store: store, team: MatDoTeam(id: id, name: project?.teamName ?? ""))
+            }
+        }
+        .sheet(isPresented: $orderingSections) {
+            SectionOrderSheet(store: store, projectID: projectID)
         }
         .alert(String(localized: "Add section"), isPresented: $addingSection) {
             TextField("Name", text: $sectionName)
@@ -274,6 +350,65 @@ struct ProjectTasksView: View {
                 ProjectEditor(store: store, project: project)
             }
         }
+    }
+}
+
+/// A task while its list is put in order: the title and what it has below it.
+private struct ReorderRow: View {
+    let task: DoTask
+
+    var body: some View {
+        HStack(spacing: 12) {
+            CheckCircle(priority: task.priority, done: false)
+            Text(task.content)
+                .lineLimit(2)
+        }
+        .accessibilityIdentifier("reorderRow")
+    }
+}
+
+extension ProjectTasksView {
+    /// The new order of one part of the project: MatDo `tasks/reorder`, a list on this iPhone its records.
+    fileprivate func move(_ list: [DoTask], _ from: IndexSet, _ to: Int) {
+        var ids = list.map(\.id)
+        ids.move(fromOffsets: from, toOffset: to)
+        store.reorder(ids)
+    }
+}
+
+/// The order of the sections of a project, by dragging.
+struct SectionOrderSheet: View {
+    let store: ListStore
+    let projectID: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var ids: [String] = []
+
+    var body: some View {
+        let sections = store.data.projects[projectID]?.sections ?? []
+        NavigationStack {
+            List {
+                ForEach(ids, id: \.self) { id in
+                    Label(sections.first { $0.id == id }?.name ?? "", systemImage: "rectangle.split.1x2")
+                }
+                .onMove { ids.move(fromOffsets: $0, toOffset: $1) }
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle(String(localized: "Reorder sections"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        store.reorderSections(projectID, ids)
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear { ids = sections.map(\.id) }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 

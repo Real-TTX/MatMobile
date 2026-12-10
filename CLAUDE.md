@@ -7,7 +7,7 @@ Guidance for working in this repository. Keep it in sync with the code.
 The iOS apps of the Mat family (native SwiftUI, iOS 17+). Each app talks to its server of the family through the server's API for apps with a token of the
 device sign-in; nothing here has its own backend. Shared code is the Swift package **MatKit** (`Packages/MatKit`): `MatServer` (addresses), `MatClient`
 (HTTP: get/post/put/call/delete, `MatAPIError` from `{ "message", "field" }`), `DeviceSignIn` (`device/start` + `device/poll`, RFC 8628 in short),
-`KeychainStore`, `MultipartBody` (+ streaming `Writer`), `MatTheme` (`orchid` #b81f8a only as a FILL with white on it; `orchidText` for text, symbols and the tint – #7d0e5c light, #ff9ad8 dark: readable on the glass of iOS 26; the asset AccentColor the same, the launch screen `LaunchBackground` #b81f8a; the task family: `doRed` #d03d33 as a fill, `doRedText` #a8261e light / #ff8f85 dark), `JSONValue` (any JSON kept as it came: unknown fields survive, whole numbers stay `Int64` – MatDo's revisions are ticks –, `null` is written, for a `PATCH`), `ISODate` (moments of .NET with seven digits of a second), and **`MatCloudClient`** – MatCloud's protocol for an app without a module of its own (MatCloud `src/MatCloud.Contract`, `docs/CONTRACT.md`): the sign-in in the browser for ONE app (`startLink` → `code` + `verificationUrl`, `waitForLink` polls `link/poll` until `Approved`/`Denied`/`Expired`), `account`, `logout`, the general sync (`changes`/`allChanges` – `latest` is the revision of the last item of a set –, `wait` (long poll ≤ 30 s), `push` cut into batches of ≤ 200 items and ≤ 24 MB, data over 2,000,000 characters left out), every request with `X-MatCloud-Protocol: 1` and the user agent `<App>/<version> (ios)`. MatKit has no UIKit and no localisation (the apps say its errors in their language).
+`KeychainStore`, `MultipartBody` (+ streaming `Writer`), `MatAppHeader` (the head of the settings of every app, as the head of the menu of the PWAs: the logo – the app icon as the image set `Logo`, rounded like iOS –, the name, small lines below: version and the list/connection shown), `MatTheme` (`orchid` #b81f8a only as a FILL with white on it; `orchidText` for text, symbols and the tint – #7d0e5c light, #ff9ad8 dark: readable on the glass of iOS 26; the asset AccentColor the same, the launch screen `LaunchBackground` #b81f8a; the task family: `doRed` #d03d33 as a fill, `doRedText` #a8261e light / #ff8f85 dark), `JSONValue` (any JSON kept as it came: unknown fields survive, whole numbers stay `Int64` – MatDo's revisions are ticks –, `null` is written, for a `PATCH`), `ISODate` (moments of .NET with seven digits of a second), and **`MatCloudClient`** – MatCloud's protocol for an app without a module of its own (MatCloud `src/MatCloud.Contract`, `docs/CONTRACT.md`): the sign-in in the browser for ONE app (`startLink` → `code` + `verificationUrl`, `waitForLink` polls `link/poll` until `Approved`/`Denied`/`Expired`), `account`, `logout`, the general sync (`changes`/`allChanges` – `latest` is the revision of the last item of a set –, `wait` (long poll ≤ 30 s), `push` cut into batches of ≤ 200 items and ≤ 24 MB, data over 2,000,000 characters left out), every request with `X-MatCloud-Protocol: 1` and the user agent `<App>/<version> (ios)`. MatKit has no UIKit and no localisation (the apps say its errors in their language).
 
 ### MatPhoto (`Apps/MatPhoto`)
 
@@ -197,7 +197,21 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
   `Schedule.changes` = the fields that change (`dueDate`, `dueTime`, `recurrence`, `recurrenceText`) → `ListStore.schedule` → `update` (a local record; MatDo
   a `PATCH`, queued offline). No multi-select yet. `TaskDetailView` edits a draft and sends only the fields that changed (the date with `ScheduleSheet` into
   the draft; deadline, priority, labels, project/section/parent, the assignee of a MatDo team project via `projects/{id}/members`, sub-tasks,
-  comments, history). MatDo's answer to a change queued before a delete never brings the task back (`waitsForDelete`). `CompletedView` (Erledigt) lists the check-offs; the newest one of a task can be taken back. Empty lists offer the first task.
+  comments – only one's own can be deleted (`authorId`) –, history, "Reihum": `RotationPicker`, the field `rotation`). MatDo's answer to a change queued before a delete never brings the task back (`waitsForDelete`). `CompletedView` (Erledigt) lists the check-offs; the newest one of a task can be taken back. Empty lists offer the first task.
+- **Parity with MatDo's web** (`docs/MATDO-PARITY.md`, the table of every feature): the long-press menu says "Projekt" (as the web's field) with the
+  sections of each project (`TaskMenu.move`); tab badges Heute (due and overdue) and Eingang; Demnächst has a "+" per day. **Projekte** (`ProjectsView`): favourites (projects
+  and labels), my projects (sub-projects indented: `ProjectTree`, `parentId`), a section per team (MatDo), Zusammenarbeit › Teams (`managesTeams` = feature
+  `teamAdmin` of `me`, read once per start), labels (context menu: edit – `LabelEditor` name/colour/favourite –, favourite, delete), the filters (`TaskFilter.presets(for:)`:
+  "Mir zugewiesen" with team projects), Erledigt, Archiv (`ListIndex.archived`). `ProjectEditor`: name, favourite, archived, "In Projekt" (parent), colour, on
+  MatDo "Geteilt mit" (personal or a team: `teamId`; asks first when assignees go). A project's menu: sections, "Aufgaben sortieren" (edit mode, `onMove` per
+  part → `ListStore.reorder`: `sortOrder` 1…n, MatDo `tasks/reorder`), "Abschnitte sortieren" (`SectionOrderSheet` → `reorderSections`: `PATCH sections/{id}`),
+  "Team und Mitglieder" (team project) / "Mit einem Team teilen". **Teams** (`App/Views/TeamsView.swift`, MatDo only, online – `store.api`, the calls in
+  `Shared/Sync/MatDoAPI+Teams.swift`): `TeamsView`, `TeamView` (members with roles, add by address, role, remove, leave, delete, its projects, a new team
+  project), `TeamEditor`, `PutzplanView` (`teams/{id}/plan`, a week person by person, the check-off of the one due now). Suche: chip "Zugewiesen", `SortMenu`
+  (`TaskSort`: manual/date/priority/name/created, descending; also on a filter). `KeywordsView` (Settings › Schlüsselwörter of the list shown: local lists
+  edit their `settings` record – `ListStore.setKeywords` –, MatDo shows them with a link to its web; "Ausprobieren" with the local parser). Settings: the app
+  at the top (`MatAppHeader`), reminders at the time or 10/30/60 min before (`Reminders.minutesBefore`) and the daily overview (`Reminders.digest`/`digestTime`:
+  the next 7 days, each with what is due, ids `digest.<day>…`).
 - **Reminders** (`App/Reminders.swift`): local notifications for the nearest 60 tasks with a time of all lists, category `task` with the actions
   "Erledigt"/"Morgen" (handled in `AppDelegate`; a tap opens the task); the number on the icon (opt-in) = due today and overdue. Planned again a second after
   every change and when the app goes to the background.
@@ -221,7 +235,8 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
 - Strings: as MatPhoto (English keys, `Resources/de.lproj`, plurals in the stringsdicts; the extension: `Widgets/de.lproj`, and `Shared/Widget` in both
   tables); `check-strings.mjs` checks every app (also App Intents titles, `IntentDescription`, `.configurationDisplayName`, `dialog:` …).
 - Decisions: one cloud list per cloud account (FORMAT.md) – ThixCloud is the sync of a list on this iPhone, not a list of its own; a MatDo list never makes projects from the text (`allowNewProjects` false, as MatDo's dialog);
-  label names have no spaces (MatDo makes them `-`); the inbox is shown as "Eingang"/"Inbox" whatever its stored name; no reorder by drag yet.
+  label names have no spaces (MatDo makes them `-`); the inbox is shown as "Eingang"/"Inbox" whatever its stored name; teams exist only on a MatDo server
+  (a local or ThixCloud list shows none – never faked); the keywords of a MatDo account are changed in its web.
 
 ## Build / test
 
@@ -277,7 +292,12 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
   "Auf diesem iPhone loslegen", an empty Heute, two quick adds, settings, the list's page, its switch of the sync → the sign-in), and the widgets
   (`test7Widgets`: the gallery, home and lock screen, light and dark), the swipe and the schedule sheet (`test8SwipeAndSchedule`: swipe → Löschen → the
   question → gone, also from Eingang; swipe → Planen → Morgen keeps 18:00; the menu's Planen opens the sheet, its Löschen deletes; `test9SwipeAndScheduleDark`
-  the swipe and the sheet in dark). `ScheduleTests` (quick days, resolve, changes), `TaskActionStoreTests` (delete with the sub-tasks in a local list –
+  the swipe and the sheet in dark); `ParityScreenshotTests` (`SCREENSHOT_CLASS=ParityScreenshotTests`, needs a test MatDo seeded with a team – the
+  throwaway on ve-docker-2 port 14861 of 10.12., `seed.mjs` in the scratchpad of that session: Ben, "WG Lindenstraße", "Haushalt" with a rotation): the menu with
+  Projekt, Projekte with the team, Teams, the team, the Putzplan, a team project, sorting, a task with assignee and Reihum, Mir zugewiesen, the settings head and
+  the keywords, light and dark – every screen fails on English words left in German (`german(_:)`). `ParityMatDoTests`/`ParityLocalTests` (order, sections,
+  a team project, rotation, archive, labels, Mir zugewiesen, teams and plan, keywords of a local list); `LiveMatDoTests.testATeamWithAProjectARotationAndItsPlan`
+  (skipped without `teamAdmin`). `ScheduleTests` (quick days, resolve, changes), `TaskActionStoreTests` (delete with the sub-tasks in a local list –
   a restart, the widgets' snapshot –, a ThixCloud list – tombstones –, a MatDo list – a change queued before the delete –; schedule in all three). `LocalStoreTests`: a new list, quick add, a repeating check-off, a restart,
   deleting, switching the sync on (push, the cloud list down, the account's keywords stay) and off, a new synced list, the migration of 0.1, one list per
   account; `WidgetTests`: the snapshot, the views, a check-off in a widget made once by the store, the links. Test MatDo of the MatDo agent: http://10.10.238.204:14860 (9.12.2026).

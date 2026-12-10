@@ -282,17 +282,41 @@ struct TaskMenu: View {
             Label("Priority", systemImage: "flag")
         }
 
+        // "Projekt", as the field of MatDo's page of a task: the project and, where it has them, its sections (the one of the task is ticked)
         Menu {
             ForEach(store.index.projects) { project in
-                Button {
-                    store.update(task.id, ["projectId": .string(project.id), "sectionId": .null, "parentId": .null])
-                } label: {
-                    Text(project.isInbox ? String(localized: "Inbox") : project.name)
+                let name = project.isInbox ? String(localized: "Inbox") : project.name
+                let here = task.projectId == project.id
+                if project.sections.isEmpty {
+                    Button {
+                        move(to: project.id, section: nil)
+                    } label: {
+                        Label(name, systemImage: here ? "checkmark" : project.isInbox ? "tray" : project.teamId != nil ? "person.2" : "number")
+                    }
+                } else {
+                    Menu {
+                        Button {
+                            move(to: project.id, section: nil)
+                        } label: {
+                            Label("No section", systemImage: here && task.sectionId == nil ? "checkmark" : "tray")
+                        }
+
+                        ForEach(project.sections) { section in
+                            Button {
+                                move(to: project.id, section: section.id)
+                            } label: {
+                                Label(section.name, systemImage: here && task.sectionId == section.id ? "checkmark" : "rectangle.split.1x2")
+                            }
+                        }
+                    } label: {
+                        Label(name, systemImage: here ? "checkmark" : project.isInbox ? "tray" : project.teamId != nil ? "person.2" : "number")
+                    }
                 }
             }
         } label: {
-            Label("Move to", systemImage: "folder")
+            Label("Project", systemImage: "folder")
         }
+        .accessibilityIdentifier("menuProject")
 
         Divider()
         Button(role: .destructive) {
@@ -300,6 +324,14 @@ struct TaskMenu: View {
         } label: {
             Label("Delete", systemImage: "trash")
         }
+    }
+}
+
+extension TaskMenu {
+    /// Into a project (and a section of it): the sub-tasks go along, a parent stays behind.
+    fileprivate func move(to project: String, section: String?) {
+        guard task.projectId != project || task.sectionId != section else { return }
+        store.update(task.id, ["projectId": .string(project), "sectionId": .optional(section), "parentId": .null])
     }
 }
 

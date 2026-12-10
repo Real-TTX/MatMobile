@@ -2,7 +2,9 @@ import MatKit
 import SwiftUI
 import UserNotifications
 
-/// Settings (the gear): the lists (connections) and signing in, the reminders and the number on the icon, the name of this device, the language, about.
+/// Settings (the gear): at the top the app – its logo and name, the version and the list shown (as the head of the menu of MatDo's web) –, the lists
+/// (connections) and signing in, the keywords of the list shown, the reminders (at the time or before, the daily overview) and the number on the icon,
+/// the name of this device, the language, about.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -14,10 +16,17 @@ struct SettingsView: View {
     @State private var denied = false
     @State private var naming = false
     @State private var newName = ""
+    @State private var minutesBefore = Reminders.minutesBefore
+    @State private var digest = Reminders.digest
+    @State private var digestTime = LocalDate.today().date(time: Reminders.digestTime)
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    MatAppHeader(logo: Image("Logo"), name: "MatDo", lines: headerLines)
+                }
+
                 Section {
                     ForEach(model.connections) { connection in
                         NavigationLink {
@@ -57,6 +66,19 @@ struct SettingsView: View {
                     Text("A list on this iPhone needs no account; with the sync of ThixCloud it is the same as with ThixDo on your computers (one list per account). A MatDo list is the one of your server, with its teams.")
                 }
 
+                if let store = model.current {
+                    Section {
+                        NavigationLink {
+                            KeywordsView(store: store)
+                        } label: {
+                            Label("Keywords", systemImage: "textformat")
+                        }
+                        .accessibilityIdentifier("keywords")
+                    } footer: {
+                        Text("Words the quick add reads, as “Projekt EIMER” – those of the list shown.")
+                    }
+                }
+
                 Section {
                     Toggle("Reminders at the time of a task", isOn: $reminders)
                         .onChange(of: reminders) { _, on in
@@ -68,6 +90,39 @@ struct SettingsView: View {
                             }
                             Reminders.shared.schedule()
                         }
+                    if reminders {
+                        Picker("Remind", selection: $minutesBefore) {
+                            ForEach(Reminders.leadChoices, id: \.self) { minutes in
+                                Text(minutes == 0 ? String(localized: "At the time") : minutes == 60 ? String(localized: "An hour before")
+                                     : String(localized: "\(minutes) minutes before")).tag(minutes)
+                            }
+                        }
+                        .accessibilityIdentifier("reminderLead")
+                        .onChange(of: minutesBefore) { _, value in
+                            Reminders.minutesBefore = value
+                            Reminders.shared.schedule()
+                        }
+                    }
+
+                    Toggle("Daily overview", isOn: $digest)
+                        .accessibilityIdentifier("digest")
+                        .onChange(of: digest) { _, on in
+                            Reminders.digest = on
+                            if on {
+                                Task {
+                                    denied = !(await Reminders.requestPermission())
+                                }
+                            }
+                            Reminders.shared.schedule()
+                        }
+                    if digest {
+                        DatePicker("Time of the overview", selection: $digestTime, displayedComponents: .hourAndMinute)
+                            .onChange(of: digestTime) { _, value in
+                                Reminders.digestTime = LocalTime.now(value)
+                                Reminders.shared.schedule()
+                            }
+                    }
+
                     Toggle("Number on the app icon", isOn: $badge)
                         .onChange(of: badge) { _, on in
                             Reminders.badge = on
@@ -88,7 +143,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Notifications")
                 } footer: {
-                    Text("A task with a time reminds you then, with “Mark done” and “Tomorrow”. The number counts what is due today and overdue.")
+                    Text("A task with a time reminds you then, with “Mark done” and “Tomorrow”; the overview says each morning what is due. The number counts what is due today and overdue.")
                 }
 
                 Section {
@@ -151,6 +206,16 @@ struct SettingsView: View {
                 denied = settings.authorizationStatus == .denied && (reminders || badge)
             }
         }
+    }
+
+    /// Under the name: the version and the list shown.
+    private var headerLines: [String] {
+        var lines = [String(localized: "Version \(Self.version)")]
+        if let connection = model.current?.connection {
+            lines.append(connection.name + " · " + (connection.isLocal ? connection.detail : "MatDo · \(connection.detail)"))
+        }
+
+        return lines
     }
 
     static var language: String {

@@ -17,6 +17,10 @@ final class FakeMatDo: FakeServer, @unchecked Sendable {
     /// The next request is done, but its answer never arrives (the network broke on the way back).
     var loseNextAnswer = false
     var token = "mdo_test"
+    /// The teams of the person (`GET teams`) and their members.
+    var teams: [JSONValue] = [["id": "7", "name": "WG", "description": .null, "color": "#299438", "role": "owner", "members": 2, "projects": 1]]
+    var members: [JSONValue] = [["id": "70", "userId": "1", "name": "Admin", "email": "admin@example.com", "role": "owner", "isMe": true],
+                                ["id": "71", "userId": "5", "name": "Ben", "email": "ben@example.com", "role": "member", "isMe": false]]
     private(set) var calls: [String] = []
 
     init() {
@@ -131,7 +135,7 @@ final class FakeMatDo: FakeServer, @unchecked Sendable {
         switch (method, parts.count, parts.first ?? "") {
         case ("GET", 1, "me"):
             return .json(200, ["id": "1", "name": "Admin", "email": "admin@example.com", "timeZone": "Europe/Berlin", "today": .string(today.iso),
-                               "keywords": data.settings!.fields["keywords"]!, "features": ["quick", "parse", "comments"]])
+                               "keywords": data.settings!.fields["keywords"]!, "features": ["quick", "parse", "comments", "teams", "teamAdmin", "rotation", "reorder"]])
         case ("GET", 1, "changes"):
             let since = request.query("since").flatMap { Int64($0) }
             let full = since == nil
@@ -182,6 +186,48 @@ final class FakeMatDo: FakeServer, @unchecked Sendable {
             }
 
             return .json(200, data.tasks[t.id]!.json)
+        case ("POST", 2, "tasks") where parts[1] == "reorder":
+            for (index, id) in (body["ids"]?.array ?? []).compactMap(\.text).enumerated() {
+                if var t = data.tasks[id] {
+                    t.sortOrder = Double(index + 1)
+                    save(task: t)
+                }
+            }
+
+            return .answer(204, Data())
+        case ("PATCH", 2, "sections"):
+            guard var p = data.projects.values.first(where: { $0.sections.contains { $0.id == parts[1] } }) else { return .error(404, "Nicht gefunden.") }
+            p.sections = p.sections.map { section in
+                var section = section
+                if section.id == parts[1] {
+                    if let order = body["sortOrder"] { section.fields["sortOrder"] = order }
+                    if let name = body["name"]?.string { section.name = name }
+                }
+                return section
+            }
+            save(project: p)
+            return .json(200, data.projects[p.id]!.json)
+        case ("PATCH", 2, "projects"):
+            guard var p = data.projects[parts[1]] else { return .error(404, "Nicht gefunden.") }
+            for (key, value) in body.object ?? [:] {
+                p.fields[key] = value
+            }
+            if let team = body["teamId"] {
+                p.fields["teamName"] = team == .null ? .null : "WG"
+            }
+            save(project: p)
+            return .json(200, data.projects[p.id]!.json)
+        case ("GET", 1, "teams"):
+            return .json(200, .array(teams))
+        case ("GET", 3, "teams") where parts[2] == "members":
+            return .json(200, .array(members))
+        case ("GET", 3, "teams") where parts[2] == "plan":
+            return .json(200, ["teamId": .string(parts[1]), "teamName": "WG", "weekStart": "2026-10-19", "weekEnd": "2026-10-25", "anyPlan": true,
+                               "members": .array(members),
+                               "entries": [["taskId": "9", "content": "Bad putzen", "projectId": "2", "projectName": "Haushalt", "date": "2026-10-21",
+                                            "assigneeId": "5", "assigneeName": "Ben", "isNext": true, "done": false, "doneBy": .null],
+                                           ["taskId": "9", "content": "Bad putzen", "projectId": "2", "projectName": "Haushalt", "date": "2026-10-19",
+                                            "assigneeId": "1", "assigneeName": "Admin", "isNext": false, "done": true, "doneBy": "Admin"]]])
         case ("PATCH", 2, "tasks"):
             guard var t = data.tasks[parts[1]] else { return .error(404, "Nicht gefunden.") }
             if let content = body["content"]?.string, content.isEmpty {
@@ -218,6 +264,10 @@ final class FakeMatDo: FakeServer, @unchecked Sendable {
         case ("POST", 1, "projects"):
             var p = DoProject.new(name: body["name"]?.string ?? "", color: body["color"]?.string ?? "#808080", sortOrder: data.projects.count, by: "server")
             p.fields["id"] = .string(newID())
+            if let team = body["teamId"]?.text {
+                p.fields["teamId"] = .string(team)
+                p.fields["teamName"] = "WG"
+            }
             save(project: p)
             return .json(200, data.projects[p.id]!.json)
         case ("POST", 3, "projects") where parts[2] == "sections":
