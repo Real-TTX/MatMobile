@@ -838,15 +838,17 @@ final class ListStore {
     }
 
     /// The quick add: the text read by the parser (MatDo: by MatDo – the task shown at once is the local parser's, MatDo's answer replaces it), with the
-    /// defaults of the page. Answers the id of the new task.
+    /// defaults of the page. Answers the id of the new task. `off` = kinds the text is not read for (the x of a chip, a choice made by hand): MatDo's
+    /// `tasks/quick` cannot be told so, so such a task goes to MatDo as fields (`POST tasks`) as this parser read it – with MatDo's keywords, which the
+    /// list has.
     @discardableResult
-    func quickAdd(_ text: String, defaults: QuickDefaults = QuickDefaults()) -> String? {
+    func quickAdd(_ text: String, defaults: QuickDefaults = QuickDefaults(), off: Set<TokenKind> = []) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             return nil
         }
 
-        let result = QuickAddParser.parse(trimmed, snapshot.data.parseContext(today: today(), now: LocalTime.now(now())))
+        let result = localParse(trimmed, off: off)
         var task = DoTask.new(content: result.title.isEmpty ? trimmed : result.title, projectId: nil, by: device, now: now())
         let project = result.project.flatMap { snapshot.data.project(named: $0) }
         task.projectId = project?.id ?? defaults.projectId ?? snapshot.data.inbox?.id
@@ -874,6 +876,9 @@ final class ListStore {
                 let label = DoLabel.new(name: name, sortOrder: snapshot.data.labels.count + newLabels.count, by: device, now: now())
                 newLabels.append(label)
                 labelIDs.append(label.id)
+            } else if !off.isEmpty {
+                // MatDo makes the labels of a `tasks/quick` itself; a task sent as fields needs them made first
+                labelIDs.append(addLabel(name: name, color: "#808080"))
             }
         }
 
@@ -890,14 +895,24 @@ final class ListStore {
             let clientID = Format.newID()
             task.fields["id"] = .string(PendingOp.localPrefix + clientID)
             snapshot.data.tasks[task.id] = task
-            var body: [String: JSONValue] = ["text": .string(trimmed), "clientId": .string(clientID)]
-            if let projectId = defaults.projectId { body["projectId"] = .string(projectId) }
-            if let sectionId = defaults.sectionId { body["sectionId"] = .string(sectionId) }
-            if let parentId = defaults.parentId { body["parentId"] = .string(parentId) }
-            if let due = defaults.dueDate { body["dueDate"] = .string(due.iso) }
-            enqueue(PendingOp(method: "POST", path: "tasks/quick", body: .object(body), kind: .task, localID: task.id))
-            if !defaults.labelIds.isEmpty {
-                enqueue(PendingOp(method: "PATCH", path: "tasks/\(task.id)", body: ["labels": .array(task.labels.map(JSONValue.string))], kind: .task))
+            if off.isEmpty {
+                var body: [String: JSONValue] = ["text": .string(trimmed), "clientId": .string(clientID)]
+                if let projectId = defaults.projectId { body["projectId"] = .string(projectId) }
+                if let sectionId = defaults.sectionId { body["sectionId"] = .string(sectionId) }
+                if let parentId = defaults.parentId { body["parentId"] = .string(parentId) }
+                if let due = defaults.dueDate { body["dueDate"] = .string(due.iso) }
+                enqueue(PendingOp(method: "POST", path: "tasks/quick", body: .object(body), kind: .task, localID: task.id))
+                if !defaults.labelIds.isEmpty {
+                    enqueue(PendingOp(method: "PATCH", path: "tasks/\(task.id)", body: ["labels": .array(task.labels.map(JSONValue.string))], kind: .task))
+                }
+            } else {
+                var body = task.fields
+                for key in ["id", "revision", "updatedAt", "updatedBy", "createdAt", "comments", "completions", "formatVersion"] {
+                    body.removeValue(forKey: key)
+                }
+
+                body["clientId"] = .string(clientID)
+                enqueue(PendingOp(method: "POST", path: "tasks", body: .object(body), kind: .task, localID: task.id))
             }
         }
 
@@ -1359,8 +1374,10 @@ final class ListStore {
         return try? await MatDoAPI(server: server, token: token, session: session).parse(text)
     }
 
-    func localParse(_ text: String) -> ParseResult {
-        QuickAddParser.parse(text, snapshot.data.parseContext(today: today(), now: LocalTime.now(now())))
+    func localParse(_ text: String, off: Set<TokenKind> = []) -> ParseResult {
+        var context = snapshot.data.parseContext(today: today(), now: LocalTime.now(now()))
+        context.disabled = off
+        return QuickAddParser.parse(text, context)
     }
 
     /// The members of a team project (the assignee), MatDo only.

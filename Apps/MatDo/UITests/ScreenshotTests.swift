@@ -310,6 +310,102 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(tomorrow.waitForExistence(timeout: 5), "moved to tomorrow")
     }
 
+    /// The quick add with its buttons: a suggestion while typing #, a chip switched off, priority, labels, deadline, description, the project with a
+    /// section – the task lands as chosen.
+    func test10QuickAdd() throws {
+        let app = launch(show: "demo-cloud")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task").firstMatch.waitForExistence(timeout: 30))
+        sleep(1)
+        app.buttons["add"].firstMatch.tap()
+        let text = app.textViews["quickText"]
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        text.typeText("Steuern zahlen morgen p2 #Arb")
+        let suggestion = app.buttons["#Arbeit"]
+        XCTAssertTrue(suggestion.waitForExistence(timeout: 5), "# offers the projects")
+        sleep(1)
+        shot(app, "03b-quick-suggestions")
+        suggestion.tap()
+        XCTAssertEqual(text.value as? String, "Steuern zahlen morgen p2 #Arbeit ")
+
+        // the x of the date chip leaves "morgen" in the title
+        let keep = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "als Text lassen")).firstMatch
+        XCTAssertTrue(keep.waitForExistence(timeout: 5))
+        keep.tap()
+        XCTAssertTrue(app.buttons["readAgain"].waitForExistence(timeout: 5))
+
+        app.buttons["quickPriority"].tap()
+        app.buttons["Priorität 1"].tap()
+        app.buttons["quickLabels"].tap()
+        app.buttons["telefon"].firstMatch.tap()
+        app.buttons["labelsDone"].tap()
+        app.buttons["quickDeadline"].tap()
+        XCTAssertTrue(app.buttons["deadlineDone"].waitForExistence(timeout: 5))
+        app.buttons["deadlineDone"].tap()
+        let description = app.textFields["quickDescription"].exists ? app.textFields["quickDescription"] : app.textViews["quickDescription"]
+        description.tap()
+        description.typeText("Belege liegen im Ordner")
+        sleep(1)
+        shot(app, "03c-quick-buttons")
+
+        app.buttons["quickProject"].tap()
+        XCTAssertTrue(app.buttons["Haus und Garten"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot(app, "03d-quick-project")
+        app.buttons["Haus und Garten"].tap()
+        XCTAssertTrue(app.buttons["Planung"].waitForExistence(timeout: 5))
+        app.buttons["Planung"].tap()
+        XCTAssertTrue(app.buttons["quickProject"].label.contains("Haus und Garten / Planung"), app.buttons["quickProject"].label)
+        app.buttons["addTask"].tap()
+        sleep(1)
+        app.buttons["quickClose"].tap()
+
+        // on Heute (the page's day: the text's date was switched off), with what was chosen
+        let made = row(app, "Steuern zahlen morgen")
+        XCTAssertTrue(made.waitForExistence(timeout: 5), "the date words stay in the title")
+        made.tap()
+        XCTAssertTrue(app.staticTexts["Belege liegen im Ordner"].waitForExistence(timeout: 5) || app.textViews["Belege liegen im Ordner"].exists
+                      || app.textFields.matching(NSPredicate(format: "value == %@", "Belege liegen im Ordner")).firstMatch.exists)
+        sleep(1)
+        shot(app, "03e-quick-made")
+    }
+
+    /// The button "Ansicht" beside the settings: show completed on Heute, then a project sorted by priority with its check-offs.
+    func test11View() throws {
+        let app = launch(show: "demo-cloud")
+        let tabs = app.tabBars.buttons
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task").firstMatch.waitForExistence(timeout: 30))
+        let menu = app.buttons["viewMenu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "Heute has the button Ansicht")
+        menu.tap()
+        let showCompleted = app.buttons["Erledigte zeigen"].firstMatch
+        XCTAssertTrue(showCompleted.waitForExistence(timeout: 5))
+        sleep(1)
+        shot(app, "24-view-menu")
+        showCompleted.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "completedSection").firstMatch.waitForExistence(timeout: 5)
+                      || app.staticTexts["Heute erledigt"].waitForExistence(timeout: 5), "the check-offs of today show")
+
+        // a project: sorted by priority, with what was checked off
+        tabs.element(boundBy: 3).tap()
+        let work = app.staticTexts["Arbeit"].firstMatch
+        XCTAssertTrue(work.waitForExistence(timeout: 5))
+        work.tap()
+        let projectMenu = app.buttons["viewMenu"].firstMatch
+        XCTAssertTrue(projectMenu.waitForExistence(timeout: 5))
+        projectMenu.tap()
+        app.buttons["Erledigte zeigen"].firstMatch.tap()
+        XCTAssertTrue(row(app, "Rechnung bezahlt").waitForExistence(timeout: 5) || app.staticTexts["Rechnung bezahlt"].waitForExistence(timeout: 5),
+                      "the project's check-offs show")
+        projectMenu.tap()
+        let sortBy = app.buttons["Sortieren nach"].firstMatch
+        XCTAssertTrue(sortBy.waitForExistence(timeout: 5))
+        sortBy.tap()
+        app.buttons["Priorität"].firstMatch.tap()
+        sleep(1)
+        shot(app, "25-view-project")
+        XCTAssertTrue(app.buttons["viewMenu"].firstMatch.exists)
+    }
+
     /// The swipe and the schedule sheet in dark.
     func test9SwipeAndScheduleDark() throws {
         let app = launch(appearance: "dark", show: "demo-cloud")

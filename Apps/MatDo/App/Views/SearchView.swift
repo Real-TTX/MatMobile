@@ -293,20 +293,30 @@ struct Chip: View {
 struct FilterResultView: View {
     let store: ListStore
     let filter: TaskFilter
-    @State private var sort = TaskSort.due
-    @State private var descending = false
+    @AppStorage private var view: ViewOptions
+    static let standard = ViewOptions(sort: .due)
+
+    init(store: ListStore, filter: TaskFilter) {
+        self.store = store
+        self.filter = filter
+        _view = AppStorage(wrappedValue: Self.standard, "view.filter.\(store.connection.id).\(filter.id)")
+    }
 
     var body: some View {
         let today = LocalDate.today()
-        let tasks = sort.sorted(store.index.open.filter { filter.matches($0, store: store, today: today) }, descending: descending)
-        TaskListPage(store: store, title: filter.title, defaults: QuickDefaults(), isEmpty: tasks.isEmpty, emptyTitle: String(localized: "No tasks")) {
+        let tasks = view.sorted(store.index.open.filter { filter.matches($0, store: store, today: today) })
+        TaskListPage(store: store, title: filter.title, defaults: QuickDefaults(), isEmpty: tasks.isEmpty && !view.showCompleted,
+                     emptyTitle: String(localized: "No tasks"), view: $view, standardView: Self.standard) {
             Section {
                 ForEach(tasks) { TaskRow(store: store, task: $0) }
             }
-        }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                SortMenu(sort: $sort, descending: $descending)
+
+            if view.showCompleted {
+                CompletedSection(store: store) { task, _ in
+                    var open = task
+                    open.isCompleted = false
+                    return filter.matches(open, store: store, today: today)
+                }
             }
         }
     }

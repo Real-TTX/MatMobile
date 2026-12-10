@@ -10,6 +10,9 @@ struct TaskListPage<Content: View>: View {
     let isEmpty: Bool
     var emptyTitle = String(localized: "Nothing to do")
     var emptyText = String(localized: "Add your first task – the quick add reads dates, #projects, @labels and p1–p4.")
+    /// The view of the page (the button "Ansicht" beside the settings) and its default; nil = no such button.
+    var view: Binding<ViewOptions>?
+    var standardView = ViewOptions(sort: .manual)
     @ViewBuilder let content: () -> Content
     @Environment(\.quickAdd) private var quickAdd
 
@@ -56,6 +59,13 @@ struct TaskListPage<Content: View>: View {
             await store.sync()
         }
         .navigationTitle(title)
+        .toolbar {
+            if let view {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ViewMenu(options: view, standard: standardView)
+                }
+            }
+        }
     }
 }
 
@@ -100,14 +110,17 @@ struct TodayView: View {
     let store: ListStore
     /// The overdue tasks being rescheduled (the ids when "Reschedule" was tapped).
     @State private var rescheduling: [String]?
+    @AppStorage("view.today") private var view = Self.standard
+    static let standard = ViewOptions(sort: .due)
 
     var body: some View {
         let today = LocalDate.today()
-        let due = store.index.open.filter { $0.dueDate.map { $0 <= today } ?? false }.sorted(by: ListIndex.byDue)
-        let overdue = due.filter { $0.dueDate! < today }
-        let todays = due.filter { $0.dueDate! == today }
-        TaskListPage(store: store, title: String(localized: "Today"), defaults: QuickDefaults(dueDate: today), isEmpty: due.isEmpty,
-                     emptyTitle: String(localized: "Nothing due today"), emptyText: String(localized: "Enjoy the day – or add what you want to do today.")) {
+        let due = store.index.open.filter { $0.dueDate.map { $0 <= today } ?? false }
+        let overdue = view.sorted(due.filter { $0.dueDate! < today })
+        let todays = view.sorted(due.filter { $0.dueDate! == today })
+        TaskListPage(store: store, title: String(localized: "Today"), defaults: QuickDefaults(dueDate: today), isEmpty: due.isEmpty && !view.showCompleted,
+                     emptyTitle: String(localized: "Nothing due today"), emptyText: String(localized: "Enjoy the day – or add what you want to do today."),
+                     view: $view, standardView: Self.standard) {
             if !overdue.isEmpty {
                 Section {
                     ForEach(overdue) { TaskRow(store: store, task: $0) }
@@ -130,6 +143,10 @@ struct TodayView: View {
                     ForEach(todays) { TaskRow(store: store, task: $0) }
                 }
             }
+
+            if view.showCompleted {
+                CompletedSection(store: store, title: String(localized: "Completed today")) { _, completion in completion.isOn(today) }
+            }
         }
         // the sheet of the swipe for every overdue task: each takes the day chosen and keeps its time and repetition
         .sheet(isPresented: Binding(get: { rescheduling != nil }, set: { if !$0 { rescheduling = nil } })) {
@@ -150,14 +167,17 @@ struct TodayView: View {
 struct UpcomingView: View {
     let store: ListStore
     static let days = 14
+    @AppStorage("view.upcoming") private var view = Self.standard
+    static let standard = ViewOptions(sort: .due)
 
     var body: some View {
         let today = LocalDate.today()
         let end = today.adding(days: Self.days - 1)
-        let tasks = store.index.open.filter { $0.dueDate.map { $0 <= end } ?? false }.sorted(by: ListIndex.byDue)
+        let tasks = view.sorted(store.index.open.filter { $0.dueDate.map { $0 <= end } ?? false })
         let overdue = tasks.filter { $0.dueDate! < today }
-        TaskListPage(store: store, title: String(localized: "Upcoming"), defaults: QuickDefaults(dueDate: today.adding(days: 1)), isEmpty: tasks.isEmpty,
-                     emptyTitle: String(localized: "Nothing in the next two weeks")) {
+        TaskListPage(store: store, title: String(localized: "Upcoming"), defaults: QuickDefaults(dueDate: today.adding(days: 1)),
+                     isEmpty: tasks.isEmpty && !view.showCompleted, emptyTitle: String(localized: "Nothing in the next two weeks"),
+                     view: $view, standardView: Self.standard) {
             if !overdue.isEmpty {
                 Section("Overdue") {
                     ForEach(overdue) { TaskRow(store: store, task: $0) }
@@ -175,6 +195,13 @@ struct UpcomingView: View {
                         Text(offset == 0 ? String(localized: "Today") + " · " + DayText.heading(day)
                              : offset == 1 ? String(localized: "Tomorrow") + " · " + DayText.heading(day) : DayText.heading(day))
                     }
+                }
+            }
+
+            if view.showCompleted {
+                // the check-offs of what was due in these two weeks (or is checked off today)
+                CompletedSection(store: store) { _, completion in
+                    completion.isOn(today) || completion.dueDate.map { $0 >= today && $0 <= end } ?? false
                 }
             }
         }
@@ -208,8 +235,15 @@ struct ProjectTasksView: View {
     @State private var reordering = false
     @State private var orderingSections = false
     @State private var showTeam = false
-    @State private var showDone = false
+    @AppStorage private var view: ViewOptions
+    static let standard = ViewOptions(sort: .manual)
     @Environment(\.dismiss) private var dismiss
+
+    init(store: ListStore, projectID: String) {
+        self.store = store
+        self.projectID = projectID
+        _view = AppStorage(wrappedValue: Self.standard, "view.project.\(store.connection.id).\(projectID)")
+    }
 
     var body: some View {
         let project = store.data.projects[projectID]
@@ -217,7 +251,8 @@ struct ProjectTasksView: View {
         let sections = project?.sections ?? []
         let loose = top.filter { task in task.sectionId == nil || !sections.contains { $0.id == task.sectionId } }
         TaskListPage(store: store, title: project.map { $0.isInbox ? String(localized: "Inbox") : $0.name } ?? "",
-                     defaults: QuickDefaults(projectId: projectID), isEmpty: top.isEmpty && sections.isEmpty) {
+                     defaults: QuickDefaults(projectId: projectID), isEmpty: top.isEmpty && sections.isEmpty && !view.showCompleted,
+                     view: reordering ? nil : $view, standardView: Self.standard) {
             if reordering {
                 // the order of each part by dragging (MatDo's drag and drop; sub-tasks move with their task)
                 if !loose.isEmpty {
@@ -237,14 +272,14 @@ struct ProjectTasksView: View {
             } else {
             if !loose.isEmpty {
                 Section {
-                    TaskTree(store: store, tasks: loose, folded: $folded)
+                    TaskTree(store: store, tasks: view.sorted(loose), folded: $folded)
                 }
             }
 
             ForEach(sections) { section in
                 let list = top.filter { $0.sectionId == section.id }
                 Section {
-                    TaskTree(store: store, tasks: list, folded: $folded)
+                    TaskTree(store: store, tasks: view.sorted(list), folded: $folded)
                     AddInSectionRow(defaults: QuickDefaults(projectId: projectID, sectionId: section.id))
                 } header: {
                     HStack {
@@ -264,19 +299,9 @@ struct ProjectTasksView: View {
                 }
             }
 
-            // as the filter "Erledigt" of the web's page of a project
-            if showDone {
-                let done = store.data.tasks.values.filter { $0.projectId == projectID && $0.isCompleted }
-                    .sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
-                Section {
-                    ForEach(done.prefix(200)) { TaskRow(store: store, task: $0, options: RowOptions(showProject: false)) }
-                } header: {
-                    HStack {
-                        Text("Completed")
-                        Text("\(done.count)")
-                            .foregroundStyle(.tertiary)
-                    }
-                }
+            // as the filter "Erledigt" of the web's page of a project (Ansicht › Show completed)
+            if view.showCompleted {
+                CompletedSection(store: store) { task, _ in task.projectId == projectID }
             }
             }
         }
@@ -290,11 +315,7 @@ struct ProjectTasksView: View {
                 } else {
                 Menu {
                     Button { sectionName = ""; addingSection = true } label: { Label("Add section", systemImage: "rectangle.stack.badge.plus") }
-                    Toggle(isOn: $showDone) {
-                        Label("Show completed", systemImage: "checkmark.circle")
-                    }
-
-                    if top.count > 1 {
+                    if top.count > 1 && view.sort == .manual {
                         Button { withAnimation { reordering = true } } label: { Label("Reorder tasks", systemImage: "arrow.up.arrow.down") }
                             .accessibilityIdentifier("reorderTasks")
                     }
@@ -443,13 +464,26 @@ struct AddInSectionRow: View {
 struct LabelTasksView: View {
     let store: ListStore
     let labelID: String
+    @AppStorage private var view: ViewOptions
+    static let standard = ViewOptions(sort: .due)
+
+    init(store: ListStore, labelID: String) {
+        self.store = store
+        self.labelID = labelID
+        _view = AppStorage(wrappedValue: Self.standard, "view.label.\(store.connection.id).\(labelID)")
+    }
 
     var body: some View {
         let label = store.index.labelsByID[labelID]
-        let tasks = store.index.open.filter { $0.labels.contains(labelID) }.sorted(by: ListIndex.byDue)
-        TaskListPage(store: store, title: label.map { "@" + $0.name } ?? "", defaults: QuickDefaults(labelIds: [labelID]), isEmpty: tasks.isEmpty) {
+        let tasks = view.sorted(store.index.open.filter { $0.labels.contains(labelID) })
+        TaskListPage(store: store, title: label.map { "@" + $0.name } ?? "", defaults: QuickDefaults(labelIds: [labelID]),
+                     isEmpty: tasks.isEmpty && !view.showCompleted, view: $view, standardView: Self.standard) {
             Section {
                 ForEach(tasks) { TaskRow(store: store, task: $0) }
+            }
+
+            if view.showCompleted {
+                CompletedSection(store: store) { task, _ in task.labels.contains(labelID) }
             }
         }
     }
@@ -488,10 +522,12 @@ struct CompletedView: View {
     }
 }
 
-private struct CompletedRow: View {
+struct CompletedRow: View {
     @Environment(\.openTask) private var openTask
     let store: ListStore
     let entry: CompletedView.Entry
+    /// The day too (a list not grouped by day: Ansicht › Show completed).
+    var showDay = false
 
     var body: some View {
         let canUndo = entry.task.completions.first?.id == entry.completion.id
@@ -502,7 +538,7 @@ private struct CompletedRow: View {
                 Text(entry.task.content)
                 HStack(spacing: 6) {
                     if let at = entry.completion.at {
-                        Text(at.formatted(date: .omitted, time: .shortened))
+                        Text((showDay ? DayText.short(LocalDate(at)) + " " : "") + at.formatted(date: .omitted, time: .shortened))
                     }
 
                     if let next = entry.completion.nextDue {
