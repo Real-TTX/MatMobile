@@ -94,6 +94,49 @@ right there), "Add task" in Control Center, and Siri: "Aufgabe zu MatDo hinzufü
 | Sign-in | none for a list on this iPhone; for its sync in the browser: ThixCloud app `do`; MatDo client `matdo-ios` |
 | Widgets | `info.schmoldt.matdo.widgets` (same app group) |
 
+## MatPaper for iOS
+
+<p align="center">
+  <img src="docs/images/matpaper/10-documents.png" width="190" alt="The documents: first page, correspondent, day, tags, amount">
+  <img src="docs/images/matpaper/14-document.png" width="190" alt="A document: its first page and its filing">
+  <img src="docs/images/matpaper/20-inbox.png" width="190" alt="The inbox: what waits to be confirmed">
+  <img src="docs/images/matpaper/33-confirm.png" width="190" alt="Confirming: the filing and the storage location">
+</p>
+
+<p align="center">
+  <img src="docs/images/matpaper/31-upload.png" width="190" alt="A scan: the pages and the title read on the iPhone">
+  <img src="docs/images/matpaper/32-queue.png" width="190" alt="The queue: in the inbox">
+  <img src="docs/images/matpaper/13-filtered.png" width="190" alt="Filtered by a correspondent">
+  <img src="docs/images/matpaper/10-documents-dark.png" width="190" alt="The documents in dark mode">
+</p>
+
+<p align="center">
+  <img src="docs/images/matpaper/03-sign-in-code.png" width="190" alt="Connecting: the code you allow in MatPaper in the browser">
+  <img src="docs/images/matpaper/15-quicklook.png" width="190" alt="The PDF in QuickLook">
+  <img src="docs/images/matpaper/40-settings.png" width="190" alt="The settings: MatPaper at the top">
+  <img src="docs/images/matpaper/50-widgets.png" width="190" alt="The widgets: the inbox and Scan">
+</p>
+
+The phone app of [MatPaper](https://github.com/Real-TTX/MatPaper), the self-hosted document archive – its sister on Windows and macOS is ThixPaper.
+
+| | |
+|---|---|
+| **Connections** | One or more MatPapers: the address, then a code you allow in MatPaper in the browser (signed in there as always, also through MatIdentity); the iPhone appears under *Account → Connected apps* as "MatPaper (iOS)". |
+| **Documents** | Search over text and title (a number finds the archive number), filters as in the web (correspondents, type, tags – any or all –, project, a span of days), the order (added, date, title, amount, archive number). A document: its first page – a tap opens the file in QuickLook –, the filing, the invoice facts, the recognised text; edit the filing (new correspondents and tags made on the way), share the original or a public link, analyse again, delete (or delete and block). |
+| **Inbox** | What waits, with MatPaper's suggestions (a correspondent found in the text, a new one, the archive number on the label); *Check and confirm* files it into a storage location; a swipe confirms, ignores or deletes; the ignored ones and back. |
+| **Scan** | The document camera of iOS (several pages, one PDF), photos (one PDF) or files of Files – into the inbox, the title read from the first page on the iPhone. Uploads go through a queue: offline they wait, and they go on after the app was left. |
+| **Share** | *MatPaper* in the share sheet of every app: PDFs and pictures into the inbox. |
+| **Offline** | The lists and every document opened stay on the iPhone. |
+| **Widgets** | The inbox (how many wait, the newest), *Scan* on the home screen and in Control Center. |
+
+What changes anything needs a MatPaper whose `/me` lists `filing` (an older one is shown read-only) and a key that may write – the device key may.
+The screenshots come from the UI test against a test MatPaper with invented letters (`APP=MatPaper scripts/mac.sh screenshots`).
+
+| | |
+|---|---|
+| Bundle | `info.schmoldt.matpaper`, share extension `info.schmoldt.matpaper.share`, widgets `info.schmoldt.matpaper.widgets`, app group `group.info.schmoldt.matpaper` |
+| Sign-in | MatPaper's `/api/v1/device/start` + `poll`, client `matpaper-ios` |
+
 ## Building
 
 The Xcode project is generated from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen); it is not committed.
@@ -103,6 +146,7 @@ brew install xcodegen
 bash scripts/build.sh test          # on the Mac: MatKit + MatPhoto's unit tests in the simulator
 bash scripts/build.sh run           # builds, installs and starts MatPhoto in the simulator
 APP=MatDo bash scripts/build.sh test   # the same for MatDo (every command takes APP)
+APP=MatPaper bash scripts/build.sh test   # and MatPaper
 ```
 
 From the PC (Git Bash) on the Mac mini in the network (`ssh mac-mini`):

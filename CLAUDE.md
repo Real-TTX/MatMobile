@@ -238,6 +238,61 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
   label names have no spaces (MatDo makes them `-`); the inbox is shown as "Eingang"/"Inbox" whatever its stored name; teams exist only on a MatDo server
   (a local or ThixCloud list shows none – never faked); the keywords of a MatDo account are changed in its web.
 
+### MatPaper (`Apps/MatPaper`)
+
+The phone app of MatPaper, the self-hosted DMS (as the MatPhoto app is MatPhoto's); ThixPaper is the desktop app of the same paper family. Server
+contract: MatPaper's `/api/v1` (MatPaper `docs/API.md`; ThixPaper's `MatPaperClient` is the desktop client of the same contract) – refusals are
+`{"errors": {"<field>": "<message>"}}`, which `MatAPIError.from` reads since 10.12.2026. Bundle `info.schmoldt.matpaper` (+ `.share`, `.widgets`), app
+group `group.info.schmoldt.matpaper` (also the keychain access group), device client `matpaper-ios` (MatPaper names it "MatPaper (iOS)" since its branch
+`feature/matpaper-ios`; an older MatPaper shows the raw client). User agent `MatPaper/<version> (ios)`. Accent MatPaper green: `MatTheme.paperGreen`
+#268538 only as a FILL (scan button, swipe "Confirm"), `paperGreenText` (#1b6b2d light / #7fd98f dark) for text, symbols and the tint; the asset
+AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
+
+- **Connections** (`Shared/Account.swift`): one or more MatPapers (name, address, account – never a secret) in the app group's defaults, the key of the
+  device (`mp_…`, `token.<id>`) in the keychain; `Connections.currentID` = the MatPaper shown (`ConnectionSwitcher` top left with two or more).
+  Sign-in in the browser: `SignInView` → `DeviceSignIn` on `/api/v1/device/start|poll`, the page `/Account/Apps/Link` in an `SFSafariViewController`;
+  a sign-in of the same server and account only replaces the key (`AppModel.connected`). Removing forgets key, snapshot and files.
+- **API** (`Shared/PaperAPI.swift`): `PaperMe` (`features` decide every function: `filing` + `canWrite` = `canFile` – an older MatPaper is read-only
+  here; `delete`, `block`, `inbox`, `trash`, `share`, `thumbnail`, `upload-filing`, `web-view`), `PaperDocument` (every field of a newer MatPaper
+  optional), `DocumentFilter` (ids, never names: `correspondent`, `type`, `tag` + `tagMatch=all`, `project`, `from`/`to`, `sort`; `view=web` = the lists
+  of the browser), `DocumentChange` (a `PATCH` of only the fields set, `.null` clears), names, storage locations, suggestions, share links, the next
+  archive number, `uploadRequest`.
+- **Store** (`App/PaperStore.swift`, one per connection): `snapshot.json` in Application Support/MatPaper/<id> – `me`, the names, the storage
+  locations, the inbox (`review=pending`), the ignored, the newest 200 of the archive – so the app opens with the last state and works offline
+  (`Status.offline` shows "Offline – Stand …"; 401 = `signedOut`). Every change goes to MatPaper first, its answer into the lists (`take`); `changed`
+  makes open lists load again; `createNames` loads the names again. `DocumentQuery`: the list of a filter page by page (50, more on scrolling);
+  offline the kept newest filtered on the device (`filtered`). `FileCache`: opened files in Caches/Files/<connection>/<id>-<hash of contentHash>/<file
+  name> (≤ 400 MB, oldest opened go first) – an opened document opens again offline; `Thumbnails` (WebP of `/thumbnail`, memory + Caches).
+- **Views** (`App/Views`): tabs Dokumente · Eingang · Scannen · Einstellungen. `DocumentsView` (search always shown – text, title, a number is an
+  archive number –, `FilterSheet` with `NamePicker`s, `ActiveFilters` chips, sort menu; documents still in the inbox are marked "Im Eingang" as in
+  the web), `DocumentView` (the first page, a tap = QuickLook (`quickLookPreview`, PDF pages, search, markup); inbox: MatPaper's suggestions as
+  buttons, "Prüfen und übernehmen", Ignorieren; filing, invoice, details, `RecognizedTextView`; Bearbeiten; "…": share the original (`ActivityView`),
+  a public link for 30 days, analyse again (empty fields / everything), delete (bin, or delete and block)), `FilingEditor` (`FilingDraft.change` =
+  the changed fields only; new correspondents and tags by name with `createNames`, types only for an administrator, projects never; the archive
+  number with "Nächste freie"; confirming picks the storage location), `InboxView` (Wartet | Ignoriert; swipe right = confirm into the location it is
+  meant for, left = ignore / delete – a red button without the destructive role, the question first), `ScanView`, `SettingsView` (`AppHeader`
+  at the very top: logo + "MatPaper" + version/connection), `ConnectionView`, `WelcomeView`.
+- **Scan and upload** (`App/Scanner.swift`, `Shared/Outbox.swift`, `App/UploadService.swift`): `DocumentCamera` (VisionKit; none on the simulator),
+  Photos (several = one PDF), Files (as they are). `UploadSheet`: the pages, the title read on the device (`TitleSuggestion`: Vision, the tallest line
+  of the upper half that is no date/mail/address – only sent with `upload-filing`, one file), the MatPaper. `ScanPDF`: ≤ 1240 px wide, JPEG pages.
+  The **outbox**: `Outbox/outbox.json` + the files in the app group (file coordinator: app and share extension write it), done items keep no file,
+  40 stay as history. `UploadService`: the background `URLSession` `info.schmoldt.matpaper.upload` (multipart body file next to the item; waits for
+  network by itself, goes on after the app was left; `handleEventsForBackgroundURLSession`); `Outbox.outcome` = MatPaper's answer (`created`,
+  `duplicate`, `blocked`, `nostorage`; 4xx refused with the message; 408/429/5xx/lost connection = waiting, again after a minute or on return).
+- **Share extension** (`ShareExtension/`): PDFs, pictures (HEIC → JPEG), XML, ZIP from any app into the outbox and sent at once with the sheet open
+  (`byShare` + `handedAt`: the app leaves such an item alone 10 minutes); what cannot go now waits for the app.
+- **Widgets** (`Widgets/`, `WidgetShared/` also in the app; flag `MATPAPER_WIDGETS`): "Eingang" (small/medium with the newest titles and a scan
+  button, lock screen circular/rectangular/inline; titles `.privacySensitive()`), "Scannen" (small, circular) and the control "Scannen" (iOS 18,
+  `OpenScanIntent`, `openAppWhenRun` → `AppModel.route(.scan)`). They read `Widgets/summary.json` (`InboxSummary`, written by `WidgetSummary.publish`
+  after every change of the inbox or the queue; reloaded only when it changed). Links `matpaper://scan|inbox|documents`,
+  `matpaper://document/<id>?connection=<id>`. `WidgetGallery` (DEBUG, `MATPAPER_WIDGET_GALLERY=1`) draws them for the screenshots.
+- No notes and no saved views: MatPaper has neither (10.12.2026). The trash (`review=deleted`, restore) is in the store but has no page yet.
+- Strings: English keys, `Resources/de.lproj` (app; `WidgetShared` in both tables), `ShareExtension/de.lproj`, `Widgets/de.lproj`, plurals in the
+  stringsdicts; "du".
+- Icon: ThixPaper's mark (`ThixPaper/branding/logo-icon.svg`: a filed sheet on a tile from leaf green to #268538) drawn full bleed at 1024 px (resvg,
+  the tile without its margin and corners, the sheets ×1.16) and its alpha removed with CoreGraphics on the Mac (10.12.2026); `Logo.imageset` (256 px)
+  is the head of the settings and the welcome. Once ThixPaper's branding has an iOS PNG, `AppIcon.png` becomes a COPY of it.
+
 ## Build / test
 
 - The project is generated: `xcodegen generate` (`project.yml`); never commit `*.xcodeproj`.
@@ -301,10 +356,23 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
   a restart, the widgets' snapshot –, a ThixCloud list – tombstones –, a MatDo list – a change queued before the delete –; schedule in all three). `LocalStoreTests`: a new list, quick add, a repeating check-off, a restart,
   deleting, switching the sync on (push, the cloud list down, the account's keywords stay) and off, a new synced list, the migration of 0.1, one list per
   account; `WidgetTests`: the snapshot, the views, a check-off in a widget made once by the store, the links. Test MatDo of the MatDo agent: http://10.10.238.204:14860 (9.12.2026).
+- **MatPaper**: `APP=MatPaper scripts/mac.sh test|screenshots|run|archive`; its own simulator "MatPaper iPhone 18 Pro Max"
+  (`SIM_UDID=80F3215E-BAFD-467A-94C4-C607965674FD`), a worktree builds in `MAC_DIR=Development/MatMobile-<name>`. The throwaway test MatPaper: ve-docker-2
+  `~/matpaper-mobile-test` (`docker compose`, image `ghcr.io/real-ttx/matpaper:latest`, http://10.10.238.204:14840, invented letters only);
+  `node scripts/matpaper-test-token.mjs http://10.10.238.204:14840 --seed` sets it up (admin@example.com / Start12345, a storage location "Archiv",
+  eleven drawn letters – eight filed, three in the inbox) and prints the key of a device sign-in – keep it in the scratchpad, never print or commit it.
+  DEBUG hooks (`Shared/Account.swift`, `App/Scanner.swift`): `MATPAPER_SERVER` + `MATPAPER_TOKEN` = the connection `test-matpaper` (`MATPAPER_KEEP=1`
+  saves it for the extensions), `MATPAPER_RESET=1` (nothing connected; a sign-in kept in memory), `MATPAPER_APPEARANCE=dark|light`,
+  `MATPAPER_FAKE_SCAN=1` (Scan gives two drawn pages – the simulator has no document camera), `MATPAPER_NO_BROWSER=1` (the sign-in opens no page),
+  `MATPAPER_WIDGET_GALLERY=1`. `test` hands them to the unit tests: `LiveMatPaperTests` (the store, search, thumbnail, file; a scan uploaded, filed with
+  new names, changed, into the bin, back, away; ignore and back) – skipped without. The tour (`UITests/ScreenshotTests.swift`): `test1SignIn` (welcome,
+  address, code – the test allows it on the test MatPaper as the test account, then the documents), `test2Tour` (documents, search, filter, a
+  document, QuickLook, the editor, the inbox and a document of it, scan → the title read → upload → the queue → confirmed → into the bin: it WRITES
+  and cleans up), `test3TourDark` (the same without writing), `test4Widgets` (the gallery light and dark). Screenshots in `docs/images/matpaper/`.
 - MatDo's icon: MatDo's mark (`MatDo/docs/logo/matdo-mark.svg`: two checks and two lines on #d03d33), drawn at 1024 px full bleed without alpha with
   CoreGraphics on the Mac (9.12.2026). Once MatDo has an iOS icon of its own in its branding, `AppIcon.png` becomes a COPY of it – then never draw it here.
 - CI: `.github/workflows/ios.yml` (macos-15, dispatch and pull requests; GitHub's macOS runners sometimes get no machine – dispatch again).
-- **Release** (`docs/RELEASE.md`): `scripts/mac.sh archive` = an unsigned Release archive checked (every bundle – MatPhoto: app, share extension, widgets; MatDo: app and `MatDoWidgets.appex` – with `PrivacyInfo.xcprivacy`, one build
+- **Release** (`docs/RELEASE.md`): `scripts/mac.sh archive` = an unsigned Release archive checked (every bundle – MatPhoto: app, share extension, widgets; MatDo: app and `MatDoWidgets.appex`; MatPaper: app, `MatPaperShare.appex`, `MatPaperWidgets.appex` – with `PrivacyInfo.xcprivacy`, one build
   number, no `MATPHOTO_*` / `MATDO_*` of the DEBUG hooks in the binary) – run it after a change of `project.yml` or of a DEBUG hook; `scripts/mac.sh testflight` = signed
   (automatic signing with the team key of App Store Connect, `-allowProvisioningUpdates`) and uploaded (`scripts/testflight.sh`). Over SSH the login
   keychain is locked: the script uses `matmobile-build.keychain` (its own password in `~/.appstoreconnect/keychain-password`) as the default while it

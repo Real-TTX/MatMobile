@@ -285,6 +285,155 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.matdo.uitests
         TEST_TARGET_NAME: MatDo
 
+  # MatPaper: the phone app of MatPaper (documents, the inbox, scanning into it) – a share extension and the widgets
+  MatPaper:
+    type: application
+    platform: iOS
+    sources:
+      - path: Apps/MatPaper/App
+        excludes: ["Info.plist", "*.entitlements"]
+      - path: Apps/MatPaper/Shared
+      - path: Apps/MatPaper/WidgetShared
+      - path: Apps/MatPaper/Resources
+    dependencies:
+      - package: MatKit
+      - target: MatPaperShare
+      - target: MatPaperWidgets
+    info:
+      path: Apps/MatPaper/App/Info.plist
+      properties:
+        CFBundleDisplayName: MatPaper
+        NSHumanReadableCopyright: © Matthias Schmoldt
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        CFBundleAllowMixedLocalizations: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSupportsIndirectInputEvents: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSCameraUsageDescription: MatPaper scans letters and receipts with the camera into the inbox of your MatPaper.
+        NSLocalNetworkUsageDescription: MatPaper connects to your MatPaper in the local network.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        ITSAppUsesNonExemptEncryption: false
+        # the widgets and the control: matpaper://scan, matpaper://inbox, matpaper://document/<id>?connection=<id>
+        CFBundleURLTypes:
+          - CFBundleURLName: info.schmoldt.matpaper
+            CFBundleURLSchemes: [matpaper]
+    entitlements:
+      path: Apps/MatPaper/App/MatPaper.entitlements
+      properties:
+        com.apple.security.application-groups: [group.info.schmoldt.matpaper]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.matpaper
+        PRODUCT_NAME: MatPaper
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+  MatPaperShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Apps/MatPaper/ShareExtension
+        excludes: ["Info.plist", "*.entitlements"]
+      - path: Apps/MatPaper/Shared
+    dependencies:
+      - package: MatKit
+    info:
+      path: Apps/MatPaper/ShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: MatPaper
+        NSHumanReadableCopyright: © Matthias Schmoldt
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        CFBundleAllowMixedLocalizations: true
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsFileWithMaxCount: 20
+              NSExtensionActivationSupportsImageWithMaxCount: 20
+    entitlements:
+      path: Apps/MatPaper/ShareExtension/MatPaperShare.entitlements
+      properties:
+        com.apple.security.application-groups: [group.info.schmoldt.matpaper]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.matpaper.share
+        PRODUCT_NAME: MatPaperShare
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+
+  # the widgets of MatPaper: the inbox, a tile that scans, the control "Scan" (iOS 18) – they read the summary the app writes into the app group
+  MatPaperWidgets:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: Apps/MatPaper/Widgets
+        excludes: ["Info.plist", "*.entitlements"]
+      - path: Apps/MatPaper/WidgetShared
+      - path: Apps/MatPaper/Shared
+    dependencies:
+      - package: MatKit
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    info:
+      path: Apps/MatPaper/Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: MatPaper
+        NSHumanReadableCopyright: © Matthias Schmoldt
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        CFBundleAllowMixedLocalizations: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Apps/MatPaper/Widgets/MatPaperWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.info.schmoldt.matpaper]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.matpaper.widgets
+        PRODUCT_NAME: MatPaperWidgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) MATPAPER_WIDGETS
+
+  MatPaperTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Apps/MatPaper/Tests
+    dependencies:
+      - target: MatPaper
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.matpaper.tests
+
+  MatPaperUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Apps/MatPaper/UITests
+    dependencies:
+      - target: MatPaper
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.matpaper.uitests
+        TEST_TARGET_NAME: MatPaper
+
 schemes:
   MatPhoto:
     build:
@@ -329,3 +478,25 @@ schemes:
       config: Debug
       targets:
         - MatDoUITests
+  MatPaper:
+    build:
+      targets:
+        MatPaper: all
+        MatPaperShare: all
+        MatPaperWidgets: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - MatPaperTests
+    archive:
+      config: Release
+  MatPaperScreenshots:
+    build:
+      targets:
+        MatPaper: all
+    test:
+      config: Debug
+      targets:
+        - MatPaperUITests

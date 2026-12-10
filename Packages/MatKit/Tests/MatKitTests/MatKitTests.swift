@@ -99,6 +99,22 @@ final class MatClientTests: XCTestCase {
         }
     }
 
+    func testTheErrorsOfThePlatformGiveTheMessageAndTheField() {
+        let whole = MatAPIError.from(status: 409, data: Data(#"{"errors": {"": "Es ist kein Speicherort eingerichtet."}}"#.utf8))
+        XCTAssertEqual(whole.status, 409)
+        XCTAssertEqual(whole.message, "Es ist kein Speicherort eingerichtet.")
+        XCTAssertNil(whole.field)
+
+        let field = MatAPIError.from(status: 400, data: Data(#"{"errors": {"tag": "There is no tag \"Steuer\"."}}"#.utf8))
+        XCTAssertEqual(field.message, "There is no tag \"Steuer\".")
+        XCTAssertEqual(field.field, "tag")
+
+        // ASP.NET's problem details: a list of messages per field
+        let list = MatAPIError.from(status: 400, data: Data(#"{"title": "x", "errors": {"Title": ["The title is required."]}}"#.utf8))
+        XCTAssertEqual(list.message, "The title is required.")
+        XCTAssertEqual(list.field, "Title")
+    }
+
     func testAnErrorWithoutJsonTakesTheTextOfTheStatus() {
         let error = MatAPIError.from(status: 502, data: Data("<html>Bad gateway</html>".utf8))
         XCTAssertEqual(error.status, 502)

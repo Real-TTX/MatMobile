@@ -28,6 +28,19 @@ public struct MatAPIError: Error, LocalizedError, Equatable, Sendable {
             return MatAPIError(status: status, message: message, field: body.field)
         }
 
+        // the form of the platform (MatPaper): `{"errors": {"<field>": "<message>"}}` – the field `""` is the request as a whole; the first one counts
+        if let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let errors = object["errors"] as? [String: Any] {
+            let entries = errors.compactMap { key, value -> (String, String)? in
+                let text = (value as? String) ?? (value as? [String])?.first
+                return text.map { (key, $0) }
+            }
+            .filter { !$0.1.isEmpty }
+            .sorted { $0.0 < $1.0 }
+            if let (field, message) = entries.first {
+                return MatAPIError(status: status, message: message, field: field.isEmpty ? nil : field)
+            }
+        }
+
         return MatAPIError(status: status, message: HTTPURLResponse.localizedString(forStatusCode: status).capitalized)
     }
 }

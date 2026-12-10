@@ -19,6 +19,13 @@ public enum MatTheme {
     /// The red for TEXT, symbols and the tint: #a8261e on light (7.2:1 on white), #ff8f85 on dark (8.3:1 on black) – readable on the glass of iOS 26,
     /// where #d03d33 alone was too weak on dark.
     public static let doRedText = Color(light: 0xA8261E, dark: 0xFF8F85)
+
+    /// The accent of the paper family (MatPaper, ThixPaper) as a FILL: MatPaper green #268538 with white on it (4.7:1) – the scan button, a badge.
+    public static let paperGreen = Color(hex: 0x268538)
+
+    /// The green for TEXT, symbols and the tint: #1b6b2d on light (6.6:1 on white), #7fd98f on dark (12:1 on black) – readable on the glass of
+    /// iOS 26, where #268538 alone is too dark on black.
+    public static let paperGreenText = Color(light: 0x1B6B2D, dark: 0x7FD98F)
 }
 
 public extension Color {

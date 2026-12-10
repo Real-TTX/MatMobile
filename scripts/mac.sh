@@ -22,7 +22,7 @@ tar --exclude=./.git --exclude=./build --exclude='*.xcodeproj' --exclude=.DS_Sto
 
 env_vars=""
 # every MATPHOTO_* (the test MatPhoto, the test NAS, …), the simulator and the language of the screenshots
-for name in $(compgen -v | grep -E '^(MATPHOTO_|MATDO_|SCREENSHOT_|SIM_UDID$|SIM_KEEP$|LAUNCH_ARGS$|APP$|TEST_ONLY$|WIDGET_TESTS$)'); do
+for name in $(compgen -v | grep -E '^(MATPHOTO_|MATDO_|MATPAPER_|SCREENSHOT_|SIM_UDID$|SIM_KEEP$|LAUNCH_ARGS$|APP$|TEST_ONLY$|WIDGET_TESTS$)'); do
   if [ -n "${!name:-}" ]; then
     env_vars+="$name=$(printf '%q' "${!name}") "
   fi
