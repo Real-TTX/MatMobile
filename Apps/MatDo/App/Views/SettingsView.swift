@@ -210,12 +210,8 @@ struct SettingsView: View {
 
     /// Under the name: the version and the list shown.
     private var headerLines: [String] {
-        var lines = [String(localized: "Version \(Self.version)")]
-        if let connection = model.current?.connection {
-            lines.append(connection.name + " · " + (connection.isLocal ? connection.detail : "MatDo · \(connection.detail)"))
-        }
-
-        return lines
+        // logo, name and version only – never a server or its address in the head (it is private and lands on every screenshot)
+        [String(localized: "Version \(Self.version)")]
     }
 
     static var language: String {

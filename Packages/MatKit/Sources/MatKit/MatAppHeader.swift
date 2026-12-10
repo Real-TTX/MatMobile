@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The head of the settings of every app of the family, as the head of the menu of the PWAs: the app's logo (its icon, rounded like iOS) and its name,
-/// small below what the app wants to say (the version, the list or connection shown). Put it as the first section of the settings; the texts come from
+/// small below the version. Never a server, an address or an account: the head is on every screenshot a person shares. Put it as the first section of the settings; the texts come from
 /// the app (MatKit has no localisation).
 public struct MatAppHeader: View {
     let logo: Image
