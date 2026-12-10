@@ -126,9 +126,11 @@ function sampleLetters() { return [
   { file: 'gehalt-november.pdf', title: 'Gehaltsabrechnung November 2026', correspondent: 'Beispiel GmbH', type: 'Abrechnung', tags: ['Steuer'], date: '2026-11-30',
     lines: ['Beispiel GmbH', 'Entgeltabrechnung November 2026', 'Gesamtbrutto 4.200,00 €'] },
   { file: 'quittung-baeckerei.pdf', inbox: true,
-    lines: ['Bäckerei Sonnenschein', 'Quittung', '2 Brötchen, 1 Brot', 'Summe 6,40 €', '09.12.2026'] },
+    // MatPaper suggests two NEW correspondents: the company form and the web address
+    lines: ['Bäckerei Sonnenschein GmbH', 'www.sonnenschein-backt.de', 'Quittung', '2 Brötchen, 1 Brot', 'Summe 6,40 €', '09.12.2026'] },
   { file: 'abschlagsplan-2027.pdf', inbox: true,
-    lines: ['Stadtwerke Musterstadt', 'Abschlagsplan 2027', 'Monatlicher Abschlag 38,00 €', 'Erste Fälligkeit 15.01.2027'] },
+    // the return-address line: MatPaper suggests the correspondent it HAS
+    lines: ['Stadtwerke Musterstadt', 'Stadtwerke Musterstadt · Hafenstraße 4 · 12345 Musterstadt', 'Abschlagsplan 2027', 'Monatlicher Abschlag 38,00 €', 'Erste Fälligkeit 15.01.2027'] },
   { file: 'lieferschein.pdf', inbox: true,
     lines: ['Paketdienst Schnell', 'Lieferschein 55-1203', 'Zugestellt am 08.12.2026'] },
 ]; }
@@ -164,7 +166,9 @@ async function seed(token) {
     await api('tags', json('POST', { name, color })).catch(() => {});
   }
 
-  for (const sample of seeded ? [] : samples) {
+  // every letter that is not there yet (by its file name): a letter changed here is deleted on the test MatPaper and seeded again
+  const missing = samples.filter((s) => !existing.items.some((d) => d.fileName === s.file));
+  for (const sample of missing) {
     const form = new FormData();
     form.append('file', new Blob([pdf(sample.lines.map((line, i) => [i === 0 ? 18 : 12, line]))], { type: 'application/pdf' }), sample.file);
     if (!sample.inbox) {
@@ -181,7 +185,7 @@ async function seed(token) {
   }
 
   if (seeded) {
-    for (const sample of samples) {
+    for (const sample of samples.filter((s) => !missing.includes(s))) {
       const doc = existing.items.find((d) => d.fileName === sample.file);
       sample.id = doc?.review === 'pending' ? doc.id : undefined;
     }

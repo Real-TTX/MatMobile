@@ -19,7 +19,7 @@ app=${APP:-MatPhoto}
 case "$app" in
   MatPhoto) bundle=info.schmoldt.matphoto; prefix=MATPHOTO_; icon_source="ThixPhoto's branding/png/thixphoto-ios-1024.png (the mark of the photo family)" ;;
   MatDo)   bundle=info.schmoldt.matdo;   prefix=MATDO_;   icon_source="MatDo's mark docs/logo/matdo-mark.svg drawn at 1024 px" ;;
-  MatPaper) bundle=info.schmoldt.matpaper; prefix=MATPAPER_; icon_source="ThixPaper's mark branding/logo-icon.svg drawn full bleed at 1024 px without alpha" ;;
+  MatPaper) bundle=info.schmoldt.matpaper; prefix=MATPAPER_; icon_source="MatPaper's mark wwwroot/icons/maskable.svg drawn at 1024 px without alpha" ;;
   *) echo "unknown APP: $app (MatPhoto, MatDo or MatPaper)" >&2; exit 2 ;;
 esac
 

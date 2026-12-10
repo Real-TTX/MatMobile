@@ -344,6 +344,12 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   for). Ignorieren only where MatPaper allows it: `PaperDocument.isStaged` (MatPaper 1.0.207, 10.12.2026: a file still in the staging area – an upload, a scan, an import – is confirmed or deleted, never ignored; nil from an older MatPaper = offered as before, its 409 shown) → `mayBeIgnored`, also for the swipe. Every decision shows the next document (the one that moved up into its place; `PaperStore.take` keeps a document changed in the inbox at its
   place) with a line for 4 s – ignoring and deleting into the bin can be undone (back at its place: `moveInInbox`); the last one leads to "Alles
   erledigt". A haptic per decision.
+  **MatPaper's suggestions** (`GET documents/{id}/suggestions`; user 11.12.2026: a tapped one must show it was chosen) are a section of their own
+  ("Vorschläge von MatPaper", in the review and on the page of a document waiting): an existing correspondent, up to three new names, the archive
+  number of the label – each a row with a circle; a tap sends it at once (`PATCH`, a new name with `createNames`) and the row is checked, green and
+  "Gewählt" (the trait `isSelected`, a haptic); a second tap puts the field back to what the document had when it was opened (`original`; a new
+  correspondent made stays in MatPaper's list). Listed are the suggestions that differ from that original value, so a taken one stays. In the review
+  "Übernehmen legt es so ab" shows what confirming files – correspondent, type, archive number, storage location – and changes with every tap.
 - **MatPaper's tasks** (`App/Tasks/PaperTasks.swift`, `App/Views/TasksView.swift`; MatPaper docs/API.md "Import, export and connections", as ThixPaper's
   page Aufgaben › In MatPaper): the tab Aufgaben with Import (groups with their rules, single rules), Export, Verlauf (all/failed/running, pages of 50).
   A row: kind, schedule in words (`CronText` = ThixPaper's `DescribeCron`), next run, how the last run went; swipe right = Jetzt ausführen / Stoppen
@@ -407,9 +413,10 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
 - No notes and no saved views in MatPaper: it has neither (10.12.2026); a library has its saved searches. The trash (`review=deleted`, restore) is in the store but has no page yet.
 - Strings: English keys, `Resources/de.lproj` (app; `WidgetShared` in both tables), `ShareExtension/de.lproj`, `Widgets/de.lproj`, plurals in the
   stringsdicts; "du".
-- Icon: ThixPaper's mark (`ThixPaper/branding/logo-icon.svg`: a filed sheet on a tile from leaf green to #268538) drawn full bleed at 1024 px (resvg,
-  the tile without its margin and corners, the sheets ×1.16) and its alpha removed with CoreGraphics on the Mac (10.12.2026); `Logo.imageset` (256 px)
-  is the head of the settings and the welcome. Once ThixPaper's branding has an iOS PNG, `AppIcon.png` becomes a COPY of it.
+- Icon: MatPaper's OWN mark (user 11.12.2026 "matpaper hat falsches icon?" – it wore ThixPaper's filed sheet): the white paper clip on #268538 of
+  MatPaper `src/MatPaper/wwwroot/icons/maskable.svg` (full bleed, the clip in the safe area – the same picture as MatPaper's `apple-touch-icon.png`,
+  the icon of its web app on the home screen), rendered with resvg at 1024 px (`AppIcon.png`) and 256 px (`Logo.imageset`, the head of the settings and
+  the welcome) as RGB without an alpha channel. Never draw another mark here: when MatPaper's logo changes, render its `maskable.svg` again.
 
 ## Build / test
 
@@ -484,14 +491,15 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   (`SIM_UDID=80F3215E-BAFD-467A-94C4-C607965674FD`), a worktree builds in `MAC_DIR=Development/MatMobile-<name>`. The throwaway test MatPaper: ve-docker-2
   `~/matpaper-mobile-test` (`docker compose`, image `ghcr.io/real-ttx/matpaper:latest`, http://10.10.238.204:14840, invented letters only);
   `node scripts/matpaper-test-token.mjs http://10.10.238.204:14840 --seed` sets it up (admin@example.com / Start12345, a storage location "Archiv",
-  eleven drawn letters – eight filed, three in the inbox – and, for an administrator with `tasks`, two import rules ("Scanner Flur" on `/data/scanner`, "Rechnungen Postfach" switched off on an invented server) and the backup "Nachts sichern", each run once) and prints the key of a device sign-in – keep it in the scratchpad, never print or commit it.
+  eleven drawn letters – eight filed, three in the inbox (the Quittung's letterhead and web address make MatPaper suggest two new names – once the
+  tour made "Bäckerei Sonnenschein GmbH", it is the existing one –; the Abschlagsplan gets the Stadtwerke by itself; a letter missing by its file name is uploaded again, so a changed letter is deleted on the test MatPaper and seeded anew) – and, for an administrator with `tasks`, two import rules ("Scanner Flur" on `/data/scanner`, "Rechnungen Postfach" switched off on an invented server) and the backup "Nachts sichern", each run once) and prints the key of a device sign-in – keep it in the scratchpad, never print or commit it.
   DEBUG hooks (`Shared/Account.swift`, `App/Scanner.swift`): `MATPAPER_SERVER` + `MATPAPER_TOKEN` = the connection `test-matpaper` (`MATPAPER_KEEP=1`
   saves it for the extensions), `MATPAPER_RESET=1` (nothing connected; a sign-in kept in memory), `MATPAPER_APPEARANCE=dark|light`,
   `MATPAPER_FAKE_CAMERA=1` (the simulated camera of the scanner), `MATPAPER_FAKE_SCAN=1` (Scan gives two drawn pages without the camera), `MATPAPER_NO_BROWSER=1` (the sign-in opens no page),
   `MATPAPER_WIDGET_GALLERY=1`. `test` hands them to the unit tests: `LiveMatPaperTests` (the store, search, thumbnail, file; a scan uploaded, filed with
   new names, changed, into the bin, back, away; ignore and back) – skipped without. The tour (`UITests/ScreenshotTests.swift`): `test1SignIn` (welcome,
   address, code – the test allows it on the test MatPaper as the test account, then the documents), `test2Tour` (documents, search, filter, a
-  document, QuickLook, the editor, a tag found by typing (11b, 11c) and by browsing (12a), the inbox and its review (21: "1 von 3", down to the next), the tab Scannen → the scanner takes two sheets by itself → the upload sheet
+  document, QuickLook, the editor, a tag found by typing (11b, 11c) and by browsing (12a), the inbox and its review (21: "1 von 3", down to the next; writing: 21a the bakery suggested, 21b taken – checked, named under "Übernehmen legt es so ab" –, tapped again = put back), the tab Scannen → the scanner takes two sheets by itself → the upload sheet
   with the title read → the page editor and its preview → upload → the queue → the confirm editor → a swipe "Löschen und sperren" → the question (cancelled) → the review of the scan: no Ignorieren (it is staged), Löschen und sperren in the bar → the next document with its line (22) →
   gone: it WRITES – a blocked scan stays on the test MatPaper's blocklist), then the tab Aufgaben (70 rules, 71 a rule – run now when writing –, 72 the history, 73 a log, 74 the exports); `test3TourDark` (the same without writing), `test4Widgets` (the gallery light and dark). Screenshots in `docs/images/matpaper/` (none that shows the address of a server: the sign-in code and the settings stay out of the docs).
   The test NAS: Samba `matpaper-test-nas` on ve-docker-2 (`dockurr/samba`, 10.10.238.204:14446, share `Ablage`, user `matpaper`, its password in the
