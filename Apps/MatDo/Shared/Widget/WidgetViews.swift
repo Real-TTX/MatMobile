@@ -219,7 +219,7 @@ struct WidgetTaskRow: View {
     private var title: some View {
         Text(task.content)
             .font(compact ? .caption : .subheadline)
-            .foregroundStyle(.primary)
+            .foregroundStyle(Color.primary)
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
     }

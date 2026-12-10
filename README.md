@@ -72,6 +72,13 @@ Languages: German and English (for every other language of the iPhone), chosen i
   <img src="docs/images/matdo/02-today-dark.png" width="190" alt="Heute in dark mode">
 </p>
 
+<p align="center">
+  <img src="docs/images/matdo/01-welcome.png" width="190" alt="The first start: on this iPhone, no account">
+  <img src="docs/images/matdo/16-local-list.png" width="190" alt="A list on this iPhone, its sync with ThixCloud">
+  <img src="docs/images/matdo/17-widgets.png" width="190" alt="The widgets: Today, Upcoming, Add task">
+  <img src="docs/images/matdo/18-widgets-lock.png" width="190" alt="The lock screen: inline, circular, rectangular">
+</p>
+
 The phone app of [MatDo](https://github.com/Real-TTX/MatDo) – its sister on Windows and macOS is ThixDo. A list lives **on this iPhone**
 (one tap at the first start, no account) – and, if you switch it on, syncs with **ThixCloud** (then it is the same list as ThixDo's on your computers) –
 or on your own **MatDo** server (with its teams and its quick add); you can have several and switch at the top left. One line becomes a task, read as MatDo reads it – German and English, dates, times, repetitions, `#Projekt`, `/Abschnitt`, `@label`,
