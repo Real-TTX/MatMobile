@@ -70,6 +70,19 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   `NASError` reads SMBClient's English NT-status sentences. `BackupScheduler`: BGAppRefresh, BGProcessing, and "Back up now" as a
   `BGContinuedProcessingTask` (iOS 26, `…backup.continued.<id>`, registered right before it is submitted; progress = units × 100). A notification after a
   run in the background that uploaded (`BackupTargets.notify`).
+- **Numbers of the backup** (`App/Backup/BackupStats.swift`, `App/Views/BackupStatsViews.swift`): `BackupStats` keeps per day (`BackupDay`, `stats.json` in
+  the app group, 400 days – the history keeps only 300 runs) the files and bytes uploaded, of them in the background (the app not open), duplicates, failed,
+  files per hour (all and background) and per target; `BackupService.record` adds what each change of a run's result added. The speed = the bytes of the
+  uploads finished in the last 5 minutes (in memory, three or more). `BackupEstimate` (made in `publish` → `BackupStatus.estimate`): the photos left of
+  the target with the most, a photo weighing what its files weighed so far (files per photo × bytes per file; 3 MB before any), ÷ the speed now or else the
+  typical one (median of the runs of two weeks with ≥ 20 MB). Views: `BackupEstimateCard` (share done, photos and bytes left, time left and "fertig gegen",
+  speed now/üblich) at the top of "Jetzt" on the backup page (→ the history) and of the history; `BackupStatsSections` in the history: tiles Heute,
+  Gestern, 7 Tage, Insgesamt, the bars per day (Swift Charts, 7/14/30 days, photos or data, app open | in the background stacked, the average as a line,
+  a tapped bar names its day), the hours of the last 30 days, records. "Verlauf leeren" clears both. **Turbo** (`BackupTargets.turbo`, the backup page
+  › In the background): everything the free space allows (`turboFiles` 400, `turboBytes` 8 GB, `keepFree` 5 GB left) is prepared for the upload
+  session – in front, in background tasks AND in every wake of the session –, which sends `uploadsPerServer` (6) at a time; off: `aheadFiles` in front,
+  a few in the background. NAS unchanged. DEBUG: `MATPHOTO_DEMO_STATS=1` = a month of made-up days (`BackupStats.demo`) for the screenshots
+  (`test7BackupStats`: 17-backup, 17b–e history, 17f-turbo, light and dark; needs `MATPHOTO_BACKUP_LIBRARY` and the simulator's photos).
 - **Rejected** (MatPhoto `docs/INBOX-RULES.md`, step 1: "Abgelehnt" = a throwaway photo, not kept): `Media.isRejected` = `marks.flag == "reject"`;
   `marks.rejectedAt` (MatPhoto's moment of the rejection, its timer counts from it; nil from an older MatPhoto or for a reject of Lightroom) is decoded
   and sent back by `PUT …/marks` only while the flag stays `reject` (`Marks.encode`; `setRejected` leaves the new moment to MatPhoto); `Library.rejectedTrashDays`
