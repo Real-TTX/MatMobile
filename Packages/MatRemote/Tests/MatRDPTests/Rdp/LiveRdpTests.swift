@@ -74,6 +74,24 @@ final class LiveRdpTests: XCTestCase {
         return condition()
     }
 
+    /// Waits up to `seconds` until the picture stayed the same for 1.5 s; true when it did.
+    static func settle(_ framebuffer: Framebuffer, seconds: Double) async -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        var last = framebuffer.snapshot().bytes
+        var sameSince = Date()
+        while Date() < end {
+            try? await Task.sleep(for: .milliseconds(250))
+            let now = framebuffer.snapshot().bytes
+            if now != last {
+                last = now
+                sameSince = Date()
+            } else if Date().timeIntervalSince(sameSince) >= 1.5 {
+                return true
+            }
+        }
+        return false
+    }
+
     /// The share of pixels that differ between two pictures of the same size (every 3rd pixel).
     static func changed(_ before: [UInt8], _ after: [UInt8]) -> Double {
         guard before.count == after.count, !before.isEmpty else { return 1 }
@@ -177,12 +195,16 @@ final class LiveRdpTests: XCTestCase {
         Self.click(backend, 200, 150)
         try await Task.sleep(for: .milliseconds(500))
         Self.click(backend, 200, 150)
-        try await Task.sleep(for: .milliseconds(500))
+        // The picture first has to settle – the menu going away (a Debug build is seconds behind the shadow server) is a change too, and
+        // would pass for the typing below.
+        let settled = await Self.settle(backend.framebuffer, seconds: 25)
+        XCTAssertTrue(settled, "the picture settles after the menu closed")
         before = backend.framebuffer.snapshot().bytes
         for scancode: UInt16 in [0x12, 0x2E, 0x23, 0x18, 0x39, 0x23, 0x17, 0x1C] {
             Self.tap(backend, scancode)
         }
         let typed = await Self.wait(20) { Self.changed(before, backend.framebuffer.snapshot().bytes) > 0.0005 }
+        _ = await Self.settle(backend.framebuffer, seconds: 10)
         Self.shot(backend.framebuffer, "\(variable)-3-typed")
         XCTAssertTrue(typed, "keys typed into the xterm change the picture")
 
@@ -200,16 +222,18 @@ final class LiveRdpTests: XCTestCase {
     }
 
     /// The value of `body`, or nil after `seconds`.
+    /// (Not a task group: that waits for every child before it returns – a `run` that never ended would hang the test instead of failing it.)
     static func within<T: Sendable>(_ seconds: Double, _ body: @escaping @Sendable () async -> T) async -> T? {
-        await withTaskGroup(of: T?.self) { group in
-            group.addTask { await body() }
-            group.addTask {
-                try? await Task.sleep(for: .seconds(seconds))
-                return nil
+        let first = LiveRdpFirst()
+        return await withCheckedContinuation { (continuation: CheckedContinuation<T?, Never>) in
+            Task {
+                let value = await body()
+                if first.claim() { continuation.resume(returning: value) }
             }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first
+            Task {
+                try? await Task.sleep(for: .seconds(seconds))
+                if first.claim() { continuation.resume(returning: nil) }
+            }
         }
     }
 
@@ -417,4 +441,11 @@ final class LiveRdpTests: XCTestCase {
         let ended = await Self.within(5) { await running.value }
         XCTAssertEqual(ended, .userClosed)
     }
+}
+
+/// Whichever comes first of two (`LiveRdpTests.within`).
+private final class LiveRdpFirst: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+    func claim() -> Bool { lock.withLock { defer { done = true }; return !done } }
 }

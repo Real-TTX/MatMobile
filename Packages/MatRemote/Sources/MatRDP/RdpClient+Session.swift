@@ -525,52 +525,56 @@ extension RdpClient {
         var right = -1
         var bottom = -1
         var undecoded: [String] = []
-        var changed: PixelRect?
-        try framebuffer.withLockedPixels { pixels, stride, size in
-            let target = UnsafeMutableRawBufferPointer(start: pixels, count: pixels == nil ? 0 : stride * size.height)
-            for _ in 0..<count {
-                let destLeft = Int(try reader.u16())
-                let destTop = Int(try reader.u16())
-                let destRight = Int(try reader.u16())
-                let destBottom = Int(try reader.u16())
-                let width = Int(try reader.u16())
-                let height = Int(try reader.u16())
-                let bitsPerPixel = Int(try reader.u16())
-                let flags = try reader.u16()
-                let bits = try reader.sub(Int(try reader.u16()))
-                let compressed = flags & 0x0001 != 0
-                let ok = bits.data.withUnsafeBytes { all in
+        var size = PixelSize(width: 0, height: 0)
+        // The lock is taken per bitmap (the C# held it for the whole update): an update of many tiles – a Debug build needs tens of
+        // milliseconds for a full screen – never keeps the renderer waiting for all of them. The update is marked changed once, at its end.
+        for _ in 0..<count {
+            let destLeft = Int(try reader.u16())
+            let destTop = Int(try reader.u16())
+            let destRight = Int(try reader.u16())
+            let destBottom = Int(try reader.u16())
+            let width = Int(try reader.u16())
+            let height = Int(try reader.u16())
+            let bitsPerPixel = Int(try reader.u16())
+            let flags = try reader.u16()
+            let bits = try reader.sub(Int(try reader.u16()))
+            let compressed = flags & 0x0001 != 0
+            let ok = framebuffer.withLockedPixels { pixels, stride, locked in
+                size = locked
+                let target = UnsafeMutableRawBufferPointer(start: pixels, count: pixels == nil ? 0 : stride * locked.height)
+                return bits.data.withUnsafeBytes { all in
                     palette.withUnsafeBufferPointer { palette in
                         BitmapDecoder.decode(UnsafeRawBufferPointer(rebasing: all[bits.position..<bits.end]), bitsPerPixel: bitsPerPixel,
                                              compressed: compressed, hasCompressionHeader: compressed && flags & 0x0400 == 0,
                                              width: width, height: height, framebuffer: target,
-                                             framebufferWidth: size.width, framebufferHeight: size.height,
+                                             framebufferWidth: locked.width, framebufferHeight: locked.height,
                                              destLeft: destLeft, destTop: destTop, destRight: destRight, destBottom: destBottom, palette: palette)
                     }
                 }
-                if Self.tracing {
-                    undecoded.append("trace: bitmap \(width)x\(height) at \(destLeft),\(destTop)-\(destRight),\(destBottom), \(bitsPerPixel) bits, "
-                                     + "flags 0x\(String(flags, radix: 16)), \(bits.remaining) bytes, \(ok ? "drawn" : "refused")")
-                }
-                if !ok {
-                    undecoded.append("a bitmap of \(width)x\(height) at \(bitsPerPixel) bits could not be decoded")
-                }
-
-                left = min(left, destLeft)
-                top = min(top, destTop)
-                right = max(right, destRight)
-                bottom = max(bottom, destBottom)
+            }
+            if Self.tracing {
+                undecoded.append("trace: bitmap \(width)x\(height) at \(destLeft),\(destTop)-\(destRight),\(destBottom), \(bitsPerPixel) bits, "
+                                 + "flags 0x\(String(flags, radix: 16)), \(bits.remaining) bytes, \(ok ? "drawn" : "refused")")
+            }
+            if !ok {
+                undecoded.append("a bitmap of \(width)x\(height) at \(bitsPerPixel) bits could not be decoded")
             }
 
-            left = max(left, 0)
-            top = max(top, 0)
-            right = min(right, size.width - 1)
-            bottom = min(bottom, size.height - 1)
-            if right >= left && bottom >= top {
-                let rect = PixelRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)
-                framebuffer.markDirtyLocked(rect)
-                changed = rect
-            }
+            left = min(left, destLeft)
+            top = min(top, destTop)
+            right = max(right, destRight)
+            bottom = max(bottom, destBottom)
+        }
+
+        left = max(left, 0)
+        top = max(top, 0)
+        right = min(right, size.width - 1)
+        bottom = min(bottom, size.height - 1)
+        var changed: PixelRect?
+        if right >= left && bottom >= top {
+            let rect = PixelRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)
+            framebuffer.markDirty(rect)
+            changed = rect
         }
 
         for line in undecoded {

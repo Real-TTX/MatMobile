@@ -34,6 +34,8 @@ public final class RdpClient: @unchecked Sendable {
     private var writer: Task<Void, Never>?
     var channelsOpened = false
     private var channelsClosed = false
+    /// `run`'s read loop is going: it closes the channels when it ends.
+    private var reading = false
     var disposed = false
     var timedOut = false
     var cancelled = false
@@ -95,6 +97,13 @@ public final class RdpClient: @unchecked Sendable {
         outgoingQueue.finish()
         writer?.cancel()
         stream?.close()
+        // A client let go of without `run` or `dispose`: its channels still hear that the session is over (an open dynamic channel and its
+        // manager keep each other alive until then).
+        if !channelsClosed {
+            for channel in channels {
+                channel.closed()
+            }
+        }
     }
 
     var currentHandler: RdpHandler? { handler }
@@ -170,7 +179,11 @@ public final class RdpClient: @unchecked Sendable {
     /// Handles what the server sends until it ends the session (or `close`). Throws RdpError only for a server that does not speak RDP as
     /// expected. Every channel hears `closed()` at the end.
     public func run() async throws -> RunEnd {
-        defer { closeChannels() }
+        lock.withLock { reading = true }
+        defer {
+            lock.withLock { reading = false }
+            closeChannels()
+        }
         do {
             while true {
                 try await readAndProcess()
@@ -212,20 +225,38 @@ public final class RdpClient: @unchecked Sendable {
         if !first { return }
         outgoingQueue.finish()
         if let writer {
-            // The goodbye gets up to half a second.
-            let done = Task { await writer.value }
-            let timer = Task { try? await Task.sleep(for: .milliseconds(500)) }
-            await withTaskGroup(of: Void.self) { group in
-                group.addTask { await done.value }
-                group.addTask { await timer.value }
-                await group.next()
-                group.cancelAll()
-            }
-            timer.cancel()
+            // The goodbye gets up to half a second – whichever comes first; a writer stuck on a connection that takes nothing more is not
+            // waited for (a task group would wait for both: it waits for every child before it returns).
+            await Self.firstOf(writer, orMilliseconds: 500)
         }
-        lock.withLock { stream }?.close()
+        let (stream, reading) = lock.withLock { (self.stream, self.reading) }
+        stream?.close()
         writer?.cancel()
-        closeChannels()
+        // A read loop still running hears the closed stream and closes the channels when it ends (`run`'s defer): closing them here while
+        // it may still hand a message to one of them could let a dynamic channel open again after its manager was told the session ended.
+        if !reading {
+            closeChannels()
+        }
+    }
+
+    /// Returns when `task` ended or after `milliseconds`, whichever is first – without waiting for the other.
+    static func firstOf(_ task: Task<Void, Never>, orMilliseconds milliseconds: Int) async {
+        final class Resumed: @unchecked Sendable {
+            private let lock = NSLock()
+            private var done = false
+            func claim() -> Bool { lock.withLock { defer { done = true }; return !done } }
+        }
+        let resumed = Resumed()
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            Task {
+                await task.value
+                if resumed.claim() { continuation.resume() }
+            }
+            Task {
+                try? await Task.sleep(for: .milliseconds(milliseconds))
+                if resumed.claim() { continuation.resume() }
+            }
+        }
     }
 
     /// Closes the connection at once (a connect still running ends with "cancelled").
@@ -394,7 +425,9 @@ public final class RdpClient: @unchecked Sendable {
         case let error as ScreenError where error.kind == .cancelled:
             return RdpError("The connection was cancelled.", kind: .cancelled)
         case let error as ScreenError:
-            return RdpError(endReason ?? "The connection to the RDP server failed: " + error.message, kind: .network)
+            // (A server that sent more than it should before TLS stays a protocol error; the rest is the network.)
+            return RdpError(endReason ?? "The connection to the RDP server failed: " + error.message,
+                            kind: error.kind == .protocolError ? .protocolError : .network)
         default:
             return RdpError("The connection to the RDP server failed: \(error)")
         }

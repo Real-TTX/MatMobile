@@ -124,7 +124,12 @@ public final class RdpBackend: ScreenBackend, @unchecked Sendable {
     }
 
     public func connect(host: ScreenHost) async throws {
-        lock.withLock { self.host = host }
+        lock.withLock {
+            self.host = host
+            // A certificate trusted "once" counts for this sign-in only (its second connection when the password is asked again), not for a
+            // later connect of the same backend.
+            trustedNow.removeAll()
+        }
         var userName = target.userName
         var password = target.password
         var domain = target.domain
@@ -203,7 +208,12 @@ public final class RdpBackend: ScreenBackend, @unchecked Sendable {
                     self.connecting = nil
                     return userClosed
                 }
-                if closedMeanwhile { client.abort() }
+                if closedMeanwhile {
+                    // Closed while the sign-in finished: the connection goes, and so do the channels (a dynamic channel the server opened
+                    // meanwhile keeps its manager alive until it hears `closed()`) – also when nobody calls `run`.
+                    client.abort()
+                    await client.dispose()
+                }
                 break
             } catch let error as RdpError where error.isLogonFailure && attempt < Self.maxLogonRetries {
                 await client.dispose()
