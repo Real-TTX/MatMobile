@@ -12,7 +12,9 @@ public enum NetworkTransport {
     public static func connect(host: String, port: Int, timeout: Duration = .seconds(10), tls: TLSSettings? = nil) async throws -> StartTLSStream {
         do {
             return try await open(host: host, name: host, port: port, timeout: timeout, tls: tls)
-        } catch let error as ScreenError where error.message == unknownName {
+        } catch let error as ScreenError where error.message == unknownName || (error.message == noAnswer && localName(for: host) != nil) {
+            // (also when the system's lookup of a bare name just hangs until the timeout – a search domain whose DNS never answers – rather than
+            // saying "no such name")
             // A bare computer name ("pc-terminal") the system could not resolve: once more as "<name>.local" – the computer answers it
             // itself (Windows 10/11 and macOS by multicast DNS), as Microsoft's RDP client finds it. Needed on iOS when the network's search
             // domain ends in .local (a router's "Schmoldt.local"): iOS asks every *.local name only by multicast, never the network's DNS server,
@@ -32,8 +34,9 @@ public enum NetworkTransport {
     static let unknownName = "The host's name is not known."
     static let noAnswer = "The host did not answer in time."
 
-    /// "<name>.local" for a bare computer name – no dot, no colon (IPv6), not only digits; nil for anything else.
-    static func localName(for host: String) -> String? {
+    /// "<name>.local" for a bare computer name – no dot, no colon (IPv6), not only digits; nil for anything else. Public: an engine names it in
+    /// its message when neither name was found, so a report says this build asked for it.
+    public static func localName(for host: String) -> String? {
         let name = host.trimmingCharacters(in: .whitespaces)
         guard !name.isEmpty, !name.contains("."), !name.contains(":"), !name.allSatisfy(\.isNumber),
               name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }

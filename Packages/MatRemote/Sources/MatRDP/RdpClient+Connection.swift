@@ -93,7 +93,9 @@ extension RdpClient {
         } catch let error as ScreenError {
             switch error.message {
             case "The host's name is not known.":
-                throw RdpError("The host name could not be resolved.", kind: .network)
+                // names the second name asked for, so a report tells this build (and what it tried) from an older one
+                let also = NetworkTransport.localName(for: options.host).map { " (also tried \($0))" } ?? ""
+                throw RdpError("The host name could not be resolved\(also).", kind: .network)
             case "The host did not answer in time.":
                 throw RdpError("The RDP server did not answer in time.", kind: .network)
             default:

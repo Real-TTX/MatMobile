@@ -151,6 +151,22 @@ final class RdpTLSFallbackTests: XCTestCase {
         await client.dispose()
     }
 
+    /// A bare name nobody knows (nor as "<name>.local"): the message names what was tried – a report tells this build from an older one.
+    func testAnUnknownBareNameSaysWhatWasTried() async throws {
+        var options = RdpOptions(host: "matgate-no-such-host-4711")
+        options.ignoreCertificate = true
+        options.connectTimeout = .seconds(4)
+        let client = RdpClient(options: options, handler: nil)
+        do {
+            try await client.openTransport()
+            XCTFail("connected to a name nobody has")
+        } catch let error as RdpError {
+            XCTAssertEqual(error.message, "The host name could not be resolved (also tried matgate-no-such-host-4711.local).")
+            XCTAssertEqual(error.kind, .network)
+        }
+        await client.dispose()
+    }
+
     func testARefusalInTLS12TooIsToldAndNotTriedAThirdTime() async throws {
         let connector = Connector(tls13Failure: Self.keyUsageRefusal, tls12Failure: Self.keyUsageRefusal)
         let client = Self.client(connector)

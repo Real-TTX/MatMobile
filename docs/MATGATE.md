@@ -121,6 +121,11 @@ SecureTransport fallback was never built). There is no C# to port here – Matga
   `localName(for:)`) that the system could not resolve once more as `<name>.local`; the certificate, the known hosts and SNI keep the name
   given. Nobody answering that either (multicast DNS waits, it never says "no such name") ends as "The host's name is not known." – after the
   connect timeout. RDP and VNC alike. Tests `LocalNameTests`; checked against a name only multicast DNS knew (`dns-sd -P` on the Mac mini).
+  `.local` is also tried when the lookup of a bare name only hangs until the timeout. RDP's message then names it: "The host name could not be
+  resolved (also tried pc-terminal.local)." – a report says which build it was (`RdpTLSFallbackTests.testAnUnknownBareNameSaysWhatWasTried`). What
+  the simulator cannot show: it resolves with the Mac's resolver (`pc-terminal` via the search domain), so only a name DNS does not know imitates a
+  device. The PC answers NetBIOS too (first with its Hyper-V/WSL addresses 172.x) and LLMNR – a query of our own for them would need Apple's multicast
+  entitlement (`com.apple.developer.networking.multicast`, granted on request): not done.
 - **TLS options:** SNI = the host, at least TLS 1.2 (`minimumTLS12`, default on; at most 1.2 with `maximumTLS12`, see above), no session resumption and no tickets (a resumed session would skip
   the verify block: no certificate for the check, no public key for CredSSP), and a verify block that evaluates the SecTrust (→ `systemTrusted`),
   parses the leaf (`Certificate`: SHA-256, subject, issuer, the subjectPublicKey BIT STRING = `TLSPeer.publicKey`, what CredSSP binds) and asks
