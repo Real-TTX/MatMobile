@@ -190,11 +190,11 @@ Not changed: library, screen socket, `/app/api/me`.
 - Recognise a Matgate: `GET {server}/health` must return `app == "matgate"`.
 - Sign in: `DeviceSignIn.start(client: "matgate-ios", deviceName: UIDevice.current.name)`, then SafariView, then `waitForToken`.
 - Then `GET me` (`MatgateAccounts.signIn`): once Matgate gave the token the device is listed there, so the token is never dropped – `me` is tried
-  again after 1 and 2 s, and when it still cannot be read the account is kept with the sign-in's `accountName` (the next library read fills in the
-  person); only a 401 keeps nothing; an account that cannot be saved restores the keychain and signs the token out at Matgate.
+  again after 1 and 2 s, and when it still cannot be read the account is kept with the sign-in's `accountName` (Matgate's display name – never the user
+  name; the one signed-out account of that server is reused, else a new one; the next library read fills in the person); only a 401 keeps nothing; an account that cannot be saved restores the keychain and signs the token out at Matgate.
 - Library: `GET library` with `If-None-Match: "<revision>"` (304 keeps the cache). Before every read `GET /health`, as ThixGate's
-  `RefreshLibraryAsync`: an address that no longer answers `app: "matgate"` gets no token (`notMatgate`), one that cannot be reached is not asked
-  further (`unreachable`), the version is noted (`lastVersion`). Refreshed at start, on foreground (at most once a minute), on pull-to-refresh, and
+  `RefreshLibraryAsync`: an address that no longer answers `app: "matgate"` gets no token (`notMatgate`), one that cannot be reached – or answers
+  `/health` with a 5xx, a Matgate restarting behind its proxy – is not asked further (`unreachable`), the version is noted (`lastVersion`). Refreshed at start, on foreground (at most once a minute), on pull-to-refresh, and
   every 5 min while active.
 - The library's JSON is camelCase (`JsonSerializerDefaults.Web`: `revision`, `user`, `folders {path,name,parent}`, `connections {id,name,protocol,
   host,port,…,level,hasStoredLogin}`); the copy keeps the bytes as they came.

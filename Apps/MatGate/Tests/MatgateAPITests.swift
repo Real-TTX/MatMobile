@@ -130,6 +130,26 @@ final class MatgateAPITests: XCTestCase {
             XCTAssertEqual(error, .notMatgate)
         }
 
+        // another server's page (no /health of its own): no Matgate here
+        MatgateStub.reset()
+        MatgateStub.answer("GET /health", .init(status: 404, body: "<html>Not found</html>"))
+        do {
+            _ = try await api(token: nil).health()
+            XCTFail("a 404")
+        } catch let error as MatgateError {
+            XCTAssertEqual(error, .notMatgate)
+        }
+
+        // a Matgate restarting behind its proxy: not reachable now – not "no Matgate"
+        MatgateStub.reset()
+        MatgateStub.answer("GET /health", .init(status: 502, body: "<html>Bad Gateway</html>"))
+        do {
+            _ = try await api(token: nil).health()
+            XCTFail("a 502")
+        } catch let error as MatgateError {
+            XCTAssertEqual(error, .unreachable)
+        }
+
         MatgateStub.reset()
         do {
             _ = try await api(token: nil).health()

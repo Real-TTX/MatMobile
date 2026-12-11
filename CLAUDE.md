@@ -543,9 +543,10 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   `.notModified`; its own `URLSession` without a cache), `logout`; every 401 = `MatgateError.signedOut`. `MatgateAccounts` (actor): `accounts.json`
   (`MatgateAccount`, never the address as the default name: "Matgate", "Matgate 2"), the copies `matgate/<id>.json` (the bytes as Matgate sent them), a
   sign-in of the same server and person keeps the account; `signIn` (the end of a device sign-in: `me`, tried again after 1 and 2 s – when it still
-  cannot be read the account is KEPT with the token and the sign-in's `accountName`, because Matgate lists the device from that moment; only a 401
-  keeps nothing; an account not saved restores the keychain and signs the token out); `refresh` (`/health` first, as ThixGate's
-  `RefreshLibraryAsync`: no token to an address that is no Matgate (`notMatgate`), `unreachable` without asking further, the version into
+  cannot be read the account is KEPT with the token and the sign-in's `accountName` – Matgate's DISPLAY name, shown, never taken as the user name;
+  the one signed-out account of that server is reused, else a new one –, because Matgate lists the device from that moment; only a 401 keeps nothing; an account not saved restores the keychain and signs the token out); `refresh` (`/health` first, as ThixGate's
+  `RefreshLibraryAsync`: no token to an address that is no Matgate (`notMatgate`), `unreachable` (also a 5xx of `/health`: a Matgate restarting
+  behind its proxy) without asking further, the version into
   `lastVersion`; 304 keeps the copy; 401 deletes token and copy, the account stays signed out), `signOut` (`POST logout`, best effort).
   `AppModel.refreshAll`: at the start, on returning (at most once a minute), pull to refresh, every 5 min. Matgate's library JSON is camelCase;
   ThixGate's `library.json` PascalCase.

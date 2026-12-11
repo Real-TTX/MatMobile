@@ -32,15 +32,17 @@ final class MatgateSignInStoreTests: XCTestCase {
     }
 
     /// Matgate gave the token, so the device is listed there: a `me` that cannot be read (here three 503s) must not lose it – the account is kept
-    /// with the name of the sign-in, and the next read of the library fills in the person.
+    /// with the name of the sign-in (Matgate's `accountName` = the DISPLAY name, never taken as the user name), and the next read of the library
+    /// fills in the person.
     func testATokenIsKeptWhenMeCannotBeRead() async throws {
         let secrets = MemorySecrets()
         let accounts = store(secrets)
         MatgateStub.answer("GET /app/api/me", .init(status: 503, body: #"{"message":"busy"}"#))
-        let account = try await accounts.signIn(server: server, token: "mgd_new", accountName: "anna", version: "0.74.0", retryDelays: [0, 0])
+        let account = try await accounts.signIn(server: server, token: "mgd_new", accountName: "Anna Beispiel", version: "0.74.0", retryDelays: [0, 0])
         XCTAssertEqual(MatgateStub.requests.filter { $0.url?.path == "/app/api/me" }.count, 3, "asked once and again twice")
         XCTAssertTrue(account.isSignedIn)
-        XCTAssertEqual(account.userName, "anna")
+        XCTAssertEqual(account.displayName, "Anna Beispiel")
+        XCTAssertEqual(account.userName, "", "the person is not known yet")
         XCTAssertEqual(secrets.read(account.id.uuidString.lowercased()), "mgd_new", "the token is kept")
         XCTAssertFalse(MatgateStub.requests.contains { $0.url?.path == "/app/api/logout" }, "the device is not signed out")
 
@@ -49,7 +51,34 @@ final class MatgateSignInStoreTests: XCTestCase {
         _ = try await accounts.refresh(account.id)
         let stored = await accounts.account(account.id)
         XCTAssertEqual(stored?.displayName, "Anna Beispiel", "the library names the person")
+        XCTAssertEqual(stored?.userName, "anna")
         XCTAssertEqual(stored?.lastVersion, "0.74.1", "the version of /health")
+    }
+
+    /// Signed out earlier (the account stays with its person), signed in again while `me` cannot be read: the same account gets the token – no
+    /// "Matgate 2" beside it; with another account of that server signed in, the account of the person is still the one found.
+    func testASignInWithoutMeFindsTheSignedOutAccountOfTheServer() async throws {
+        let secrets = MemorySecrets()
+        let accounts = store(secrets)
+        MatgateStub.answer("GET /app/api/me", .init(status: 200, body: me))
+        let first = try await accounts.signIn(server: server, token: "mgd_old", accountName: nil, version: "", retryDelays: [0, 0])
+        await accounts.forgetSignIn(first.id)
+
+        MatgateStub.reset()
+        MatgateStub.answer("GET /app/api/me", .init(status: 503))
+        let again = try await accounts.signIn(server: server, token: "mgd_new", accountName: "Anna Beispiel", version: "", retryDelays: [0, 0])
+        XCTAssertEqual(again.id, first.id, "the same account")
+        XCTAssertEqual(again.userName, "anna", "its person kept")
+        XCTAssertTrue(again.isSignedIn)
+        let all = await accounts.all()
+        XCTAssertEqual(all.count, 1)
+        XCTAssertEqual(secrets.read(first.id.uuidString.lowercased()), "mgd_new")
+
+        // a second sign-in without `me` while that account is signed in: never into it (it could be another person's) – an account of its own
+        let other = try await accounts.signIn(server: server, token: "mgd_other", accountName: "Ben", version: "", retryDelays: [0, 0])
+        XCTAssertNotEqual(other.id, first.id)
+        XCTAssertEqual(secrets.read(first.id.uuidString.lowercased()), "mgd_new", "the token of the account signed in stays")
+        XCTAssertEqual(other.name, "Matgate 2")
     }
 
     /// A `me` that answers once the network is back: the second try counts.

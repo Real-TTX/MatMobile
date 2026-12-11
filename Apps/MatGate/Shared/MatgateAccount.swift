@@ -254,12 +254,21 @@ actor MatgateAccounts {
     @discardableResult
     func signedIn(server: URL, token: String, me: MatgateMe, version: String, name: String? = nil, id: UUID? = nil) throws -> MatgateAccount {
         let address = server.absoluteString
+        // the person unknown (`signIn` could not read `me`): the one signed-out account of this server is the one signed in again – a display
+        // name is no user name to match by; else a new account (never another person's token put into an account)
+        let known = !me.user.userName.isEmpty
+        let ofServer = accounts.filter { $0.serverUrl == address }
+        let signedOut = ofServer.filter { !$0.isSignedIn }
         var account = accounts.first { $0.id == id }
-            ?? accounts.first { $0.serverUrl == address && ($0.userName.isEmpty || $0.userName == me.user.userName) }
+            ?? (known ? ofServer.first { $0.userName.isEmpty || $0.userName == me.user.userName } : (signedOut.count == 1 ? signedOut.first : nil))
             ?? MatgateAccount(id: id ?? UUID(), name: name ?? suggestedName(), serverUrl: address)
         if let name, !name.isEmpty { account.name = name }
-        account.userName = me.user.userName
-        account.displayName = me.user.displayName
+        if known {
+            account.userName = me.user.userName
+        }
+        if known || !me.user.displayName.isEmpty {
+            account.displayName = me.user.displayName
+        }
         account.deviceId = me.deviceId ?? "device"
         account.lastVersion = version
         account.lastChecked = Date()
@@ -278,8 +287,8 @@ actor MatgateAccounts {
 
     /// The end of a device sign-in: Matgate just gave `token`, so the device is listed there now – the app must not lose the token, else the device
     /// stays in Matgate with nobody holding it. `me` is read (tried again after 1 and 2 s); when it still cannot be read (no network for a moment, a
-    /// 5xx, the sign-in sheet closed meanwhile) the account is kept all the same with what the sign-in said (`accountName`) – the next read of the
-    /// library fills in the person (`refresh`). Only a 401 (the token is not valid after all) keeps nothing. Should the account not be saved, the
+    /// 5xx, the sign-in sheet closed meanwhile) the account is kept all the same with what the sign-in said (`accountName`, Matgate's display name) – the
+    /// next read of the library fills in the person (`refresh`). Only a 401 (the token is not valid after all) keeps nothing. Should the account not be saved, the
     /// token is signed out at Matgate (best effort), so no device is left behind.
     @discardableResult
     func signIn(server: URL, token: String, accountName: String?, version: String,
@@ -299,8 +308,9 @@ actor MatgateAccounts {
             }
         }
 
-        let name = accountName ?? ""
-        let person = me ?? MatgateMe(user: MatgateMe.User(id: "", userName: name, displayName: name), deviceId: nil, deviceName: nil, version: nil)
+        // Matgate's `accountName` is the display name (the user name only without one): shown, never taken as the user name – the person stays
+        // unknown until the library names them
+        let person = me ?? MatgateMe(user: MatgateMe.User(id: "", userName: "", displayName: accountName ?? ""), deviceId: nil, deviceName: nil, version: nil)
         do {
             return try signedIn(server: server, token: token, me: person, version: me?.version ?? version)
         } catch {

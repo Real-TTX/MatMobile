@@ -35,9 +35,15 @@ final class MatgateSignInTests: XCTestCase {
         field.tap()
         field.typeText(server)
         shot(app, "41-address")
-        app.buttons["connect"].tap()
+        let connect = app.buttons["connect"]
+        connect.tap()
 
         let code = app.staticTexts["userCode"]
+        if !code.waitForExistence(timeout: 8), connect.exists, connect.isHittable {
+            // the iPad's form sheet still moving with the keyboard swallowed the tap (nothing started: no progress, no error) – once more
+            shot(app, "41b-no-start")
+            connect.tap()
+        }
         expect(code, in: app, "42-code", timeout: 20)
         let userCode = code.label
         XCTAssertTrue(userCode.range(of: #"^[A-Z]{4}-[0-9]{4}$"#, options: .regularExpression) != nil, "Matgate's code as KQPM-4821: \(userCode)")
@@ -50,7 +56,9 @@ final class MatgateSignInTests: XCTestCase {
         let folder = app.staticTexts["Labor"]
         expect(folder, in: app, "43-library", timeout: 45)
         XCTAssertTrue(app.staticTexts["Matgate"].exists, "the section of the Matgate, named without its address")
-        XCTAssertFalse(app.staticTexts[server].exists, "the library never shows the address")
+        // the address as the app would write it (`MatServer.display`: no scheme) – any text naming the host counts
+        let host = url.host ?? server
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", host)).count, 0, "the library never shows the address")
         sleep(1)
         shot(app, "43-library")
 

@@ -46,8 +46,11 @@ struct MatgateWebSignIn {
         }
         answer["decision"] = decision
         let done = try load(session, post("/app/device", answer))
-        guard done.status < 400 else {
-            throw Failure(message: "Matgate refused the decision (\(done.status))")
+        // Matgate answers 200 either way: its page of the answer (`data-app-device-done="allowed|refused"`), or the field for a code again when
+        // the code was not open any more (`data-app-device-wrong`)
+        let expected = decision == "allow" ? "allowed" : "refused"
+        guard done.status < 400, done.text.contains("data-app-device-done=\"\(expected)\"") else {
+            throw Failure(message: "Matgate did not take the decision (status \(done.status)\(done.text.contains("data-app-device-wrong") ? ", the code is not open" : ""))")
         }
     }
 
