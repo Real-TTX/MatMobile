@@ -22,6 +22,19 @@ public struct KeyBarButton: Sendable, Hashable, Codable {
     public init(id: String = "", label: String = "", keys: [String], sticky: Bool = false, scope: String = KeyBar.scopeAll) {
         self.id = id; self.label = label; self.keys = keys; self.sticky = sticky; self.scope = scope
     }
+
+    private enum CodingKeys: String, CodingKey { case id, label, keys, sticky, scope }
+
+    /// As System.Text.Json reads the C# class: a field that is missing (or null) keeps its default – a file edited by hand or written by an
+    /// older version must not lose the whole bar; `KeyBar.clean` then decides what is a button.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(String.self, forKey: .id) ?? ""
+        label = try container.decodeIfPresent(String.self, forKey: .label) ?? ""
+        keys = try container.decodeIfPresent([String].self, forKey: .keys) ?? []
+        sticky = try container.decodeIfPresent(Bool.self, forKey: .sticky) ?? false
+        scope = try container.decodeIfPresent(String.self, forKey: .scope) ?? KeyBar.scopeAll
+    }
 }
 
 /// The key bar's one translation: what a button's keys are on a screen session – scan codes, with the keysym beside them for VNC; a

@@ -38,7 +38,8 @@ public final class DemoBackend: ScreenBackend, @unchecked Sendable {
                 timeZone: TimeZone = .current) {
         self.size = DemoBackend.clamp(size)
         self.now = now
-        self.tickInterval = tickInterval
+        // At least 10 ms (0 would spin, a negative or NaN one trap in the sleep below), at most an hour.
+        self.tickInterval = tickInterval.isNaN ? 1 : min(3600, max(0.01, tickInterval))
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         self.calendar = calendar

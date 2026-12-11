@@ -81,6 +81,10 @@ final class TouchInterpreterTests: XCTestCase {
         XCTAssertEqual(TouchSettings(mode: .direct, holdMs: 100).holdMs, 300)
         XCTAssertEqual(TouchSettings(mode: .direct, holdMs: 5000).holdMs, 1500)
         XCTAssertEqual(TouchSettings(mode: .direct, holdMs: .nan).holdMs, 550)
+        // parseInt(…) || 550: 0 is the default, a negative number the least, a fraction whole milliseconds.
+        XCTAssertEqual(TouchSettings(mode: .direct, holdMs: 0).holdMs, 550)
+        XCTAssertEqual(TouchSettings(mode: .direct, holdMs: -5).holdMs, 300)
+        XCTAssertEqual(TouchSettings(mode: .direct, holdMs: 850.9).holdMs, 850)
     }
 
     // ---- touch-pointer.js: direct touch ----------------------------------------------------------------------------------
@@ -414,7 +418,7 @@ final class TouchInterpreterTests: XCTestCase {
         // Each turn comes right after the move to the fingers' centre.
         for (index, input) in inputs.enumerated() {
             guard case .wheel = input else { continue }
-            guard index > 0, case .move(let x, let y) = inputs[index - 1] else { return XCTFail("a wheel without a move before it") }
+            guard index > 0, case .move(let x, let y) = inputs[index - 1] else { XCTFail("a wheel without a move before it"); continue }
             XCTAssertTrue(abs(x - want.x) <= 30 && y >= want.y - 30 && y <= wantEnd.y + 30, "over the picture, on the way the fingers went: \(x),\(y)")
         }
     }
@@ -437,6 +441,13 @@ final class TouchInterpreterTests: XCTestCase {
         XCTAssertEqual(touch.serverMovedPointer(x: 100, y: 100), [.cursor(x: 100, y: 100)])
         XCTAssertEqual(touch.pointerReported(x: 900, y: 500), [.cursor(x: 900, y: 500)])
         XCTAssertEqual(tap(touch, 50, 50).first, .move(x: 900, y: 500), "the touchpad goes on from where the engine says the pointer is")
+    }
+
+    func testAfterASmallerResolutionTheTouchpadsCursorStaysOnTheDesktop() {
+        let touch = make(.touchpad)
+        _ = touch.pointerReported(x: 1200, y: 700)
+        touch.transform.setRemote(PixelSize(width: 800, height: 600))
+        XCTAssertEqual(tap(touch, 50, 50), [.move(x: 799, y: 599)] + click(.left))
     }
 
     func testTheFastestResponseSendsAMoveAtOnce() {

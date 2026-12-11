@@ -16,7 +16,9 @@ public struct SystemSessionClock: SessionClock {
     public init() {}
     public var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
     public func sleep(_ seconds: TimeInterval) async throws {
-        try await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000))
+        // Clamped: UInt64(_:) traps on NaN, a negative number and anything past 584 years.
+        let wait = seconds.isNaN ? 0 : min(max(0, seconds), 86_400)
+        try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
     }
 }
 

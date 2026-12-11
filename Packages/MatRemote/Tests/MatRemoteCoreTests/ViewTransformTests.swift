@@ -8,6 +8,11 @@ final class ViewTransformTests: XCTestCase {
         XCTAssertEqual(jsRound(-2.5), -2)
         XCTAssertEqual(jsRound(-0.5), 0)
         XCTAssertEqual(jsRound(-0.51), -1)
+        // Math.round(0.49999999999999994) is 0 (floor(x + 0.5) would give 1), and nothing traps.
+        XCTAssertEqual(jsRound(0.49999999999999994), 0)
+        XCTAssertEqual(jsRound(.nan), 0)
+        XCTAssertEqual(jsRound(.infinity), Int.max)
+        XCTAssertEqual(jsRound(-.infinity), Int.min)
     }
 
     func testThePictureIsFittedIntoTheViewAndCentred() {

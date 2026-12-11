@@ -184,7 +184,7 @@ final class KeyTablesTests: XCTestCase {
 
     func testThixGatesMapAgreesWithTheBrowserExceptWhereItIsKnownToDiffer() {
         for (code, expected) in Self.thixGateScan {
-            guard let key = KeyTables.key(domCode: code) else { return XCTFail("\(code) has no scancode") }
+            guard let key = KeyTables.key(domCode: code) else { XCTFail("\(code) has no scancode"); continue }
             if code == "NumLock" {
                 // Known: the browser sends NumLock with E0 (as Windows and FreeRDP: VK_NUMLOCK is an extended key), ThixGate without.
                 XCTAssertEqual(key.scancode, expected.0)

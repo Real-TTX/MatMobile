@@ -36,7 +36,10 @@ public struct TouchSettings: Sendable, Equatable {
     public init(mode: PointerMode, rightClick: RightClickStyle = .both, holdMs: Double = TouchSettings.defaultHoldMs, fastResponse: Bool = false) {
         self.mode = mode
         self.rightClick = rightClick
-        self.holdMs = min(1500, max(300, holdMs.isFinite && holdMs > 0 ? holdMs : TouchSettings.defaultHoldMs))
+        // As the page reads it: Math.min(1500, Math.max(300, parseInt(holdMs, 10) || 550)) – whole milliseconds, nothing (0, NaN) is the
+        // default, anything else is clamped.
+        let whole = holdMs.isFinite ? holdMs.rounded(.towardZero) : 0
+        self.holdMs = min(1500, max(300, whole != 0 ? whole : TouchSettings.defaultHoldMs))
         self.fastResponse = fastResponse
     }
 }
@@ -610,8 +613,15 @@ public final class TouchInterpreter {
     }
 
     private func ensureCursor() -> (x: Int, y: Int) {
-        if let cursor { return cursor }
         let remote = transform.remote
+        if let cursor {
+            // The browser's move carries the size it was computed for and Matgate's server scales it to the monitor as it is now; the
+            // engines here take pixels as they are – a cursor of a larger desktop before (a new resolution) is kept on this one.
+            guard remote.width > 0, remote.height > 0, cursor.x >= remote.width || cursor.y >= remote.height else { return cursor }
+            let kept = (x: min(cursor.x, remote.width - 1), y: min(cursor.y, remote.height - 1))
+            self.cursor = kept
+            return kept
+        }
         let made = pointerAt.x != 0 || pointerAt.y != 0
             ? (pointerAt.x, pointerAt.y)
             : (jsRound(Double(remote.width) / 2), jsRound(Double(remote.height) / 2))

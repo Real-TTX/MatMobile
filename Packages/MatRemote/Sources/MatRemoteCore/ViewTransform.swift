@@ -25,10 +25,14 @@ public struct ViewRect: Sendable, Hashable, CustomStringConvertible {
     public var description: String { "\(x),\(y) \(width)x\(height)" }
 }
 
-/// JavaScript's Math.round: halves go up (towards +∞), as the browser rounds – Swift's `rounded()` takes them away from zero.
+/// JavaScript's Math.round: halves go up (towards +∞), as the browser rounds – Swift's `rounded()` takes them away from zero. Exact
+/// (floor, then up when the fraction is a half or more: `floor(x + 0.5)` is wrong for 0.49999999999999994), and total: NaN gives 0 and
+/// what is out of range the nearest Int, where `Int(_:)` would trap.
 @inlinable
 public func jsRound(_ value: Double) -> Int {
-    let rounded = (value + 0.5).rounded(.down)
+    guard !value.isNaN else { return 0 }
+    let floor = value.rounded(.down)
+    let rounded = value - floor >= 0.5 ? floor + 1 : floor
     if rounded >= Double(Int.max) { return Int.max }
     if rounded <= Double(Int.min) { return Int.min }
     return Int(rounded)

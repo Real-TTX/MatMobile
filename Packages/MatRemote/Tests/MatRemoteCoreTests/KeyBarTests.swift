@@ -47,6 +47,18 @@ final class KeyBarTests: XCTestCase {
         XCTAssertNil(KeyBar.clean(KeyBarButton(keys: ["nonsense"])))
     }
 
+    func testAFileWithFieldsMissingIsReadAsTheServerReadsIt() throws {
+        let json = #"[{"keys":["ctrl","c"]},{"id":"x","label":null,"keys":["Esc"],"scope":"screen"},{"id":"y"}]"#
+        let buttons = try JSONDecoder().decode([KeyBarButton].self, from: Data(json.utf8))
+        XCTAssertEqual(buttons[0], KeyBarButton(keys: ["ctrl", "c"]))
+        XCTAssertEqual(buttons[1], KeyBarButton(id: "x", keys: ["Esc"], scope: KeyBar.scopeScreen))
+        let clean = KeyBar.clean(buttons)
+        XCTAssertEqual(clean.map(\.keys), [["Ctrl", "C"], ["Esc"]], "a button without keys is none")
+        // And back again as it was.
+        let again = try JSONDecoder().decode([KeyBarButton].self, from: JSONEncoder().encode(clean))
+        XCTAssertEqual(again, clean)
+    }
+
     func testAListKeepsItsOrderDropsWhatIsNoButtonAndHasNoIdTwice() {
         let list = KeyBar.clean([
             KeyBarButton(id: "one", keys: ["Esc"]),
