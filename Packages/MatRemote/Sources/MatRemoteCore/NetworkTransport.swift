@@ -10,6 +10,38 @@ public enum NetworkTransport {
     /// Connects to `host:port` within `timeout`. With `tls`, the connection can later turn into TLS (`startTLS`); the TLS handshake gets the same
     /// `timeout` (not counting the time `TLSSettings.check` takes – a person may be deciding).
     public static func connect(host: String, port: Int, timeout: Duration = .seconds(10), tls: TLSSettings? = nil) async throws -> StartTLSStream {
+        do {
+            return try await open(host: host, name: host, port: port, timeout: timeout, tls: tls)
+        } catch let error as ScreenError where error.message == unknownName {
+            // A bare computer name ("pc-terminal") the system could not resolve: once more as "<name>.local" – the computer answers it
+            // itself (Windows 10/11 and macOS by multicast DNS), as Microsoft's RDP client finds it. Needed on iOS when the network's search
+            // domain ends in .local (a router's "Schmoldt.local"): iOS asks every *.local name only by multicast, never the network's DNS server,
+            // so "pc-terminal.schmoldt.local" is never answered there (the Mac asks the server and gets it). The certificate, the known hosts and
+            // SNI keep the name given.
+            guard let local = localName(for: host) else { throw error }
+            do {
+                return try await open(host: host, name: local, port: port, timeout: timeout, tls: tls)
+            } catch let second as ScreenError where second.message == unknownName || second.message == noAnswer {
+                // nobody answered "<name>.local" either (multicast DNS gives no "no such name": it waits): the name is not known
+                throw error
+            }
+        }
+    }
+
+    /// The message of a name the system could not resolve (`NWError.dns`).
+    static let unknownName = "The host's name is not known."
+    static let noAnswer = "The host did not answer in time."
+
+    /// "<name>.local" for a bare computer name – no dot, no colon (IPv6), not only digits; nil for anything else.
+    static func localName(for host: String) -> String? {
+        let name = host.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, !name.contains("."), !name.contains(":"), !name.allSatisfy(\.isNumber),
+              name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }
+        return name + ".local"
+    }
+
+    /// One try: `name` is what is resolved, `host` what the certificate is checked for.
+    private static func open(host: String, name: String, port: Int, timeout: Duration, tls: TLSSettings?) async throws -> StartTLSStream {
         // 1…65535 – a port out of range is refused, not clamped to 65535.
         guard (1...65535).contains(port), let nwPort = NWEndpoint.Port(rawValue: UInt16(port)) else {
             throw ScreenError(.network, "The port \(port) is not valid.")
@@ -37,7 +69,7 @@ public enum NetworkTransport {
         } else {
             parameters = NWParameters(tls: nil, tcp: tcp)
         }
-        let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: parameters)
+        let connection = NWConnection(host: NWEndpoint.Host(name), port: nwPort, using: parameters)
         let stream = NetworkStream(connection: connection, link: link, timeout: timeout)
         try await stream.open(timeout: timeout)
         return stream
@@ -231,7 +263,7 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
         case .posix(let code) where code == .ECONNREFUSED: return "The host refused the connection."
         case .posix(let code) where code == .ETIMEDOUT: return "The host did not answer in time."
         case .posix(let code) where code == .EHOSTUNREACH || code == .ENETUNREACH: return "The host cannot be reached."
-        case .dns: return "The host's name is not known."
+        case .dns: return NetworkTransport.unknownName
         case .tls(let status):
             let text = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
             // The code too: the text is the system's, in its language, and two codes may read alike.

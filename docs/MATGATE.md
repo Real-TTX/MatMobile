@@ -114,6 +114,13 @@ SecureTransport fallback was never built). There is no C# to port here – Matga
   system's default – a device whose default leaves RSA key exchange out would get an ECDHE suite signed with that key and -9830 again. A server whose
   certificate has the right key usage keeps TLS 1.3. Tests `RdpTLSFallbackTests`; end to end: `test7LiveRDP` with `MATGATE_LIVE_RDP_TLS` = such a
   Windows PC and an invented account (a LOCAL connection of the library: the certificate sheet, then Windows refusing the sign-in).
+- **A bare computer name** (11.12.2026, "host unknown" for `pc-terminal` on the iPhone, while Microsoft's RDP client found it): the network's
+  search domain was `Schmoldt.local` (from the router). iOS asks every `*.local` name only by multicast DNS, never the network's DNS server, so
+  `pc-terminal.schmoldt.local` is never answered there (the Mac asks the server – the simulator and every test on the Mac found it). Windows 10/11
+  and macOS answer `<name>.local` themselves. So `NetworkTransport.connect` tries a bare name (no dot, no colon, not only digits:
+  `localName(for:)`) that the system could not resolve once more as `<name>.local`; the certificate, the known hosts and SNI keep the name
+  given. Nobody answering that either (multicast DNS waits, it never says "no such name") ends as "The host's name is not known." – after the
+  connect timeout. RDP and VNC alike. Tests `LocalNameTests`; checked against a name only multicast DNS knew (`dns-sd -P` on the Mac mini).
 - **TLS options:** SNI = the host, at least TLS 1.2 (`minimumTLS12`, default on; at most 1.2 with `maximumTLS12`, see above), no session resumption and no tickets (a resumed session would skip
   the verify block: no certificate for the check, no public key for CredSSP), and a verify block that evaluates the SecTrust (→ `systemTrusted`),
   parses the leaf (`Certificate`: SHA-256, subject, issuer, the subjectPublicKey BIT STRING = `TLSPeer.publicKey`, what CredSSP binds) and asks
