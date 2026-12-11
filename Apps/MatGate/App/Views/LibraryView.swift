@@ -69,6 +69,7 @@ struct LibraryHome: View {
                 }
             }
         }
+        .matReadableWidth()
         .navigationTitle("Connections")
         .navigationDestination(for: LibraryScope.self) { ScopeView(scope: $0) }
         .searchable(text: $search, prompt: Text("Name, address, user"))
@@ -150,6 +151,7 @@ struct ScopeView: View {
                 ScopeRows(folders: contents.folders, connections: contents.connections)
             }
         }
+        .matReadableWidth()
         .navigationTitle(Text(verbatim: title(tree)))
         .searchable(text: $search, prompt: Text("Name, address, user"))
         .refreshable { await model.refreshAll(force: true) }

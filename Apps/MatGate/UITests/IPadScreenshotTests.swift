@@ -44,13 +44,12 @@ final class IPadScreenshotTests: IPadScreenshotCase {
         sleep(1)
         shot(app, "ipad-02-folder-across-\(look)")
 
-        // a folder of the Matgate
-        let server = app.staticTexts["Server"].firstMatch
-        if server.waitForExistence(timeout: 5) {
-            server.tap()
-            sleep(1)
-            shot(app, "ipad-03-matgate-across-\(look)")
-        }
+        // the Matgate
+        let matgate = item(app, "sidebar.matgate")
+        expect(matgate, in: app, "ipad-03-matgate-across-\(look)")
+        matgate.tap()
+        sleep(1)
+        shot(app, "ipad-03-matgate-across-\(look)")
 
         // a session in the detail, then upright
         item(app, "sidebar.own").tap()

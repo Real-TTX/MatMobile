@@ -119,9 +119,6 @@ struct LibrarySplitView: View {
                 }
                 .accessibilityIdentifier("sidebar.settings")
             }
-            ToolbarItem(placement: .primaryAction) {
-                AddMenu(folderID: currentFolder)
-            }
         }
     }
 
@@ -130,14 +127,6 @@ struct LibrarySplitView: View {
             .badge(folder.count)
             .tag(SidebarItem.scope(folder.scope))
             .accessibilityIdentifier("sidebar.folder")
-    }
-
-    /// The own folder chosen (a new connection or folder goes into it).
-    private var currentFolder: UUID? {
-        if case .scope(.own(let folder)) = selection {
-            return folder
-        }
-        return nil
     }
 
     @ViewBuilder
