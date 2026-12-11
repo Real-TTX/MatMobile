@@ -1,70 +1,182 @@
 import Foundation
 import Network
+import Security
 
-/// TCP through Network.framework (`NWConnection`): what the engines read and write. This first version is plain TCP only; the transport lane adds
-/// `tls:` (the STARTTLS framer below TLS, docs/MATGATE.md section 2) behind the same signature.
+/// TCP through Network.framework (`NWConnection`): what the engines read and write. Without `tls:` plain TCP; with `tls:` the stack is
+/// `[NWProtocolTLS, StartTLSFramer, TCP]` (docs/MATGATE.md section 2): the plaintext part (RDP's X.224, VNC's VeNCrypt choice) goes through
+/// the framer, `startTLS()` lets TLS run on the same connection – the system's TLS, SNI = `TLSSettings.serverName`, the certificate to
+/// `TLSSettings.check`.
 public enum NetworkTransport {
-    /// Connects to `host:port` within `timeout`. With `tls`, the connection can later turn into TLS (`startTLS`).
+    /// Connects to `host:port` within `timeout`. With `tls`, the connection can later turn into TLS (`startTLS`); the TLS handshake gets the same
+    /// `timeout` (not counting the time `TLSSettings.check` takes – a person may be deciding).
     public static func connect(host: String, port: Int, timeout: Duration = .seconds(10), tls: TLSSettings? = nil) async throws -> StartTLSStream {
         guard let nwPort = NWEndpoint.Port(rawValue: UInt16(clamping: port)), port > 0 else {
             throw ScreenError(.network, "The port \(port) is not valid.")
         }
-        if tls != nil {
-            throw ScreenError(.other, "TLS is not available yet.")
-        }
-        let parameters = NWParameters.tcp
-        if let options = parameters.defaultProtocolStack.transportProtocol as? NWProtocolTCP.Options {
-            options.noDelay = true
-            options.connectionTimeout = Int(timeout.components.seconds)
-            options.enableKeepalive = true
-            options.keepaliveIdle = 30
+        let tcp = NWProtocolTCP.Options()
+        tcp.noDelay = true
+        tcp.connectionTimeout = Swift.max(1, Int(timeout.components.seconds))
+        tcp.enableKeepalive = true
+        tcp.keepaliveIdle = 30
+
+        let parameters: NWParameters
+        var link: StartTLSLink?
+        if let tls {
+            let shared = StartTLSLink()
+            link = shared
+            parameters = NWParameters(tls: nil, tcp: tcp)
+            let framer = NWProtocolFramer.Options(definition: StartTLSFramer.definition)
+            framer[StartTLSFramer.linkKey] = shared
+            // Top first: TLS above the framer above TCP.
+            parameters.defaultProtocolStack.applicationProtocols = [tlsOptions(tls, host: host, port: port, link: shared), framer]
+        } else {
+            parameters = NWParameters(tls: nil, tcp: tcp)
         }
         let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: parameters)
-        let stream = NetworkStream(connection: connection)
+        let stream = NetworkStream(connection: connection, link: link, timeout: timeout)
         try await stream.open(timeout: timeout)
         return stream
     }
+
+    /// TLS 1.0 (0x0301) without the deprecation warning of its name: only when `minimumTLS12` is off.
+    static let tlsVersion10 = tls_protocol_version_t(rawValue: 0x0301)!
+
+    static let verifyQueue = DispatchQueue(label: "info.schmoldt.matgate.tls-verify", attributes: .concurrent)
+
+    /// The TLS of the system: SNI, the oldest version accepted, and our own check of the certificate (the verify block replaces the
+    /// system's decision: the system's trust is only reported as `systemTrusted`, the check decides).
+    static func tlsOptions(_ settings: TLSSettings, host: String, port: Int, link: StartTLSLink) -> NWProtocolTLS.Options {
+        let options = NWProtocolTLS.Options()
+        let security = options.securityProtocolOptions
+        if !settings.serverName.isEmpty {
+            sec_protocol_options_set_tls_server_name(security, settings.serverName)
+        }
+        sec_protocol_options_set_min_tls_protocol_version(security, settings.minimumTLS12 ? .TLSv12 : tlsVersion10)
+        let check = settings.check
+        sec_protocol_options_set_verify_block(security, { _, trust, complete in
+            let secTrust = sec_trust_copy_ref(trust).takeRetainedValue()
+            var error: CFError?
+            let trusted = SecTrustEvaluateWithError(secTrust, &error)
+            guard let chain = SecTrustCopyCertificateChain(secTrust) as? [SecCertificate], let leaf = chain.first else {
+                link.endCheck(peer: nil, problem: ScreenError(.certificate, "The server showed no certificate."), accepted: false)
+                complete(false)
+                return
+            }
+            let der = [UInt8](SecCertificateCopyData(leaf) as Data)
+            let info = Certificate.info(der: der, host: host, port: port, systemTrusted: trusted)
+            let publicKey: [UInt8]
+            do {
+                publicKey = try Certificate.subjectPublicKey(der)
+            } catch {
+                link.endCheck(peer: nil, problem: ScreenError(.certificate, "The server's certificate could not be read."), accepted: false)
+                complete(false)
+                return
+            }
+            link.beginCheck()
+            Task {
+                let accepted = await check(info)
+                link.endCheck(peer: TLSPeer(certificate: der, publicKey: publicKey, info: info), problem: nil, accepted: accepted)
+                complete(accepted)
+            }
+        }, verifyQueue)
+        return options
+    }
 }
 
-/// A connection's bytes over an `NWConnection`.
+/// A connection's bytes over an `NWConnection`; with a `StartTLSLink`, through the STARTTLS framer until `startTLS`.
 public final class NetworkStream: StartTLSStream, @unchecked Sendable {
     let connection: NWConnection
     let queue = DispatchQueue(label: "info.schmoldt.matgate.stream")
+    private let link: StartTLSLink?
+    private let timeout: Duration
     private let lock = NSLock()
     private var buffer: [UInt8] = []
     private var closed = false
+    /// Read and write through the framer (a `tls:` connection before `startTLS`).
+    private var framed: Bool
+    private var tlsAsked = false
+    private var opening: ((Result<Void, Error>) -> Void)?
+    private var handshaking: ((Result<Void, Error>) -> Void)?
 
-    init(connection: NWConnection) {
+    init(connection: NWConnection, link: StartTLSLink? = nil, timeout: Duration = .seconds(10)) {
         self.connection = connection
+        self.link = link
+        self.timeout = timeout
+        self.framed = link != nil
     }
 
     func open(timeout: Duration) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             let once = Once()
-            connection.stateUpdateHandler = { state in
-                switch state {
-                case .ready:
-                    once.run { continuation.resume() }
-                case .failed(let error):
-                    once.run { continuation.resume(throwing: ScreenError(.network, NetworkStream.describe(error))) }
-                case .waiting(let error):
-                    // No route or refused: Network.framework would wait for a better path; the engines want an answer.
-                    once.run { continuation.resume(throwing: ScreenError(.network, NetworkStream.describe(error))) }
-                case .cancelled:
-                    once.run { continuation.resume(throwing: ScreenError(.network, "The connection was closed.")) }
-                default:
-                    break
+            let finish: (Result<Void, Error>) -> Void = { result in once.run { continuation.resume(with: result) } }
+            lock.withLock { opening = finish }
+            connection.stateUpdateHandler = { [weak self] state in self?.changed(state) }
+            // A TLS connection is never `.ready` before TLS: TCP is connected once the framer started.
+            link?.whenStarted { [weak self] in self?.opened(.success(())) }
+            connection.start(queue: queue)
+            queue.asyncAfter(deadline: .now() + .milliseconds(Self.milliseconds(timeout))) { [weak self] in
+                guard let self else { return }
+                if self.opened(.failure(ScreenError(.network, "The host did not answer in time."))) {
+                    self.connection.cancel()
                 }
             }
-            connection.start(queue: queue)
-            queue.asyncAfter(deadline: .now() + .milliseconds(Int(timeout.components.seconds * 1000))) {
-                once.run { continuation.resume(throwing: ScreenError(.network, "The host did not answer in time.")) }
+        }
+    }
+
+    /// Resolves the opening once; true when this call did.
+    @discardableResult
+    private func opened(_ result: Result<Void, Error>) -> Bool {
+        guard let finish = lock.withLock({ () -> ((Result<Void, Error>) -> Void)? in
+            defer { opening = nil }
+            return opening
+        }) else { return false }
+        finish(result)
+        return true
+    }
+
+    @discardableResult
+    private func handshaken(_ result: Result<Void, Error>) -> Bool {
+        guard let finish = lock.withLock({ () -> ((Result<Void, Error>) -> Void)? in
+            defer { handshaking = nil }
+            return handshaking
+        }) else { return false }
+        finish(result)
+        return true
+    }
+
+    private func changed(_ state: NWConnection.State) {
+        switch state {
+        case .ready:
+            if link == nil { opened(.success(())) }
+            handshaken(.success(()))
+        case .failed(let error):
+            let failure = failure(error)
+            opened(.failure(failure))
+            handshaken(.failure(failure))
+            markClosed(failure)
+        case .waiting(let error):
+            // No route or refused: Network.framework would wait for a better path; the engines want an answer.
+            let failure = failure(error)
+            if opened(.failure(failure)) || handshaken(.failure(failure)) {
+                connection.cancel()
             }
+        case .cancelled:
+            let failure = ScreenError(.network, "The connection was closed.")
+            opened(.failure(failure))
+            handshaken(.failure(failure))
+            markClosed(StreamClosed())
+        default:
+            break
         }
-        connection.stateUpdateHandler = { [weak self] state in
-            if case .failed = state { self?.markClosed() }
-            if case .cancelled = state { self?.markClosed() }
+    }
+
+    /// The error of a failed connection – a certificate refused by the check says so.
+    private func failure(_ error: NWError) -> ScreenError {
+        if let link {
+            if let problem = link.handshakeProblem { return problem }
+            if link.wasRefused { return ScreenError(.certificate, "The server's certificate was refused.") }
         }
+        return ScreenError(.network, NetworkStream.describe(error))
     }
 
     static func describe(_ error: NWError) -> String {
@@ -73,15 +185,27 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
         case .posix(let code) where code == .ETIMEDOUT: return "The host did not answer in time."
         case .posix(let code) where code == .EHOSTUNREACH || code == .ENETUNREACH: return "The host cannot be reached."
         case .dns: return "The host's name is not known."
+        case .tls(let status):
+            let text = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
+            return "TLS failed: \(text)"
         default: return error.localizedDescription
         }
     }
 
-    private func markClosed() {
+    static func milliseconds(_ duration: Duration) -> Int {
+        let (seconds, attoseconds) = duration.components
+        return Int(seconds) * 1000 + Int(attoseconds / 1_000_000_000_000_000)
+    }
+
+    private func markClosed(_ reason: Error) {
         lock.withLock { closed = true }
+        link?.end(reason)
     }
 
     public func read(max: Int) async throws -> [UInt8] {
+        if let link, lock.withLock({ framed }) {
+            return try await link.read(max: max)
+        }
         if let ready: [UInt8] = lock.withLock({
             guard !buffer.isEmpty else { return nil }
             let count = Swift.min(max, buffer.count)
@@ -108,6 +232,9 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
     }
 
     public func write(_ bytes: [UInt8]) async throws {
+        if let link, lock.withLock({ framed }) {
+            return try await link.write(bytes)
+        }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             connection.send(content: Data(bytes), completion: .contentProcessed { error in
                 if let error {
@@ -119,12 +246,63 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
         }
     }
 
+    /// Lets TLS run on this connection: the framer passes through and marks itself ready, TLS shakes hands (the verify block asks
+    /// `TLSSettings.check`), and once the connection is `.ready` reads and writes are inside TLS. A refused certificate throws
+    /// `ScreenError(.certificate)`; the connection is closed after any failure.
     public func startTLS() async throws -> TLSPeer {
-        throw ScreenError(.other, "This connection was opened without TLS.")
+        guard let link else { throw ScreenError(.other, "This connection was opened without TLS.") }
+        let already = lock.withLock { () -> Bool in
+            defer { tlsAsked = true }
+            return tlsAsked
+        }
+        if already { throw ScreenError(.other, "TLS was already started on this connection.") }
+        if lock.withLock({ closed }) { throw ScreenError(.network, "The connection was closed.") }
+        if link.unread > 0 {
+            close()
+            throw ScreenError(.protocolError, "The server sent more than expected before TLS.")
+        }
+        do {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                let once = Once()
+                lock.withLock { handshaking = { result in once.run { continuation.resume(with: result) } } }
+                if case .ready = connection.state {
+                    handshaken(.success(()))
+                    return
+                }
+                guard link.markReady() else {
+                    handshaken(.failure(ScreenError(.network, "The connection was closed.")))
+                    return
+                }
+                armHandshakeTimer()
+            }
+        } catch {
+            close()
+            throw error
+        }
+        guard let peer = link.handshakePeer else {
+            close()
+            throw link.handshakeProblem ?? ScreenError(.certificate, "The server showed no certificate.")
+        }
+        lock.withLock { framed = false }
+        return peer
+    }
+
+    /// The handshake gets `timeout`; while the check runs (a person may be deciding) the clock waits.
+    private func armHandshakeTimer() {
+        queue.asyncAfter(deadline: .now() + .milliseconds(Self.milliseconds(timeout))) { [weak self] in
+            guard let self, self.lock.withLock({ self.handshaking != nil }) else { return }
+            if self.link?.isChecking == true {
+                self.armHandshakeTimer()
+                return
+            }
+            if self.handshaken(.failure(ScreenError(.network, "The server did not finish the TLS handshake in time."))) {
+                self.connection.cancel()
+            }
+        }
     }
 
     public func close() {
-        markClosed()
+        markClosed(StreamClosed())
         connection.cancel()
     }
 }
