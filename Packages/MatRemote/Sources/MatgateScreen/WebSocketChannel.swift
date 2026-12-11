@@ -91,6 +91,22 @@ public final class WebSocketChannel: ScreenChannel, @unchecked Sendable {
     }
 
     public func receive() async throws -> [UInt8]? {
+        while true {
+            switch try await receiveMessage() {
+            case .binary(let bytes): return bytes
+            case .text: continue
+            case nil: return nil
+            }
+        }
+    }
+
+    /// A message of either kind (the terminal's wire has JSON in text messages beside the bytes); nil when the other side closed.
+    public enum Message: Sendable, Equatable {
+        case binary([UInt8])
+        case text(String)
+    }
+
+    public func receiveMessage() async throws -> Message? {
         guard let connection = lock.withLock({ closed ? nil : self.connection }) else { return nil }
         while true {
             let (content, context, isComplete, error) = await withCheckedContinuation {
@@ -106,22 +122,33 @@ public final class WebSocketChannel: ScreenChannel, @unchecked Sendable {
             let metadata = context?.protocolMetadata(definition: NWProtocolWebSocket.definition) as? NWProtocolWebSocket.Metadata
             switch metadata?.opcode {
             case .binary:
-                return [UInt8](content ?? Data())
+                return .binary([UInt8](content ?? Data()))
+            case .text:
+                return .text(String(decoding: content ?? Data(), as: UTF8.self))
             case .close:
                 return nil
-            case .text, .ping, .pong, .cont:
+            case .ping, .pong, .cont:
                 continue
             default:
                 if content == nil && isComplete { return nil }
-                if let content, !content.isEmpty { return [UInt8](content) }
+                if let content, !content.isEmpty { return .binary([UInt8](content)) }
                 if lock.withLock({ closed }) { return nil }
             }
         }
     }
 
     public func send(_ message: [UInt8]) {
+        send(message, opcode: .binary)
+    }
+
+    /// Queues one text message (JSON of the terminal's wire).
+    public func sendText(_ text: String) {
+        send(Array(text.utf8), opcode: .text)
+    }
+
+    private func send(_ message: [UInt8], opcode: NWProtocolWebSocket.Opcode) {
         guard let connection = lock.withLock({ closed ? nil : self.connection }) else { return }
-        let metadata = NWProtocolWebSocket.Metadata(opcode: .binary)
+        let metadata = NWProtocolWebSocket.Metadata(opcode: opcode)
         let context = NWConnection.ContentContext(identifier: "screen", metadata: [metadata])
         connection.send(content: Data(message), contentContext: context, isComplete: true, completion: .contentProcessed { _ in
             // A broken connection shows in receive().

@@ -24,7 +24,7 @@ sources (`gh api`, the web): ✔ checked, ⚠ still open.
 | `MatgateScreen` (step 6) | **built**: the screen socket, live against the throwaway ("Test RDP" picture and input, "Test RDP ohne Passwort" asks once) |
 | App (step 7) | **built**: library, tree, accounts, sign-in, views; the device sign-in **live** against the throwaway (`MatgateSignInTests`, `LiveMatgateAPITests`, 11.12.2026) |
 | Session (step 8) | **built**: `SessionModel` (credentials, trust on first use, reconnect, background), `RenderView` (Metal, CoreGraphics fallback), touch/keyboard/mouse input, the key bar, iPad tabs and windows; UI tests live against TigerVNC, xrdp and Matgate ("Test VNC", "Test RDP"). Not checked by a test or on a device yet: a hardware keyboard, mouse and trackpad, ⌘V, a session in a second window, the CoreGraphics path |
-| SSH (section 16) | **built** on `feature/matgate-ssh` (11.12.2026): `MatSSH` (SwiftNIO SSH: host key on first use, password, Ed25519/ECDSA keys with passphrases, PTY, resize) and the terminal (SwiftTerm, key bar, phone and iPad); live against the throwaway SSH server :14854. **SSH through Matgate not built**: Matgate's app API has no terminal for a device token – the smallest server change is proposed in section 16 |
+| SSH (section 16) | **built** on `feature/matgate-ssh` (11.12.2026): `MatSSH` (SwiftNIO SSH: host key on first use, password, Ed25519/ECDSA keys with passphrases, PTY, resize) and the terminal (SwiftTerm, key bar, phone and iPad); live against the throwaway SSH server :14854. **SSH through Matgate** (D7, user 11.12.2026 "SSH über Matgate auch einbauen"): built on `feature/matgate-ssh-via-matgate` with Matgate's `/app/api/ssh/{id}/terminal` (Matgate branch `feature/app-ssh`, 0.75.0) – section 16 |
 
 ---
 
@@ -424,7 +424,7 @@ Lanes run in parallel, each with an adversarial review. Every check runs headles
 - **Clipboard and audio**: pictures and files; sound on by default (RDP rdpsnd, Matgate PCM) once tested live.
 - **iPad extras**: a scene for an external display, pointer lock, Bonjour discovery. **Input**: dictation (UITextInput diffing).
 - **Library**: Matgate write-back and "Übernehmen", ThixCloud `gate` sync, `.rdp` / `.thixgate.json` import. Touch settings and key bar from Matgate.
-- **Other protocols**: files. **SSH** (section 16): through Matgate (needs the server change proposed there), RSA keys, keyboard-interactive, SFTP, port forwarding. **Release**: CI build of MatGate, the App Review demo mode.
+- **Other protocols**: files. **SSH** (section 16): RSA keys, keyboard-interactive, SFTP, port forwarding. **Release**: CI build of MatGate, the App Review demo mode.
 
 ---
 
@@ -436,7 +436,7 @@ Lanes run in parallel, each with an adversarial review. Every check runs headles
 - **D4.** ~~Merging and deploying the Matgate branch `feature/app-device-signin`~~ – done 11.12.2026 (user: "Ja, mergen"): Matgate 0.74.0 live, MatGate signs in at any Matgate from 0.74.
 - **D5.** A LICENSE for MatMobile.
 - **D6.** A first test against a real Windows (pc-terminal with the real account, or a test VM).
-- **D7.** SSH through Matgate: the Matgate change of section 16 (`/app/api/ssh/{id}/terminal` for a device token) – build it or not.
+- **D7.** SSH through Matgate: decided 11.12.2026 – built (section 16), live once Matgate 0.75.0 is.
 - **D8.** Export compliance with SSH: SSH encrypts the session itself (AES-GCM, key exchange), with CryptoKit of iOS through swift-crypto – encryption of the operating system, so `ITSAppUsesNonExemptEncryption = NO` was kept; App Store Connect's questionnaire is the user's to confirm.
 
 **Risks**
@@ -512,8 +512,7 @@ Research: `C:/Users/Matthias/AppData/Local/Claude-Data/…/matgate-ios/understan
 ## 16. SSH (a terminal)
 
 The user asked on 11.12.2026: "Und baust du kurzfristig noch SSH ein?" Built on the branch `feature/matgate-ssh`: a terminal for an **own SSH
-connection** (stored on this device, no Matgate). **SSH through Matgate is not built**: Matgate's app API has nothing an app token can open for SSH
-(below, with the smallest server change).
+connection** (stored on this device, no Matgate). **SSH through Matgate** followed the same day (below): the terminal runs on Matgate, as in its browser.
 
 **Libraries** (checked 11.12.2026, licences in Settings › Lizenzen, `Resources/ThirdPartyNotices.txt`):
 - **SwiftNIO SSH 0.15.4** (Apache 2.0, `exact`) with SwiftNIO 2.x, **NIO Transport Services** 1.28 (Network.framework – the same transport as the
@@ -606,7 +605,26 @@ mini's throwaway test keys `~/matgate-ssh-test/keys` (id_ed25519, id_ed25519_pas
 `MATGATE_LIVE_SSH_PASSWORD=demo-ssh-pw`, `MATGATE_LIVE_SSH_KEYS='~/matgate-ssh-test/keys'` (the engine's key tests). To remove:
 `ssh ve-docker-2 'cd ~/matgate-ssh-test && docker compose down && cd && rm -rf matgate-ssh-test'`.
 
-**SSH through Matgate – not possible yet, a proposal.** What Matgate has (origin/main 0.74.0, read 11.12.2026): SSH runs in Matgate itself
+**SSH through Matgate – built 11.12.2026** (MatMobile `feature/matgate-ssh-via-matgate`, Matgate `feature/app-ssh` → 0.75.0), as proposed here:
+- Matgate: `/app/api/ssh/{id}/terminal` (`EndpointMapping.AppSsh.cs`: Bearer device token, `AppLibrary.CanOpenTerminal` = SSH with ReadOnly or more,
+  the tunnel, no Origin check, logged "App terminal opened/closed"), the body of the browser's socket moved into `ServeSshTerminalAsync` and shared;
+  `/app/api/me` names `features` (`screen`, `terminal`). The library is unchanged: an SSH connection is listed with Connect or more.
+- MatRemote: `MatgateScreen/MatgateTerminal` (the wire below; `connect` waits for `ready`, `attached` = a kept shell; `detach()` closes the socket and
+  leaves the shell, `close()` sends `kill`), `WebSocketChannel.receiveMessage`/`sendText` (text frames).
+- App: `MatgateAccount.hasTerminals` (`lastVersion` ≥ 0.75.0) → `MatgateConnectionItem.opensTerminal` (set by the tree) → `isSupported`; `TerminalRequest.matgate`
+  (server, connection, token, `TerminalModel.matgateSession` – one id per terminal); no sheets (Matgate asks in the terminal, its host keys are its own);
+  the background `detach`es, the return attaches the same shell (a RIS first, then Matgate's backlog redraws it); a 401 signs the account out.
+  The shell outlives the socket only with the person's Matgate setting Konto › Sitzung "Weiterlaufen lassen" (default off: then the return opens a
+  new shell, under "— Neue Verbindung —").
+- Tests: Matgate `AppStage3Tests` (rights, features); `MatgateTerminalTests` (wire, fake channel) and `LiveMatgateTerminalTests` (`MATGATE_LIVE_SERVER`,
+  `MATGATE_LIVE_TOKEN`, `MATGATE_LIVE_SSH_CONNECTION` = "Test SSH": a command, `stty size`, away and back to the same shell with its backlog, the new
+  size, `exit`); `TerminalModelTests` (the request, detach and the same session, Trennen, signed out, the version); UI `test11MatgateSSH`
+  (`MATGATE_SERVER` + `MATGATE_TOKEN` + `MATGATE_LIVE_SSH_PASSWORD`: "Test SSH" with Matgate's login, "Test SSH ohne Passwort" asked in the terminal).
+  `matgate-test-token.mjs --seed` adds "Test SSH" and "Test SSH ohne Passwort" (`MATGATE_TEST_SSH`, default the throwaway :14854) and sets
+  "Weiterlaufen lassen" to 5 minutes. Throwaway Matgate of the branch: ve-docker-2 `~/matgate-app-ssh-test` (compose project `matgate-app-ssh-test`, built
+  from the branch's source, :14850; remove: `cd ~/matgate-app-ssh-test && docker compose down -v --rmi local && cd && rm -rf matgate-app-ssh-test`).
+
+The proposal as it was. What Matgate had (origin/main 0.74.0, read 11.12.2026): SSH runs in Matgate itself
 (SSH.NET, `EndpointMapping.Ssh.cs`) behind the browser page `/ssh/{id}/terminal` and the WebSocket `/api/ssh/{id}/terminal-socket` – both
 `.RequireAuthorization()` with the **cookie** of a signed-in browser (plus an Origin check), so a device token gets 401/403. The app API offers
 `/app/api/screen/{id}` only for RDP/VNC (`Protocol = vnc ? "vnc" : "rdp"`), and `/app/api/relay/{id}` refuses `matgate-ios` (`AppClients.MayRelay`:

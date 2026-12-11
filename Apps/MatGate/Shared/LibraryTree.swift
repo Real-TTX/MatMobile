@@ -42,10 +42,10 @@ enum ConnectionEntry: Identifiable, Hashable, Sendable {
         }
     }
 
-    /// RDP, VNC and SSH open; the others are shown, not opened ("in MatGate noch nicht"). An SSH connection of a Matgate not yet: Matgate's app
-    /// API has no terminal for a device token (its SSH terminal takes a browser's sign-in only – docs/MATGATE.md › 16).
+    /// RDP, VNC and SSH open; the others are shown, not opened ("in MatGate noch nicht"). An SSH connection of a Matgate opens as a terminal on
+    /// Matgate from Matgate 0.75.0 on (`MatgateAccount.hasTerminals`; docs/MATGATE.md › 16) – an older one has none for a device token.
     var isSupported: Bool {
-        if case .matgate = self, protocolKind.isTerminal { return false }
+        if case .matgate(_, let item) = self, protocolKind.isTerminal { return item.opensTerminal }
         return protocolKind.isSupported
     }
 
@@ -245,7 +245,11 @@ struct LibraryTree: Sendable {
 
     /// A Matgate and its folders – the paths of its folders and of its connections – and connections (ThixGate's `AddMatgate`).
     private static func matgate(_ account: MatgateAccount, _ library: MatgateLibrary?, term: String) -> TreeSection? {
-        let items = (library?.connections ?? []).filter { $0.protocolKind != nil && (term.isEmpty || ConnectionEntry.matgate(account: account.id, item: $0).matches(term)) }
+        let items = (library?.connections ?? []).map { item -> MatgateConnectionItem in
+            var item = item
+            item.opensTerminal = account.hasTerminals
+            return item
+        }.filter { $0.protocolKind != nil && (term.isEmpty || ConnectionEntry.matgate(account: account.id, item: $0).matches(term)) }
         if !term.isEmpty && items.isEmpty {
             return nil
         }

@@ -18,6 +18,9 @@ final class TerminalModelTests: XCTestCase {
         private(set) var sent: [[UInt8]] = []
         private(set) var sizes: [String] = []
         private(set) var closed = false
+        private(set) var detached = false
+        /// What a terminal on Matgate says after its "ready": a kept shell was handed over.
+        var reattached = false
 
         init(request: TerminalRequest, script: @escaping @Sendable (FakeTerminal, SSHHost) async throws -> Void) {
             self.request = request
@@ -58,6 +61,13 @@ final class TerminalModelTests: XCTestCase {
             lock.withLock { closed = true }
             end(.userClosed)
         }
+
+        /// As the engines: SSH of this device closes (the protocol's default), a terminal on Matgate only lets go.
+        func detach() {
+            guard request.matgate != nil else { return close() }
+            lock.withLock { detached = true }
+            end(.network("detached"))
+        }
     }
 
     final class Made: @unchecked Sendable {
@@ -75,7 +85,7 @@ final class TerminalModelTests: XCTestCase {
     private let hostKey = SSHHostKey(host: "nas.local", port: 22, algorithm: "ssh-ed25519", sha256: String(repeating: "ab", count: 32),
                                      fingerprint: "SHA256:q6urq6urq6urq6urq6urq6urq6urq6urq6urq6urq6s", publicKey: "ssh-ed25519 AAAA")
 
-    private func setup(_ connections: [RemoteConnection], vault: [String: String] = [:], demo: Bool = false,
+    private func setup(_ connections: [RemoteConnection], vault: [String: String] = [:], demo: Bool = false, matgate: URL? = nil,
                        script: @escaping @Sendable (Int, FakeTerminal, SSHHost) async throws -> Void = { _, _, _ in }) -> Setup {
         let made = Made()
         let secrets = Vault(secrets: MemorySecrets(vault))
@@ -83,7 +93,7 @@ final class TerminalModelTests: XCTestCase {
         let hosts = KnownHosts(folder: folder)
         var context = SessionContext(
             connection: { id in connections.first { $0.id == id } },
-            matgate: { _ in nil },
+            matgate: { _ in matgate.map { ($0, "device-token") } },
             vault: secrets,
             knownHosts: hosts,
             defaults: UserDefaults(suiteName: "TerminalModelTests-" + UUID().uuidString)!,
@@ -346,13 +356,68 @@ final class TerminalModelTests: XCTestCase {
 
     // MARK: - the library and the vault
 
-    func testAMatgateSSHConnectionIsNotOpenedYetButAnOwnOneIs() {
-        let item = MatgateConnectionItem(name: "Router", protocolName: "ssh", host: "router")
+    func testAMatgateSSHConnectionOpensOnlyOnAMatgateWithTerminalsForApps() {
+        var item = MatgateConnectionItem(name: "Router", protocolName: "ssh", host: "router")
         let entry = ConnectionEntry.matgate(account: UUID(), item: item)
         XCTAssertEqual(entry.protocolKind, .ssh)
-        XCTAssertFalse(entry.isSupported, "Matgate's app API has no terminal for a device token yet")
+        XCTAssertFalse(entry.isSupported, "a Matgate before 0.75.0 has no terminal for a device token")
         XCTAssertNil(SessionTarget(entry))
+        item.opensTerminal = true
+        XCTAssertTrue(ConnectionEntry.matgate(account: UUID(), item: item).isSupported)
         XCTAssertTrue(ConnectionEntry.local(connection()).isSupported)
+
+        XCTAssertTrue(MatgateAccount.version("0.75.0-ci.720", isAtLeast: [0, 75, 0]))
+        XCTAssertTrue(MatgateAccount.version("1.0", isAtLeast: [0, 75, 0]))
+        XCTAssertFalse(MatgateAccount.version("0.74.0-ci.716", isAtLeast: [0, 75, 0]))
+        XCTAssertFalse(MatgateAccount.version("", isAtLeast: [0, 75, 0]))
+        var account = MatgateAccount(name: "Matgate", serverUrl: "https://gate.example.invalid")
+        account.lastVersion = "0.75.0-app-ssh"
+        XCTAssertTrue(account.hasTerminals)
+    }
+
+    func testATerminalOnMatgateGetsItsShellBackAfterTheBackground() async throws {
+        let account = UUID()
+        let connectionID = UUID()
+        let item = MatgateConnectionItem(id: connectionID, name: "Router", protocolName: "ssh", host: "router")
+        var withTerminals = item
+        withTerminals.opensTerminal = true
+        let target = try XCTUnwrap(SessionTarget(.matgate(account: account, item: withTerminals)))
+        let s = setup([], matgate: URL(string: "https://gate.example.invalid")!) { number, terminal, _ in
+            if number == 2 { terminal.reattached = true }
+        }
+        let model = TerminalModel(target: target, context: s.context)
+        model.start()
+        await eventually("live") { model.phase == .live }
+        let first = s.made.terminals[0]
+        let on = try XCTUnwrap(first.request.matgate)
+        XCTAssertEqual(on.connection, connectionID.uuidString.lowercased())
+        XCTAssertEqual(on.token, "device-token")
+        XCTAssertEqual(on.session, model.matgateSession)
+        XCTAssertNil(model.credentialPrompt, "Matgate signs in itself")
+        first.print("demo@router:~$ ")
+
+        model.backgroundExpired()
+        XCTAssertEqual(model.phase, .suspended)
+        XCTAssertTrue(first.detached, "the shell stays on Matgate")
+        XCTAssertFalse(first.closed)
+        model.enterForeground()
+        await eventually("live again") { model.phase == .live && s.made.terminals.count == 2 }
+        XCTAssertEqual(s.made.terminals[1].request.matgate?.session, on.session, "the same shell")
+
+        model.close()
+        XCTAssertTrue(s.made.terminals[1].closed, "Trennen ends the shell on Matgate")
+    }
+
+    func testATerminalOnASignedOutMatgateEndsSignedOut() async throws {
+        var item = MatgateConnectionItem(name: "Router", protocolName: "ssh", host: "router")
+        item.opensTerminal = true
+        let target = try XCTUnwrap(SessionTarget(.matgate(account: UUID(), item: item)))
+        let s = setup([])
+        let model = TerminalModel(target: target, context: s.context)
+        model.start()
+        await eventually("ended") { model.phase == .ended }
+        XCTAssertEqual(model.endReason, .signedOut)
+        XCTAssertTrue(s.made.terminals.isEmpty)
     }
 
     func testTheKeyFileStaysOnAnSSHConnectionAndTheKeyLivesInTheVault() async throws {

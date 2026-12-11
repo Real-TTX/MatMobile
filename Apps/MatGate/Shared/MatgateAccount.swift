@@ -19,6 +19,22 @@ struct MatgateAccount: Codable, Identifiable, Hashable, Sendable {
     var isSignedIn: Bool { deviceId != nil }
     var server: URL? { URL(string: serverUrl) }
 
+    /// Matgate opens its SSH connections as a terminal for apps (`/app/api/ssh/{id}/terminal`, Matgate 0.75.0; docs/MATGATE.md › 16).
+    var hasTerminals: Bool { Self.version(lastVersion, isAtLeast: [0, 75, 0]) }
+
+    /// "0.75.0-ci.720" ≥ [0, 75, 0]: the leading numbers compared (an empty or odd version = no).
+    static func version(_ version: String, isAtLeast wanted: [Int]) -> Bool {
+        let numbers = version.split(whereSeparator: { !$0.isNumber && $0 != "." }).first.map {
+            $0.split(separator: ".").compactMap { Int($0) }
+        } ?? []
+        guard !numbers.isEmpty else { return false }
+        for (index, part) in wanted.enumerated() {
+            let have = index < numbers.count ? numbers[index] : 0
+            if have != part { return have > part }
+        }
+        return true
+    }
+
     init(id: UUID = UUID(), name: String, serverUrl: String) {
         self.id = id
         self.name = name
@@ -129,6 +145,8 @@ struct MatgateConnectionItem: Codable, Hashable, Identifiable, Sendable {
     var url = ""
     var rootPath = ""
     var database = ""
+    /// Not Matgate's: set when the tree is built – this Matgate opens its SSH connections as a terminal for the app (`hasTerminals`).
+    var opensTerminal = false
 
     init(id: UUID = UUID(), name: String, protocolName: String, host: String, port: Int = 0, folder: String = "", level: String = "Connect",
          userName: String = "", hasStoredLogin: Bool = false) {

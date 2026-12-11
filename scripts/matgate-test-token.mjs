@@ -3,7 +3,7 @@
 // Signs in with the test account admin@example.com / Start12345 (the cookie sign-in of Matgate's /login), starts a device sign-in of
 // `matgate-ios` (/app/api/device/start), allows it on /app/device like a person, polls /app/api/device/poll and prints ONLY the token. With --seed
 // it first adds the connections to the test desktop of the compose project matgate-mobile-test (host "desktop" seen from Matgate: 3389 xrdp,
-// 3390 FreeRDP with NLA, 5901 TigerVNC) in the folder "Labor", through the admin form (/admin/servers) with the passwords stored in Matgate –
+// 3390 FreeRDP with NLA, 5901 TigerVNC) and to the throwaway SSH server in the folder "Labor", through the admin form (/admin/servers) with the passwords stored in Matgate –
 // skipped when one of that name is there. Node 20+, no packages. Only for test servers: it types the password of the test account and the
 // demo passwords of the test desktop. Keep the token in a scratchpad; never print it into a log or commit it.
 const args = process.argv.slice(2);
@@ -15,11 +15,19 @@ const password = process.env.MATGATE_TEST_PASSWORD ?? 'Start12345';
 const deviceName = process.env.MATGATE_TEST_DEVICE ?? 'MatGate-Test (Mac)';
 const cookies = new Map();
 
+const [sshHost, sshPort] = (() => {
+  const [host, port] = (process.env.MATGATE_TEST_SSH ?? '10.10.238.204:14854').split(':');
+  return [host, Number(port || 22)];
+})();
+
 const connections = [
   { name: 'Test RDP', protocol: 'Rdp', host: 'desktop', port: 3389, userName: 'demo', password: 'demo-only-pw' },
   { name: 'Test RDP NLA', protocol: 'Rdp', host: 'desktop', port: 3390, userName: 'demo', password: 'demo-only-pw' },
   { name: 'Test VNC', protocol: 'Vnc', host: 'desktop', port: 5901, userName: '', password: 'demo-pw1' },
   { name: 'Test RDP ohne Passwort', protocol: 'Rdp', host: 'desktop', port: 3389, userName: 'demo', password: '' },
+  // The throwaway SSH server (docs/MATGATE.md › 16; MATGATE_TEST_SSH = host:port as Matgate reaches it): a terminal on Matgate for the app.
+  { name: 'Test SSH', protocol: 'Ssh', host: sshHost, port: sshPort, userName: 'demo', password: 'demo-ssh-pw' },
+  { name: 'Test SSH ohne Passwort', protocol: 'Ssh', host: sshHost, port: sshPort, userName: '', password: '' },
 ];
 const folder = 'Labor';
 
@@ -157,4 +165,7 @@ async function seed(deviceToken) {
       console.error(`${c.name}: ${c.id} (${c.protocol} ${c.host}:${c.port}, stored login: ${c.hasStoredLogin})`);
     }
   }
+  // Account › Session "Keep running for" 5 minutes: a terminal on Matgate then outlives its socket, and the app gets the same shell back.
+  const kept = await request('/account/session', form({ _csrf: csrf, keepSessionMinutes: '5', statusBar: 'on' }));
+  console.error(kept.status === 302 ? 'kept: sessions run on for 5 minutes' : `keep session: ${kept.status}`);
 }

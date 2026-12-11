@@ -1,31 +1,69 @@
 import Foundation
+import MatgateScreen
 import MatRemoteCore
 import MatSSH
 import Observation
 import SwiftTerm
 import UIKit
 
-/// What a terminal session runs on: MatSSH's `SSHTerminal`, or the invented shell of the demo (DEBUG `MATGATE_DEMO`, the tours).
+/// What a terminal session runs on: MatSSH's `SSHTerminal`, a terminal on Matgate (`MatgateTerminal`), or the invented shell of the demo (DEBUG
+/// `MATGATE_DEMO`, the tours).
 protocol TerminalBackend: AnyObject, Sendable {
     var onOutput: (@Sendable ([UInt8]) -> Void)? { get set }
     func connect(host: SSHHost, columns: Int, rows: Int) async throws
     func run() async -> EndReason
     func send(_ bytes: [UInt8])
     func resize(columns: Int, rows: Int)
+    /// "Trennen": the shell ends.
     func close()
+    /// iOS's time in the background is up: the connection goes. A terminal on Matgate leaves its shell running there; SSH of this device closes.
+    func detach()
+    /// The shell was running already and is shown again (Matgate handed over a kept one, with what it printed last).
+    var reattached: Bool { get }
+}
+
+extension TerminalBackend {
+    func detach() { close() }
+    var reattached: Bool { false }
 }
 
 extension SSHTerminal: TerminalBackend {}
 
-/// What a terminal is made from: the SSH target with what the session knows (the password and key from the keychain or the sheets), or the demo.
+/// Matgate signs in itself – or asks IN the terminal –, and it does not check host keys against this device's list: the sheets are never asked.
+extension MatgateTerminal: TerminalBackend {
+    func connect(host: SSHHost, columns: Int, rows: Int) async throws {
+        try await connect(columns: columns, rows: rows)
+    }
+
+    var reattached: Bool { attached }
+}
+
+/// What a terminal is made from: the SSH target with what the session knows (the password and key from the keychain or the sheets), a
+/// connection of a Matgate (its terminal runs there), or the demo.
 struct TerminalRequest: Equatable, Sendable {
+    struct OnMatgate: Equatable, Sendable {
+        var server: URL
+        var connection: String
+        var token: String
+        /// The shell's id on Matgate, one per terminal of this device: the same one gets a kept shell back.
+        var session: String
+        var columns = 80
+        var rows = 24
+    }
+
     var target: SSHTerminal.Target
     var demo = false
+    var matgate: OnMatgate?
 }
 
 enum TerminalBackends {
     static func make(_ request: TerminalRequest) -> TerminalBackend {
-        request.demo ? DemoTerminal() : SSHTerminal(target: request.target)
+        if request.demo { return DemoTerminal() }
+        if let on = request.matgate {
+            return MatgateTerminal(server: on.server, connection: on.connection, token: on.token, session: on.session, columns: on.columns,
+                                   rows: on.rows)
+        }
+        return SSHTerminal(target: request.target)
     }
 }
 
@@ -69,6 +107,8 @@ final class TerminalModel: Identifiable {
 
     let target: SessionTarget
     let opened = Date()
+    /// The id of this terminal's shell on Matgate (a connection of a Matgate): away and back, the same shell.
+    let matgateSession = MatgateTerminal.newSession()
     var id: String { target.id }
     var name: String { target.name }
 
@@ -229,7 +269,7 @@ final class TerminalModel: Identifiable {
         keyNote = nil
         let request: TerminalRequest
         do {
-            request = try makeRequest()
+            request = try await makeRequest()
         } catch {
             end(SessionModel.reason(of: error))
             return
@@ -241,7 +281,9 @@ final class TerminalModel: Identifiable {
         let pump = OutputPump(model: self, generation: generation)
         backend.onOutput = { bytes in pump.append(bytes) }
         let view = terminalView
-        if everConnected {
+        // On Matgate the line waits for its answer: a shell it kept comes back with its screen instead.
+        let onMatgate = request.matgate != nil
+        if everConnected && !onMatgate {
             feed(Array(("\r\n\u{1b}[2m— " + String(localized: "New connection") + " —\u{1b}[0m\r\n").utf8))
         }
         do {
@@ -256,6 +298,14 @@ final class TerminalModel: Identifiable {
         if closing || suspending || Task.isCancelled {
             backend.close()
             return
+        }
+        if onMatgate {
+            if backend.reattached {
+                // what the shell printed last comes next and draws the screen again: from a clean emulator
+                feed(Array("\u{1b}c".utf8))
+            } else if everConnected {
+                feed(Array(("\r\n\u{1b}[2m— " + String(localized: "New connection") + " —\u{1b}[0m\r\n").utf8))
+            }
         }
         everConnected = true
         phase = .live
@@ -274,9 +324,21 @@ final class TerminalModel: Identifiable {
         end(reason)
     }
 
-    private func makeRequest() throws -> TerminalRequest {
+    private func makeRequest() async throws -> TerminalRequest {
         if context.isDemo(target) {
             return TerminalRequest(target: SSHTerminal.Target(host: "demo"), demo: true)
+        }
+        if target.kind == .matgate {
+            guard let account = target.matgateAccountID, let connection = target.matgateConnectionID else {
+                throw ScreenError(.other, String(localized: "The connection no longer exists."))
+            }
+            guard let signIn = await context.matgate(account) else {
+                throw ScreenError(.signedOut, String(localized: "The Matgate signed this device out."))
+            }
+            let size = terminalView.getTerminal()
+            return TerminalRequest(target: SSHTerminal.Target(host: ""),
+                                   matgate: .init(server: signIn.server, connection: connection.uuidString.lowercased(), token: signIn.token,
+                                                  session: matgateSession, columns: size.cols, rows: size.rows))
         }
         guard target.kind == .local, let id = target.connectionID, let connection = context.connection(id) else {
             throw ScreenError(.other, String(localized: "The connection no longer exists."))
@@ -290,6 +352,9 @@ final class TerminalModel: Identifiable {
     }
 
     private func end(_ reason: EndReason) {
+        if reason == .signedOut, let account = target.matgateAccountID {
+            context.signedOut(account)
+        }
         endReason = reason
         phase = .ended
         runner = nil
@@ -355,7 +420,7 @@ final class TerminalModel: Identifiable {
         answerCredentials(nil)
         answerPassphrase(nil)
         answerHostKey(.cancel)
-        backend?.close()
+        backend?.detach()
         runner?.cancel()
         runner = nil
         phase = .suspended

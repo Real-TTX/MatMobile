@@ -440,6 +440,53 @@ final class ScreenshotTests: XCTestCase {
         item(app, "disconnect").tap()
     }
 
+    /// SSH through Matgate (docs/MATGATE.md › 16, Matgate ≥ 0.75.0): "Test SSH" of the test Matgate opens as a terminal ON Matgate – no sheet, the
+    /// login is Matgate's –, a command, the size; "Test SSH ohne Passwort": Matgate asks in the terminal ("login as:", the password). Needs
+    /// `MATGATE_SERVER` + `MATGATE_TOKEN` of a Matgate seeded with them (`matgate-test-token.mjs --seed`) and `MATGATE_LIVE_SSH_PASSWORD`.
+    func test11MatgateSSH() throws {
+        try XCTSkipIf((environment["MATGATE_SERVER"] ?? "").isEmpty || (environment["MATGATE_TOKEN"] ?? "").isEmpty, "no test Matgate")
+        let password = try XCTUnwrap(environment["MATGATE_LIVE_SSH_PASSWORD"].flatMap { $0.isEmpty ? nil : $0 }, "MATGATE_LIVE_SSH_PASSWORD")
+        let app = launch(demo: true, live: true)
+        let lab = app.staticTexts["Labor"].firstMatch
+        expect(lab, in: app, "live-matgate-ssh-library", timeout: 30)
+        for _ in 0..<6 where !lab.isHittable { app.swipeUp() }
+        lab.tap()
+
+        let stored = app.staticTexts["Test SSH"].firstMatch
+        expect(stored, in: app, "live-matgate-ssh-row")
+        stored.tap()
+        let terminal = item(app, "terminal")
+        waitForTerminal(app, terminal, containing: "$", "live-matgate-ssh", timeout: 30)
+        XCTAssertFalse(item(app, "certificateTrust").exists, "Matgate signs in: no host key asked here")
+        app.typeText("echo VIA-MATGATE-$((6*7))\n")
+        waitForTerminal(app, terminal, containing: "VIA-MATGATE-42", "live-matgate-ssh")
+        expectSizeAnswer(app, terminal, command: "clear; echo SIZE $(stty size)", prefix: "SIZE ", "live-matgate-ssh-size")
+        shot(app, "live-matgate-ssh")
+        controls(app)
+        item(app, "toLibrary").tap()
+
+        let asking = app.staticTexts["Test SSH ohne Passwort"].firstMatch
+        expect(asking, in: app, "live-matgate-ssh-ask-row")
+        asking.tap()
+        let second = item(app, "terminal")
+        waitForTerminal(app, second, containing: "login as:", "live-matgate-ssh-ask", timeout: 30)
+        app.typeText("demo\n")
+        waitForTerminal(app, second, containing: "password:", "live-matgate-ssh-ask")
+        app.typeText(password + "\n")
+        waitForTerminal(app, second, containing: "$", "live-matgate-ssh-ask", timeout: 30)
+        app.typeText("echo ASKED-$((6*7))\n")
+        waitForTerminal(app, second, containing: "ASKED-42", "live-matgate-ssh-ask")
+        shot(app, "live-matgate-ssh-ask")
+        app.typeText("exit\n")
+        expect(item(app, "reconnect"), in: app, "live-matgate-ssh-ended")
+        item(app, "disconnect").tap()
+
+        app.tabBars.buttons["Sitzungen"].tap()
+        item(app, "session").tap()
+        controls(app)
+        item(app, "disconnect").tap()
+    }
+
     /// The DEBUG probe of the terminal: phase, size (columns x rows), text (the last lines).
     private func terminalProbe(_ terminal: XCUIElement) -> [String: String] {
         var values: [String: String] = [:]
