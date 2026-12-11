@@ -99,6 +99,12 @@ final class IPadScreenshotTests: IPadScreenshotCase {
         sleep(2)
         shot(app, "ipad-10-upcoming-across-\(look)")
 
+        // the rows with a number are chosen too (a badge after the tag made them deaf)
+        item(app, "sidebar.inbox").tap()
+        XCTAssertTrue(app.navigationBars["Eingang"].waitForExistence(timeout: 5), "Eingang of the sidebar")
+        item(app, "sidebar.today").tap()
+        XCTAssertTrue(app.navigationBars["Heute"].waitForExistence(timeout: 5), "Heute of the sidebar")
+
         // the settings: a sheet of a form's size
         item(app, "sidebar.settings").tap()
         sleep(2)
