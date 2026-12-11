@@ -260,6 +260,9 @@ struct ProjectTasksView: View {
                              addSection: { sectionName = ""; addingSection = true },
                              renameSection: { renaming = $0; sectionName = $0.name })
                 .layoutPage(store: store, title: title, defaults: QuickDefaults(projectId: projectID), view: $view, standard: Self.standard, layout: layoutBinding)
+                // the title in the bar: the board scrolls sideways and in its columns, so a large title would never collapse – it stood above the
+                // columns for good (and on the iPad its room stayed empty under the small one: user 11.12.2026 "zu viel Abstand oben drüber")
+                .navigationBarTitleDisplayMode(.inline)
         case .calendar:
             ProjectCalendarView(store: store, projectID: projectID)
                 .layoutPage(store: store, title: title, defaults: QuickDefaults(projectId: projectID), view: $view, standard: Self.standard, layout: layoutBinding)
