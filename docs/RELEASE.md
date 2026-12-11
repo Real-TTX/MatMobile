@@ -43,7 +43,10 @@ TestFlight first: the app on the person's iPhone and on up to 100 testers of the
    ASC_KEY_ID=XXXXXXXXXX
    ```
 
-6. **TestFlight** on the iPhone (App Store). The holder of the account is an internal tester of every build; others: App Store Connect → the app →
+6. **TestFlight** on the iPhone (App Store). A NEW app has no test group: without one its builds are "ready" but nobody sees the app
+   (MatGate, 11.12.2026). Every app needs the internal group "Intern" (all builds) with the account holder as tester – App Store Connect → the app →
+   TestFlight → Internal Testing → "+", or through the API (`POST /v1/betaGroups` with `isInternalGroup` and `hasAccessToAllBuilds`, then
+   `POST /v1/betaTesters` with the address and that group – adding the existing tester's id to the group answers 409). Others: App Store Connect → the app →
    TestFlight → Internal Testing (people of the team) or External Testing (anybody with a link, after a short Beta App Review).
 
 ## Every upload
