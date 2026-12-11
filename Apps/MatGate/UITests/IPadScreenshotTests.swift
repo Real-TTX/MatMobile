@@ -37,6 +37,37 @@ final class IPadScreenshotTests: IPadScreenshotCase {
         disconnect.tap()
     }
 
+    /// The key bar's two rows (every key one line high) and the picture under the keyboard: it is not shrunk by the keyboard's height (it
+    /// resized an "auto" desktop each time; the 20 points the split view then gives the home indicator still go – docs/MATGATE.md › 8) (11.12.2026).
+    func test5SafeArea() throws {
+        let app = launchDemo("light")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        expect(item(app, "connection"), in: app, "ipad-40-keybar", timeout: 30)
+        item(app, "connection").tap()
+        waitForPicture(app, "ipad-40-keybar")
+        let screen = item(app, "sessionScreen")
+        sleep(3)
+        let before = screen.frame.height
+        item(app, "keyboard").tap()
+        let bar = item(app, "keyBar")
+        expect(bar, in: app, "ipad-40-keybar")
+        sleep(2)
+        XCTAssertGreaterThanOrEqual(screen.frame.height, before - 24, "the keyboard does not shrink the picture: \(before) → \(screen.frame.height)")
+        for id in ["esc", "tab", "ctrl", "alt", "win", "delete", "ctrl-c", "ctrl-v", "ctrl-alt-delete", "f1", "f12", "home", "pageup", "printscreen", "altgr"] {
+            let key = item(app, "key." + id)
+            guard key.exists else { continue }
+            XCTAssertLessThan(key.frame.height, 40, "\(id) is one line: \(key.frame)")
+        }
+        shot(app, "ipad-40-keybar")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        shot(app, "ipad-40b-keybar-upright")
+        item(app, "key.hideKeyboard").tap()
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(1)
+        item(app, "disconnect").tap()
+    }
+
     /// Waits until the session is live and shows a picture (the DEBUG probe of its screen: frames > 0, more than 5 % not one colour).
     private func waitForPicture(_ app: XCUIApplication, _ name: String, timeout: TimeInterval = 30) {
         let screen = item(app, "sessionScreen")

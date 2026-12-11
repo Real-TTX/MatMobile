@@ -34,6 +34,8 @@ struct SessionScreen: View {
     @State private var token = UUID()
     @State private var hideTask: Task<Void, Never>?
     @State private var visible = false
+    /// The picture keeps to the safe area (Settings › Bildschirm, the display menu).
+    @AppStorage(Preferences.safeArea) private var safeArea = true
 
     /// The phone's full screen.
     private var phone: Bool { onLibrary != nil }
@@ -81,8 +83,10 @@ struct SessionScreen: View {
 
     private var phoneBody: some View {
         ZStack(alignment: .top) {
+            // the keyboard never shrinks the picture (the input view knows what it covers); the rest of the safe area as chosen
             screen
-                .ignoresSafeArea()
+                .ignoresSafeArea(.keyboard)
+                .ignoresSafeArea(.container, edges: safeArea ? [] : .all)
             if model.controlsShown {
                 VStack(spacing: 6) {
                     phoneToolbar
@@ -180,7 +184,10 @@ struct SessionScreen: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(Color(uiColor: .secondarySystemBackground))
+            // the keyboard does not shrink the picture by its height (it resized an "auto" desktop each time it came; 20 points still go –
+            // docs/MATGATE.md › 8). The split view's detail reaches the bottom edge already: the safe area setting is the phone's.
             screen
+                .ignoresSafeArea(.keyboard)
         }
         // black only behind the picture: painted into the safe areas it lay under the navigation bar and the floating sidebar of iPadOS 26, whose
         // glass then turned the whole window grey in the light appearance
@@ -374,6 +381,12 @@ struct SessionScreen: View {
                 Label("Resolution", systemImage: "aspectratio")
             }
             .pickerStyle(.menu)
+            if phone {
+                Toggle(isOn: $safeArea) {
+                    Label("Keep to the safe area", systemImage: "rectangle.inset.filled")
+                }
+                .accessibilityIdentifier("safeAreaToggle")
+            }
             Button {
                 model.resetZoom()
             } label: {

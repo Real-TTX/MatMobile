@@ -141,6 +141,9 @@
 "Signed in as" = "Angemeldet als";
 "Signed out" = "Abgemeldet";
 "With a Matgate you see its connections beside your own. Their sessions run on Matgate – its passwords stay there." = "Mit einem Matgate siehst du seine Verbindungen neben deinen eigenen. Ihre Sitzungen laufen auf dem Matgate – seine Passwörter bleiben dort.";
+"Screen" = "Bildschirm";
+"Keep to the safe area" = "Sicheren Bereich einhalten";
+"On: the remote picture stays clear of the Dynamic Island, the rounded corners and the home indicator. Off: it fills the whole screen. With the resolution “This screen” the remote computer gets the size of the area used. Also in the display menu of a session." = "An: Das Bild des entfernten Rechners bleibt frei von Dynamic Island, abgerundeten Ecken und Home-Balken. Aus: Es füllt den ganzen Bildschirm. Mit der Auflösung „Dieser Bildschirm“ bekommt der entfernte Rechner die Größe der genutzten Fläche. Auch im Anzeige-Menü einer Sitzung.";
 "Touch" = "Touch";
 "Pointer" = "Zeiger";
 "Trackpad" = "Trackpad";

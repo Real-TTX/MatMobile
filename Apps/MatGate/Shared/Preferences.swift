@@ -1,7 +1,11 @@
 import Foundation
 
-/// The settings of this device (Settings › Touch, Tastatur, Zwischenablage), in the standard defaults – the sessions read them by these keys.
+/// The settings of this device (Settings › Bildschirm, Touch, Tastatur, Zwischenablage), in the standard defaults – the sessions read them by these keys.
 enum Preferences {
+    /// The remote picture keeps to the safe area (true, the default): clear of the Dynamic Island, the rounded corners and the home indicator; false:
+    /// the whole screen. The resolution "auto" (This screen) follows the area used. The phone's full screen (also an iPad's narrow window); the
+    /// iPad's split view leaves it alone (its detail reaches the bottom edge already).
+    static let safeArea = "screen.safeArea"
     /// "auto" (touchpad on a phone, direct on an iPad: the shorter side under 640 points), "touchpad" or "direct".
     static let pointerMode = "touch.pointerMode"
     /// How a right click is made by touch: "both" (two fingers and holding), "two" (two fingers), "long" (holding).

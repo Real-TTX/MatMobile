@@ -257,6 +257,102 @@ final class ScreenshotTests: XCTestCase {
         expect(item(app, "connection"), in: app, "35-after\(suffix)")
     }
 
+    /// The safe area (11.12.2026) and the key bar on one line: the invented desktop inside the safe area (the default) – the size of "fit to
+    /// window" leaves the Dynamic Island and the home indicator out –, the key bar scrolled to its end and its second page (every key one line
+    /// high), then "Sicheren Bereich einhalten" off in the display menu: the picture and the desktop reach the edges; upright and across.
+    func test12SafeArea() throws {
+        let app = launch(demo: true, appearance: "light")
+        let anna = app.staticTexts["Arbeitsplatz Anna"].firstMatch
+        expect(anna, in: app, "36-safe-area")
+        anna.tap()
+        waitForPicture(app, "36-safe-area")
+        let screen = item(app, "sessionScreen")
+        controls(app)
+        sleep(1)
+        shot(app, "36-safe-area")
+        let inside = size(probe(screen))
+
+        // the key bar: every key on one line, at the end of the row and on the second page
+        controls(app)
+        item(app, "keyboard").tap()
+        let bar = item(app, "keyBar")
+        expect(bar, in: app, "37-keybar-end")
+        sleep(1)
+        oneLine(app, ["esc", "tab", "ctrl", "alt", "win", "delete"])
+        bar.swipeLeft()
+        bar.swipeLeft()
+        sleep(1)
+        oneLine(app, ["ctrl-c", "ctrl-v", "ctrl-alt-delete"])
+        shot(app, "37-keybar-end")
+        let page = item(app, "key.page")
+        if page.exists {
+            page.tap()
+            expect(item(app, "key.f1"), in: app, "37b-keybar-more-end", timeout: 5)
+            oneLine(app, ["f1", "f10", "f12"])
+            bar.swipeLeft()
+            bar.swipeLeft()
+            sleep(1)
+            oneLine(app, ["home", "end", "pageup", "pagedown", "insert", "printscreen", "menu", "altgr"])
+            shot(app, "37b-keybar-more-end")
+            page.tap()
+        }
+        item(app, "key.hideKeyboard").tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "the keyboard went")
+
+        // the whole screen
+        safeArea(app, on: false)
+        sleep(3)
+        let whole = size(probe(screen))
+        XCTAssertGreaterThan(whole.height, inside.height, "the desktop grew into the whole screen: \(inside) → \(whole)")
+        controls(app)
+        shot(app, "38-whole-screen")
+
+        // across: the island's side and the home indicator
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        let wholeAcross = size(probe(screen))
+        shot(app, "38b-whole-screen-across")
+        safeArea(app, on: true)
+        sleep(3)
+        let insideAcross = size(probe(screen))
+        XCTAssertGreaterThan(wholeAcross.width, insideAcross.width, "across, the safe area leaves the sides out: \(insideAcross) / \(wholeAcross)")
+        controls(app)
+        shot(app, "36b-safe-area-across")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+        controls(app)
+        let disconnect = item(app, "disconnect")
+        if disconnect.waitForExistence(timeout: 3) && disconnect.isHittable { disconnect.tap() }
+    }
+
+    private func size(_ values: [String: String]) -> (width: Int, height: Int) {
+        let parts = (values["size"] ?? "").split(separator: "x").compactMap { Int($0) }
+        return parts.count == 2 ? (parts[0], parts[1]) : (0, 0)
+    }
+
+    /// Keys of the bar on screen are one line high (a wrapped label made a key twice as high).
+    private func oneLine(_ app: XCUIApplication, _ ids: [String]) {
+        for id in ids {
+            let key = item(app, "key." + id)
+            guard key.exists else { continue }
+            XCTAssertLessThan(key.frame.height, 40, "\(id) is one line: \(key.frame)")
+        }
+    }
+
+    /// "Sicheren Bereich einhalten" in the display menu.
+    private func safeArea(_ app: XCUIApplication, on: Bool) {
+        controls(app)
+        item(app, "display").tap()
+        let toggle = app.buttons["Sicheren Bereich einhalten"].firstMatch
+        expect(toggle, in: app, "safe-area-toggle", timeout: 5)
+        let isOn = (toggle.value as? String) == "1" || toggle.isSelected
+        if isOn != on {
+            toggle.tap()
+        } else {
+            app.tap()
+        }
+    }
+
     /// The throwaway TigerVNC as an own connection (`MATGATE_LIVE_VNC=10.10.238.204:14853`, `MATGATE_LIVE_VNC_PASSWORD`): a picture comes.
     func test6LiveVNC() throws {
         try XCTSkipIf((environment["MATGATE_LIVE_VNC"] ?? "").isEmpty, "MATGATE_LIVE_VNC is not set")

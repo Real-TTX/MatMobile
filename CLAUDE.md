@@ -590,13 +590,22 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   only dirty rects, alpha forced 1, linear < zoom 2 ≤ nearest; CoreGraphics without Metal or with `MATGATE_RENDER=cg`). `SessionInputView` (touches →
   `TouchInterpreter` with the settings right click, hold ring and `Preferences.holdMs` 400/550/850, iPad mouse/trackpad: hover, `.indirectPointer` buttons, scroll ×1.2, pinch; hardware keys → `KeyTables.hardwareKey` with ⌘ = Ctrl
   or Win and ⌥-characters as text; `UIKeyInput`; paste via `UIPasteControl`/⌘V only; the remote cursor layer, the hold ring; a `CADisplayLink`;
-  DEBUG `accessibilityValue` "phase=… size=WxH frames=N variety=0.xx" of `sessionScreen`). `KeyBarView` (the inputAccessoryView: MatRemoteCore's
-  `KeyBar` + page 2, paste, pointer mode, zoom, hide; one row on a phone, two on an iPad). `SessionView` (phone: full screen, auto-hiding toolbar
+  DEBUG `accessibilityValue` "phase=… size=WxH frames=N variety=0.xx … view=WxH" of `sessionScreen`). `KeyBarView` (the inputAccessoryView: MatRemoteCore's
+  `KeyBar` + page 2, paste, pointer mode, zoom, hide; one row on a phone, two on an iPad; every key ONE line – `titleLineBreakMode` clipping,
+  compression resistance required, a pressed sticky key changes only its colour). `SessionView` (phone: full screen, auto-hiding toolbar
   `toLibrary`/`switchSession`/`keyboard`/`pointerMode`/`secureAttention`/`paste`/`display`/`disconnect`, `showToolbar`; iPad: a tab strip
   `sessionTabs` above the session, "In neuem Fenster öffnen"; one view shows a session at a time – `claim`; a window that closes hands it back to the tab on screen; black only behind the picture – painted into
   the safe areas it greyed the light window under iPadOS 26's glass). DEBUG: `MATGATE_DEMO` opens every
   invented connection as `DemoBackend`; `MATGATE_LIVE_VNC` (+ `_PASSWORD`) and `MATGATE_LIVE_RDP_TLS` (+ `_USER`, `_PASSWORD`) add "Live VNC"/"Live
   RDP" to the demo library (`DebugHooks.liveConnections`).
+- **Safe area** (11.12.2026, user: "dass man die SAFE SPACES … nicht mitverwendet! Option!"): `Preferences.safeArea` (`screen.safeArea`, default
+  on) – Einstellungen › Bildschirm "Sicheren Bereich einhalten" and the same toggle in the display menu of the phone's session: on, the picture keeps
+  clear of the Dynamic Island, the rounded corners and the home indicator (until then the phone drew under them); off, the whole screen. The phone's
+  full screen only (also an iPad's narrow window): the iPad's split view already reaches the bottom edge, and `ignoresSafeArea(.container, edges:
+  .bottom)` there made the picture 20 points SHORTER. The keyboard never shrinks the picture by its height (`ignoresSafeArea(.keyboard)`; on the
+  iPad it resized an "auto" desktop each time – the split view still takes the home indicator's 20 points then). "auto" follows the area used (the
+  view's bounds → `viewSizeChanged`; the DEBUG probe has `view=WxH`). Tests `test12SafeArea` (iPhone 13 mini – the smallest width – and 18 Pro:
+  the desktop grows when it is off, upright and across; the key bar one line high on both pages) and the iPad's `test5SafeArea`.
 - DEBUG hooks (`App/DebugHooks.swift`): `MATGATE_RESET=1` (a first start; everything in a throwaway folder and memory), `MATGATE_DEMO=1` (an invented
   library – Büro, Zuhause/Werkstatt, RDP, VNC, an SSH one – and the invented Matgate "Matgate Büro" with its library, never refreshed; seeded anew each
   start), `MATGATE_SERVER` + `MATGATE_TOKEN` (the test Matgate as account `DebugHooks.testAccountID`, kept only with `MATGATE_KEEP=1`),
