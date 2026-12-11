@@ -11,6 +11,8 @@ struct ConnectionForm: View {
     @State private var portText: String
     @State private var password = ""
     @State private var keepPassword = false
+    /// The person set "Im Schlüsselbund speichern" by hand: typing a password no longer switches it on.
+    @State private var keepPasswordChosen = false
     @State private var hasStoredPassword = false
     @State private var problem: LibraryError?
     @State private var saving = false
@@ -81,12 +83,17 @@ struct ConnectionForm: View {
                     }
                     .textContentType(.password)
                     .accessibilityIdentifier("connectionPassword")
-                    Toggle("Save in the keychain", isOn: $keepPassword)
+                    // A password typed here is meant to be used (user 11.12.2026: "obwohl man Password eingibt, muss man das nochmal eingeben"):
+                    // typing one switches the keychain on, unless the person set the switch by hand – off, it is asked for at every connection.
+                    .onChange(of: password) { _, typed in
+                        if !typed.isEmpty && !keepPasswordChosen { keepPassword = true }
+                    }
+                    Toggle("Save in the keychain", isOn: Binding(get: { keepPassword }, set: { keepPassword = $0; keepPasswordChosen = true }))
                         .accessibilityIdentifier("keepPassword")
                 } header: {
                     Text("Sign-in")
                 } footer: {
-                    Text("Without a saved password MatGate asks for it when it connects. A saved one stays on this device.")
+                    Text("A password typed here is saved in this device's keychain and never leaves it. Switched off, MatGate asks for it at every connection.")
                 }
 
                 Section {

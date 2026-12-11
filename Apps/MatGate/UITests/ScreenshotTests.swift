@@ -83,6 +83,13 @@ final class ScreenshotTests: XCTestCase {
         user.typeText("anna")
         sleep(1)
         shot(app, "04-form")
+        // a password typed is kept: the keychain switch goes on by itself (it was off and the password thrown away – 11.12.2026)
+        let keep = app.switches["keepPassword"]
+        XCTAssertEqual(keep.value as? String, "0", "off while no password is typed")
+        let password = app.secureTextFields["connectionPassword"]
+        password.tap()
+        password.typeText("not-a-real-password")
+        XCTAssertEqual(keep.value as? String, "1", "a typed password switches the keychain on")
         app.buttons["saveConnection"].tap()
 
         expect(item(app, "connection"), in: app, "05-first-connection")

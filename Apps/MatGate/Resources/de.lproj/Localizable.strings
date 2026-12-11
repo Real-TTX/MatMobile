@@ -82,7 +82,7 @@
 "Saved" = "Gespeichert";
 "Save in the keychain" = "Im Schlüsselbund speichern";
 "Sign-in" = "Anmeldung";
-"Without a saved password MatGate asks for it when it connects. A saved one stays on this device." = "Ohne gespeichertes Passwort fragt MatGate beim Verbinden danach. Ein gespeichertes bleibt auf diesem Gerät.";
+"A password typed here is saved in this device's keychain and never leaves it. Switched off, MatGate asks for it at every connection." = "Ein hier eingetipptes Passwort wird im Schlüsselbund dieses Geräts gespeichert und verlässt es nie. Ausgeschaltet fragt MatGate bei jeder Verbindung danach.";
 "Folder" = "Ordner";
 "No folder" = "Kein Ordner";
 "Quality" = "Qualität";
