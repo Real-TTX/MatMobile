@@ -18,11 +18,11 @@ let package = Package(
         .target(name: "CZlib", linkerSettings: [.linkedLibrary("z")]),
         .target(name: "MatRemoteCore", dependencies: ["CZlib"]),
         .target(name: "MatRDP", dependencies: ["MatRemoteCore"]),
-        .target(name: "MatVNC", dependencies: ["MatRemoteCore"]),
+        .target(name: "MatVNC", dependencies: ["MatRemoteCore", "CZlib"]),
         .target(name: "MatgateScreen", dependencies: ["MatRemoteCore"]),
         .testTarget(name: "MatRemoteCoreTests", dependencies: ["MatRemoteCore"]),
         .testTarget(name: "MatRDPTests", dependencies: ["MatRDP"]),
-        .testTarget(name: "MatVNCTests", dependencies: ["MatVNC"]),
+        .testTarget(name: "MatVNCTests", dependencies: ["MatVNC", "CZlib"]),
         .testTarget(name: "MatgateScreenTests", dependencies: ["MatgateScreen"]),
     ]
 )
