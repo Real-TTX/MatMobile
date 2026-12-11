@@ -635,9 +635,7 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   http://10.10.238.204:14850 [--seed]` (signs in as admin@example.com / Start12345, allows a `matgate-ios` device, prints ONLY the token; one device
   per name – a second run revokes the first token; keep it in a scratchpad, never print or commit it).
 - Strings: English keys, `Resources/de.lproj` ("du"); `check-strings.mjs` checks `App`, `Shared` and `Session`. Texts say "device", never "iPhone".
-- Icon: Matgate's OWN mark (Matgate `Web/EndpointMapping.cs` `FaviconSvg` = `docs/matos/matgate.svg`: the white gate on the gradient #176b5b → #2b5876),
-  the tile without its rounded corners, rendered with sharp (librsvg) at 1024 px (`AppIcon.png`) and 256 px (`Logo.imageset`) as RGB without alpha
-  (11.12.2026). Never draw another mark: when Matgate's logo changes, render it again.
+- Icon: MatGate's icon, the icon of the Matthix icon system (Matthix.Apps `docs/ICONS.md`, 11.12.2026: one main colour as the tile, the motif in white: a gate with an arrow on #0a7d57) – the same icon on web, desktop and iOS. Source: `Matthix.Apps/proposals/icon-system/icons/MatGate-bleed.svg` (full bleed; once the product's own repository has `branding/icon-bleed.svg`, that one), rendered with `node Matthix.Apps/tools/icon-system/render.mjs MatGate --png bleed 1024 AppIcon.png --rgb` (1024 px, RGB without alpha) and `… --png bleed 256 Logo.png --rgb` (`Logo.imageset`, 256 px). Never drawn by hand here (no CoreGraphics, no own SVG): when the icon changes, render both again.
 
 ## Build / test
 
@@ -766,8 +764,7 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   (`MAC_DIR`, `MAC_PKG_DIR`), one build at a time per folder; the two MatGate simulators are shared – check `ssh mac-mini "pgrep -fl xcodebuild"`
   first, else `xcrun simctl create "MatGate <name> iPhone" com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max
   com.apple.CoreSimulator.SimRuntime.iOS-27-2` and delete it afterwards.
-- MatDo's icon: MatDo's mark (`MatDo/docs/logo/matdo-mark.svg`: two checks and two lines on #d03d33), drawn at 1024 px full bleed without alpha with
-  CoreGraphics on the Mac (9.12.2026). Once MatDo has an iOS icon of its own in its branding, `AppIcon.png` becomes a COPY of it – then never draw it here.
+- MatDo's icon: from the Matthix icon system (Matthix.Apps `docs/ICONS.md`), never drawn by hand – the rule and the commands are in MatDoMobile's CLAUDE.md (the app lives there since 11.12.2026; `Apps/MatDo` here is an old copy).
 - CI: `.github/workflows/ios.yml` (macos-15, dispatch and pull requests; GitHub's macOS runners sometimes get no machine – dispatch again).
 - **Release** (`docs/RELEASE.md`): `scripts/mac.sh archive` = an unsigned Release archive checked (every bundle – MatPhoto: app, share extension, widgets; MatDo: app and `MatDoWidgets.appex`; MatPaper: app, `MatPaperShare.appex`, `MatPaperWidgets.appex`; MatGate: the app – with `PrivacyInfo.xcprivacy`, one build
   number, no `MATPHOTO_*` / `MATDO_*` / `MATPAPER_*` / `MATGATE_*` of the DEBUG hooks in the binary) – run it after a change of `project.yml` or of a DEBUG hook; `scripts/mac.sh testflight` = signed
@@ -775,4 +772,4 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   keychain is locked: the script uses `matmobile-build.keychain` (its own password in `~/.appstoreconnect/keychain-password`) as the default while it
   runs. The key (`~/.appstoreconnect/private_keys/AuthKey_<id>.p8`) lies only there (chmod 600) – never in the repo, a log or a chat, never print it; `matmobile.env` holds TEAM_ID and
   ASC_ISSUER_ID. A new use of an API with a required reason (UserDefaults, free space, file times, uptime …) goes into the privacy manifests.
-- App icon: the one mark of the photo family (ThixPhoto, MatPhoto, this app – the iris of a lens on a tile from evening orange to orchid). `AppIcon.png` is a COPY of ThixPhoto's `branding/png/thixphoto-ios-1024.png` (1024 px, full bleed, no alpha; drawn by its `tools/logo.js` + `render-icons.js`): never draw it here, copy it again when the mark changes.
+- App icon: every app's icon comes from the Matthix icon system (Matthix.Apps `docs/ICONS.md`): source `Matthix.Apps/proposals/icon-system/icons/<Id>-bleed.svg` (until the product's own repository has `branding/icon-bleed.svg`), rendered with `node Matthix.Apps/tools/icon-system/render.mjs <Id> --png bleed 1024 AppIcon.png --rgb` (and `Logo.png` of `Logo.imageset` in its size, `--rgb` too); never drawn by hand. MatPhoto, MatDo and MatPaper live in their own repositories since 11.12.2026 (their `Apps/` folders here are old copies).
