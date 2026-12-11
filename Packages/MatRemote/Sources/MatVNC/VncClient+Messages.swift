@@ -39,7 +39,7 @@ extension VncClient {
 
     func readLoop() -> Result<Void, Error> {
         var ending: VncError?
-        if let reader {
+        if let reader = lock.withLock({ self.reader }) {
             do {
                 // Checked before every message: what is still in the reader's buffer after a close from inside a callback must not reach the
                 // decoders.

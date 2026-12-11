@@ -49,8 +49,10 @@ public final class VncClient: @unchecked Sendable {
     var writing: Task<Void, Never>?
     let readingDone = VncCompletion()
 
-    // The read loop's own (touched before `run` only by `connect`).
+    // Set by `connect` under `lock` (bytesReceived reads it from any thread), then the read loop's.
     var reader: VncReader?
+
+    // The read loop's own (touched before `run` only by `connect`).
     var back: VncFramebuffer?
     let tight = TightDecoder()
     let zrle = ZrleDecoder()
@@ -69,7 +71,7 @@ public final class VncClient: @unchecked Sendable {
     }
 
     /// Bytes that came from the server.
-    public var bytesReceived: Int64 { reader?.bytesRead ?? 0 }
+    public var bytesReceived: Int64 { lock.withLock { reader }?.bytesRead ?? 0 }
 
     /// The desktop's size. Together with `framebuffer` it only changes while a new size is taken.
     public var width: Int { lock.withLock { _width } }

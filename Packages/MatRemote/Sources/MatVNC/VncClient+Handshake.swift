@@ -453,7 +453,8 @@ extension VncClient {
             _height = height
         }
 
-        reader = VncReader(VncStreamSource(wire.stream))
+        let reader = VncReader(VncStreamSource(wire.stream))
+        lock.withLock { self.reader = reader }
         write(log: "VNC: connected to \(target) (protocol 3.\(version), signed in with: \(VncSecurity.name(type))), \"\(name)\", \(width) x \(height).")
     }
 
@@ -498,12 +499,13 @@ final class VncDeadline: @unchecked Sendable {
         lock.withLock { generation += 1 }
     }
 
+    // The line is cut while the lock is held: once `stop` has returned, a clock that ran out a moment before can no longer cut the line of an
+    // attempt that succeeded meanwhile. (onExpire must not call back into the deadline.)
     private func fire(_ generation: Int) {
-        let go: Bool = lock.withLock {
-            guard generation == self.generation, !_expired else { return false }
-            _expired = true
-            return true
-        }
-        if go { onExpire() }
+        lock.lock()
+        defer { lock.unlock() }
+        guard generation == self.generation, !_expired else { return }
+        _expired = true
+        onExpire()
     }
 }

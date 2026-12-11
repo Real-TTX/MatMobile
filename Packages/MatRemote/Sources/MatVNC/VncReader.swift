@@ -59,6 +59,8 @@ final class VncStreamSource: VncSource, @unchecked Sendable {
         switch outcome.result! {
         case .success(let bytes):
             let count = min(bytes.count, max)
+            // A ByteStream never hands out an empty read; should one ever do, it is not unwrapped into a crash.
+            if count == 0 { return 0 }
             bytes.withUnsafeBytes { source in
                 destination.baseAddress!.copyMemory(from: source.baseAddress!, byteCount: count)
             }

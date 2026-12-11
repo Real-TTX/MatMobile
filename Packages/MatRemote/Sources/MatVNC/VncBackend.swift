@@ -78,7 +78,9 @@ public final class VncBackend: ScreenBackend, VncHandler, @unchecked Sendable {
                 return await host.trust(info) != .reject
             },
             connector: connector)
-        let client = VncClient(options: options, handler: self, framebuffer: framebuffer, log: { [weak host] message in
+        // The client keeps its handler; the backend keeps the client. Swift counts references, so the client gets a stand-in that does not keep
+        // the backend – else neither (nor the framebuffer) would ever be freed. (C#'s garbage collector took care of that cycle.)
+        let client = VncClient(options: options, handler: HandlerProxy(self), framebuffer: framebuffer, log: { [weak host] message in
             host?.event(.log(message))
         })
         lock.withLock { self.client = client }
@@ -317,5 +319,32 @@ public final class VncBackend: ScreenBackend, VncHandler, @unchecked Sendable {
 
     public func requestFullUpdate() {
         currentClient?.requestRefresh()
+    }
+}
+
+/// The handler the backend hands its VncClient: everything goes on to the backend, which it does not keep alive.
+private final class HandlerProxy: VncHandler, @unchecked Sendable {
+    private weak var backend: VncBackend?
+
+    init(_ backend: VncBackend) { self.backend = backend }
+
+    func updated(x: Int, y: Int, width: Int, height: Int) {
+        backend?.updated(x: x, y: y, width: width, height: height)
+    }
+
+    func resized(width: Int, height: Int) {
+        backend?.resized(width: width, height: height)
+    }
+
+    func cursor(hotX: Int, hotY: Int, width: Int, height: Int, rgba: [UInt8]) {
+        backend?.cursor(hotX: hotX, hotY: hotY, width: width, height: height, rgba: rgba)
+    }
+
+    func clipboardText(_ text: String) {
+        backend?.clipboardText(text)
+    }
+
+    func credentials(needUsername: Bool, failed: Bool) async -> VncCredentials? {
+        await backend?.credentials(needUsername: needUsername, failed: failed)
     }
 }

@@ -194,6 +194,30 @@ final class VncBackendTests: XCTestCase {
         await server.finish()
     }
 
+    // The backend keeps its client and the client its handler: a session that has ended must not keep the two (and the picture) for ever.
+    func testABackendWhoseSessionEndedIsFreed() async throws {
+        final class Weak: @unchecked Sendable { weak var backend: VncBackend?; weak var framebuffer: Framebuffer? }
+        let server = ScriptedServer { side in _ = try await side.accept(32, 16) }
+        let host = RecordingHost()
+        let gone = Weak()
+        do {
+            let backend = VncBackend(target: .init(host: "127.0.0.1", port: server.port), connector: server.connector)
+            gone.backend = backend
+            gone.framebuffer = backend.framebuffer
+            try await within { try await backend.connect(host: host) }
+            let reason = try await within { await backend.run() }
+            XCTAssertEqual(reason, .remoteClosed(nil))
+        }
+        // The read loop's thread and the writer let go a moment after the end.
+        let deadline = ContinuousClock.now + .seconds(5)
+        while gone.backend != nil || gone.framebuffer != nil, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertNil(gone.backend, "the backend was not freed")
+        XCTAssertNil(gone.framebuffer, "the framebuffer was not freed")
+        await server.finish()
+    }
+
     func testACertificateIsDecidedByTheHost() async throws {
         let server = ScriptedServer(numbered: { side, connection in
             _ = try await side.greet()
