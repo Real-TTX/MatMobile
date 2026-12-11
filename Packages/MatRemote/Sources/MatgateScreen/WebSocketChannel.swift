@@ -45,7 +45,13 @@ public final class WebSocketChannel: ScreenChannel, @unchecked Sendable {
         let parameters = NWParameters(tls: secure ? NWProtocolTLS.Options() : nil, tcp: Self.tcpOptions(timeout: timeout))
         parameters.defaultProtocolStack.applicationProtocols.insert(options, at: 0)
         let connection = NWConnection(to: .url(url), using: parameters)
-        lock.withLock { self.connection = connection }
+        // A close() before this point found no connection to cancel: it must not open one after it.
+        let closedBefore: Bool = lock.withLock {
+            if closed { return true }
+            self.connection = connection
+            return false
+        }
+        if closedBefore { throw ScreenError(.cancelled, "The session was closed.") }
 
         let failure: NWError? = await withCheckedContinuation { (continuation: CheckedContinuation<NWError?, Never>) in
             let once = OnceFlag()
@@ -69,6 +75,11 @@ public final class WebSocketChannel: ScreenChannel, @unchecked Sendable {
         }
         guard let failure else {
             connection.stateUpdateHandler = nil
+            // close() while the upgrade ran saw a connection not yet ready and only cancelled it; one that became ready anyway is not kept.
+            if lock.withLock({ closed }) {
+                connection.cancel()
+                throw ScreenError(.cancelled, "The session was closed.")
+            }
             return
         }
         connection.stateUpdateHandler = nil

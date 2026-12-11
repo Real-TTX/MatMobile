@@ -58,7 +58,10 @@ public final class MatgateScreenBackend: ScreenBackend, @unchecked Sendable {
     public static func screenURL(server: URL, connection: String, quality: Quality, resolution: String, fitWidth: Int, fitHeight: Int) -> URL {
         var base = server.absoluteString
         while base.hasSuffix("/") { base.removeLast() }
-        var components = URLComponents(string: base + "/app/api/screen/" + (connection.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? connection))!
+        // The id is ONE path segment (C#: a Guid): a "/" or "?" in it must not reach another endpoint.
+        var segment = CharacterSet.urlPathAllowed
+        segment.remove(charactersIn: "/;")
+        var components = URLComponents(string: base + "/app/api/screen/" + (connection.addingPercentEncoding(withAllowedCharacters: segment) ?? ""))!
         components.queryItems = [
             URLQueryItem(name: "quality", value: quality.rawValue),
             URLQueryItem(name: "resolution", value: resolution),
@@ -189,12 +192,14 @@ public final class MatgateScreenBackend: ScreenBackend, @unchecked Sendable {
 
     private func sendFit(_ size: PixelSize, generation: Int) {
         let send: Bool = lock.withLock {
-            guard generation == resizeGeneration, endReason == nil, size != fit else { return false }
-            // Before screen.ready Matgate drops it: it goes when the session is there.
+            guard generation == resizeGeneration, endReason == nil else { return false }
+            // Before screen.ready Matgate drops it: it goes when the session is there. Back at the size of the address = nothing to send
+            // (an earlier size held must not go either).
             guard ready else {
-                pendingFit = size
+                pendingFit = size == fit ? nil : size
                 return false
             }
+            guard size != fit else { return false }
             fit = size
             return true
         }
@@ -253,8 +258,9 @@ public final class MatgateScreenBackend: ScreenBackend, @unchecked Sendable {
                 if decoded.op == "screen.error" {
                     let message = decoded.data.text("message") ?? "Matgate could not open the session."
                     let cancelled = lock.withLock { authCancelled }
-                    reason = cancelled ? .authFailed(message) : .error(message)
                     failure = ScreenError(cancelled ? .cancelled : .other, message)
+                    // The user cancelled the login: the session ends as closed by the user, as a cancelled connect does (endReason(for:)).
+                    reason = Self.endReason(for: failure)
                     break
                 }
                 try handle(decoded)
@@ -306,9 +312,12 @@ public final class MatgateScreenBackend: ScreenBackend, @unchecked Sendable {
         case "screen.cursor":
             if data.text("format") == "rgba" {
                 let (width, height) = (data.number("width"), data.number("height"))
-                if width > 0, height > 0, message.payload.count >= width * height * 4 {
+                // width * height * 4 of two Int32 numbers can pass Int64 (C# wraps, Swift traps): only a product that fits is a picture.
+                let (pixels, overflowed) = width.multipliedReportingOverflow(by: height)
+                let (count, overflowed4) = pixels.multipliedReportingOverflow(by: 4)
+                if width > 0, height > 0, !overflowed, !overflowed4, message.payload.count >= count {
                     emit(.cursor(CursorImage(hotX: data.number("x"), hotY: data.number("y"), width: width, height: height,
-                                             rgba: Array(message.payload[0..<(width * height * 4)]))))
+                                             rgba: Array(message.payload[0..<count]))))
                 }
             } else {
                 emit(.cursor(nil))

@@ -407,6 +407,22 @@ final class MatgateScreenTests: XCTestCase {
         backend.close()
     }
 
+    /// Review 11.12.: a size held before ready, then the size of the address again – nothing is sent after screen.ready.
+    func testASizeHeldBeforeReadyAndTakenBackIsNotSent() async throws {
+        let channel = FakeChannel()
+        let backend = MatgateScreenBackend(url: URL(string: "ws://matgate.test/x")!, channel: channel, fit: PixelSize(width: 1280, height: 720))
+        let connecting = Task { try await backend.connect(host: RecordingHost()) }
+        backend.resize(to: PixelSize(width: 1024, height: 768))
+        try await Task.sleep(nanoseconds: 600_000_000)
+        backend.resize(to: PixelSize(width: 1280, height: 720))
+        try await Task.sleep(nanoseconds: 600_000_000)
+        channel.push("screen.ready", ["width": 1280, "height": 720])
+        try await connecting.value
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertTrue(channel.messages.isEmpty, "\(channel.messages)")
+        backend.close()
+    }
+
     // MARK: - From Matgate
 
     func testCursorPointerStatusStatsAndClipboardBecomeEvents() async throws {
@@ -444,7 +460,69 @@ final class MatgateScreenTests: XCTestCase {
         backend.close()
     }
 
+    /// Review 11.12.: numbers C# clamps or wraps must never trap in Swift (a broken or hostile Matgate must not crash the app).
+    func testHugeNumbersAreClampedAsCSharpDoesAndNeverTrap() async throws {
+        let json = try ScreenJSON.parse(Array(#"{"big":1e19,"small":-1e19,"int":3000000000,"neg":-3000000000,"exact":9.223372036854775807e18}"#.utf8))
+        let data = json.fields!
+        XCTAssertEqual(data.number("big"), Int(Int32.max))
+        XCTAssertEqual(data.number("small"), Int(Int32.min))
+        XCTAssertEqual(data.number("int"), Int(Int32.max))
+        XCTAssertEqual(data.number("neg"), Int(Int32.min))
+        XCTAssertEqual(data["big"]?.integer, Int64.max)
+        XCTAssertEqual(data["small"]?.integer, Int64.min)
+        XCTAssertEqual(data["exact"]?.integer, Int64.max)
+
+        // A tile at an absurd place, a cursor of an absurd size: left out, the session goes on.
+        let (backend, channel, host) = try await connectedBackend()
+        channel.push("screen.tiles", ["seq": 1e19, "format": "bgrx-zlib", "x": 1e19, "y": 0, "width": 1e19, "height": 1,
+                                      "screenWidth": 4, "screenHeight": 2], payload: Self.packed)
+        channel.push("screen.cursor", ["x": 0, "y": 0, "width": 3e9, "height": 3e9, "format": "rgba"], payload: [1, 2, 3, 4])
+        channel.push("screen.cursor", ["x": 0, "y": 0, "width": -2147483648, "height": -2147483648, "format": "rgba"], payload: [1, 2, 3, 4])
+        channel.push("screen.status", ["state": "still-here"])
+        _ = try await host.waitFor("status") { if case .status("still-here", _) = $0 { return true } else { return false } }
+        XCTAssertEqual(channel.messages, [ScreenMessage(op: "screen.ack", data: ["seq": .int(.max)])])
+        XCTAssertFalse(host.events.contains { if case .cursor = $0 { return true } else { return false } })
+        backend.close()
+    }
+
+    func testAConnectionIdIsOnePathSegment() {
+        let url = MatgateScreenBackend.screenURL(server: URL(string: "https://matgate.test")!, connection: "../admin/x?y#z", quality: .auto,
+                                                 resolution: "auto", fitWidth: 1, fitHeight: 1)
+        XCTAssertTrue(url.absoluteString.hasPrefix("wss://matgate.test/app/api/screen/..%2Fadmin%2Fx%3Fy%23z?quality=auto"), url.absoluteString)
+    }
+
+    func testALoginCancelledEndsTheRunAsClosedByTheUser() async throws {
+        let channel = FakeChannel()
+        let backend = MatgateScreenBackend(url: URL(string: "ws://matgate.test/x")!, channel: channel)
+        let connecting = Task { try await backend.connect(host: RecordingHost(answer: nil)) }
+        channel.push("screen.auth", ["need": ["password"]])
+        _ = await channel.waitForSent(1)
+        channel.push("screen.error", ["message": "Login cancelled."])
+        do {
+            try await connecting.value
+            XCTFail("connected")
+        } catch {
+            XCTAssertEqual(error as? ScreenError, ScreenError(.cancelled, "Login cancelled."))
+        }
+        let reason = await backend.run()
+        XCTAssertEqual(reason, .userClosed)
+    }
+
     // MARK: - The socket
+
+    func testAChannelClosedBeforeItOpensNeverConnects() async {
+        // Nothing listens on port 9 of 127.0.0.1; the point is that open() refuses before it even tries.
+        let channel = WebSocketChannel(url: URL(string: "ws://127.0.0.1:9/app/api/screen/x")!, token: "mgd_test", timeout: .seconds(2))
+        channel.close()
+        do {
+            try await channel.open()
+            XCTFail("opened after close")
+        } catch let error as ScreenError {
+            XCTAssertEqual(error, ScreenError(.cancelled, "The session was closed."))
+        } catch {
+            XCTFail("\(error)")
+        }
+    }
 
     func testTheProbeReadsTheStatusOfARefusedUpgrade() {
         XCTAssertEqual(UpgradeProbe.parseStatus(Array("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n".utf8)), 404)

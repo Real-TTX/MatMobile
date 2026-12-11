@@ -25,11 +25,16 @@ public enum ScreenJSON: Sendable, Equatable {
         }
     }
 
-    /// A whole number, clamped (ThixGate's `Number`: a fraction is cut off).
+    /// A whole number, clamped (ThixGate's `Number`: a fraction is cut off). `Double(Int64.max)` is 2^63, one past the largest Int64: the
+    /// bounds are checked with `>=`/`<=`, since `Int64(2^63)` traps where C# saturates.
     public var integer: Int64? {
         switch self {
         case .int(let value): return value
-        case .double(let value) where value.isFinite: return Int64(max(Double(Int64.min), min(Double(Int64.max), value.rounded(.towardZero))))
+        case .double(let value) where value.isFinite:
+            let whole = value.rounded(.towardZero)
+            if whole >= 9_223_372_036_854_775_808.0 { return .max }
+            if whole <= -9_223_372_036_854_775_808.0 { return .min }
+            return Int64(whole)
         default: return nil
         }
     }
@@ -174,10 +179,11 @@ extension ScreenJSON: ExpressibleByDictionaryLiteral, ExpressibleByArrayLiteral,
 }
 
 public extension Dictionary where Key == String, Value == ScreenJSON {
-    /// ThixGate's `Number`: a whole number of the field, 0 when it is none, clamped to Int.
+    /// ThixGate's `Number`: a whole number of the field, 0 when it is none, clamped to C#'s int as `Math.Clamp(number, int.MinValue,
+    /// int.MaxValue)` does. Int32 bounds keep sums like `x + width` far from overflowing an Int (and `Int(Double(Int.max))` would trap).
     func number(_ name: String) -> Int {
         guard let value = self[name]?.number else { return 0 }
-        return Int(Swift.max(Double(Int.min), Swift.min(Double(Int.max), value.rounded(.towardZero))))
+        return Int(Swift.max(Double(Int32.min), Swift.min(Double(Int32.max), value.rounded(.towardZero))))
     }
 
     /// ThixGate's `ScreenText`: the field when it is a string.
