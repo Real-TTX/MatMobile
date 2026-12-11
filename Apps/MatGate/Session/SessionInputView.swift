@@ -234,7 +234,9 @@ final class SessionInputView: UIView, UIKeyInput, UIGestureRecognizerDelegate, U
         if !remote.isEmpty && remote != interpreter.transform.remote {
             interpreter.transform.setRemote(remote)
         }
+        let pictures = renderView.pictures
         renderView.draw(interpreter.transform)
+        if renderView.pictures != pictures { model.meter.pictures &+= 1 }
         updateCursor()
     }
 

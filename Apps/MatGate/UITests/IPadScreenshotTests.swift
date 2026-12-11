@@ -68,6 +68,52 @@ final class IPadScreenshotTests: IPadScreenshotCase {
         item(app, "disconnect").tap()
     }
 
+    /// The numbers in the picture on the iPad: large with the graph, then medium in the bottom right corner; light and dark (11.12.2026).
+    func test6Performance() throws {
+        performance("light")
+    }
+
+    func test7PerformanceDark() throws {
+        performance("dark")
+    }
+
+    private func performance(_ look: String) {
+        let app = launchDemo(look)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        expect(item(app, "connection"), in: app, "ipad-50-perf-\(look)", timeout: 30)
+        item(app, "connection").tap()
+        waitForPicture(app, "ipad-50-perf-\(look)")
+        choose(app, "perfSize", "Groß (mit Graph)")
+        let overlay = item(app, "perfOverlay")
+        expect(overlay, in: app, "ipad-50-perf-\(look)", timeout: 5)
+        sleep(6)
+        XCTAssertTrue(overlay.label.contains("fps"), "the numbers: \(overlay.label)")
+        shot(app, "ipad-50-perf-large-\(look)")
+        choose(app, "perfSize", "Mittel")
+        choose(app, "perfCorner", "Unten rechts")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(3)
+        shot(app, "ipad-51-perf-medium-upright-\(look)")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        choose(app, "perfCorner", "Oben links")
+        choose(app, "perfSize", "Aus")
+        item(app, "disconnect").tap()
+    }
+
+    private func choose(_ app: XCUIApplication, _ picker: String, _ option: String) {
+        item(app, "display").tap()
+        let menu = item(app, picker)
+        expect(menu, in: app, "menu-" + picker, timeout: 5)
+        menu.tap()
+        let choice = app.buttons[option].firstMatch
+        expect(choice, in: app, "menu-" + option, timeout: 5)
+        choice.tap()
+        sleep(1)
+        // the panel closes with a tap beside it
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+        sleep(1)
+    }
+
     /// Waits until the session is live and shows a picture (the DEBUG probe of its screen: frames > 0, more than 5 % not one colour).
     private func waitForPicture(_ app: XCUIApplication, _ name: String, timeout: TimeInterval = 30) {
         let screen = item(app, "sessionScreen")

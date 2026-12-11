@@ -6,6 +6,11 @@ enum Preferences {
     /// the whole screen. The resolution "auto" (This screen) follows the area used. The phone's full screen (also an iPad's narrow window); the
     /// iPad's split view leaves it alone (its detail reaches the bottom edge already).
     static let safeArea = "screen.safeArea"
+    /// The numbers in the picture (Matgate's page: matgate.screen.perf/perfSize; ThixGate: PerformanceOverlay/PerformanceSize): "off" (the
+    /// default), "small" (one line), "medium" (two lines), "large" (two lines and the last minute as a graph).
+    static let perfSize = "screen.perf"
+    /// Their corner: "top-left" (the default), "top-right", "bottom-left", "bottom-right".
+    static let perfCorner = "screen.perfCorner"
     /// "auto" (touchpad on a phone, direct on an iPad: the shorter side under 640 points), "touchpad" or "direct".
     static let pointerMode = "touch.pointerMode"
     /// How a right click is made by touch: "both" (two fingers and holding), "two" (two fingers), "long" (holding).

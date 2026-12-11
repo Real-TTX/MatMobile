@@ -599,13 +599,26 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   invented connection as `DemoBackend`; `MATGATE_LIVE_VNC` (+ `_PASSWORD`) and `MATGATE_LIVE_RDP_TLS` (+ `_USER`, `_PASSWORD`) add "Live VNC"/"Live
   RDP" to the demo library (`DebugHooks.liveConnections`).
 - **Safe area** (11.12.2026, user: "dass man die SAFE SPACES … nicht mitverwendet! Option!"): `Preferences.safeArea` (`screen.safeArea`, default
-  on) – Einstellungen › Bildschirm "Sicheren Bereich einhalten" and the same toggle in the display menu of the phone's session: on, the picture keeps
+  on) – Einstellungen › Bildschirm "Sicheren Bereich einhalten" and the same switch ("Sicherer Bereich") in the display panel of the phone's session: on, the picture keeps
   clear of the Dynamic Island, the rounded corners and the home indicator (until then the phone drew under them); off, the whole screen. The phone's
   full screen only (also an iPad's narrow window): the iPad's split view already reaches the bottom edge, and `ignoresSafeArea(.container, edges:
   .bottom)` there made the picture 20 points SHORTER. The keyboard never shrinks the picture by its height (`ignoresSafeArea(.keyboard)`; on the
   iPad it resized an "auto" desktop each time – the split view still takes the home indicator's 20 points then). "auto" follows the area used (the
   view's bounds → `viewSizeChanged`; the DEBUG probe has `view=WxH`). Tests `test12SafeArea` (iPhone 13 mini – the smallest width – and 18 Pro:
   the desktop grows when it is off, upright and across; the key bar one line high on both pages) and the iPad's `test5SafeArea`.
+- **Numbers in the picture** (11.12.2026, user: "Können wir auch den Graph anzeigen den Desktop und Web hat?"; Matgate `AgentScreenPage.cs`
+  `#perf`, ThixGate `SessionView.Status.cs`): `Preferences.perfSize` (`screen.perf`: off – the default –, small = one line, medium = two lines, large =
+  two lines and the last minute as a graph) and `perfCorner` (`screen.perfCorner`), in Einstellungen › Bildschirm and the display panel.
+  `SessionMeter` (one per `SessionModel`, a sample a second by the view that owns the session, 60 kept): the pictures with something new this device
+  drew (`RenderView.pictures` → `meter.pictures`, every protocol) and what the backend reports – only Matgate's `screen.stats` (fps sent, rtt to
+  Matgate + `hostRtt` on to the remote desktop as "12 + 30 ms", kbps, encoder, agentMs, fpsLimit; `SessionStats` carries them, stale after 5 s).
+  Direct RDP/VNC: no data rate, no latency – left out, never guessed (the engines count no bytes yet: a counter in `NetworkStream` is the follow-up).
+  `PerformanceOverlay` (Matgate's colours, monospaced, `allowsHitTesting(false)`, a SwiftUI layer: the remote picture is not drawn again) +
+  `PerformanceGraph` (Canvas: fps line against the limit, latency on its own scale, data rate as a faint area); on the phone inside the safe area and
+  below the toolbar while it shows, on the iPad over the picture. The status line shows chips while live (fps, the latency green < 60 / amber < 150 /
+  red, the data rate); its dot takes the latency's colour. The display is a panel (`DisplayOptions` in a popover, as `DisplayPanel` of `dev`): the
+  toolbar stays while it is open (it hid and closed the `Menu` under the finger). Tests `test13Performance`/`test14PerformanceDark` (39…39c),
+  the iPad's `test6Performance`/`test7PerformanceDark` (ipad-50, ipad-51).
 - DEBUG hooks (`App/DebugHooks.swift`): `MATGATE_RESET=1` (a first start; everything in a throwaway folder and memory), `MATGATE_DEMO=1` (an invented
   library – Büro, Zuhause/Werkstatt, RDP, VNC, an SSH one – and the invented Matgate "Matgate Büro" with its library, never refreshed; seeded anew each
   start), `MATGATE_SERVER` + `MATGATE_TOKEN` (the test Matgate as account `DebugHooks.testAccountID`, kept only with `MATGATE_KEEP=1`),

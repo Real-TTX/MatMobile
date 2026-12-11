@@ -336,7 +336,9 @@ public final class MatgateScreenBackend: ScreenBackend, @unchecked Sendable {
         case "screen.status":
             emit(.status(data.text("state") ?? "", message: data.text("message")))
         case "screen.stats":
-            emit(.stats(SessionStats(fps: data["fps"]?.number ?? 0, kbps: data["kbps"]?.number ?? 0, rttMs: data["rtt"]?.number)))
+            emit(.stats(SessionStats(fps: data["fps"]?.number ?? 0, kbps: data["kbps"]?.number ?? 0, rttMs: data["rtt"]?.number,
+                                     hostRttMs: data["hostRtt"]?.number, agentMs: data["agentMs"]?.number, encoder: data.text("encoder"),
+                                     fpsLimit: data["fpsLimit"]?.number)))
         case "screen.clip":
             if data.text("kind") == "text" {
                 emit(.clipboardText(String(decoding: message.payload, as: UTF8.self)))

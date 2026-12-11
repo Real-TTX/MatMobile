@@ -259,7 +259,7 @@ final class ScreenshotTests: XCTestCase {
 
     /// The safe area (11.12.2026) and the key bar on one line: the invented desktop inside the safe area (the default) – the size of "fit to
     /// window" leaves the Dynamic Island and the home indicator out –, the key bar scrolled to its end and its second page (every key one line
-    /// high), then "Sicheren Bereich einhalten" off in the display menu: the picture and the desktop reach the edges; upright and across.
+    /// high), then "Sicherer Bereich" off in the display panel: the picture and the desktop reach the edges; upright and across.
     func test12SafeArea() throws {
         let app = launch(demo: true, appearance: "light")
         let anna = app.staticTexts["Arbeitsplatz Anna"].firstMatch
@@ -325,6 +325,67 @@ final class ScreenshotTests: XCTestCase {
         if disconnect.waitForExistence(timeout: 3) && disconnect.isHittable { disconnect.tap() }
     }
 
+    /// The numbers in the picture (11.12.2026, as Matgate's page and ThixGate): chosen in the display menu – large with the graph of the last
+    /// minute in the top left corner, then small in the bottom right –, the chips of the status line; light and dark. The invented desktop has no
+    /// latency or data rate: only the pictures shown a second (and the frames it sends).
+    func test13Performance() throws {
+        performance(appearance: "light", suffix: "")
+    }
+
+    func test14PerformanceDark() throws {
+        performance(appearance: "dark", suffix: "-dark")
+    }
+
+    private func performance(appearance: String, suffix: String) {
+        let app = launch(demo: true, appearance: appearance)
+        let anna = app.staticTexts["Arbeitsplatz Anna"].firstMatch
+        expect(anna, in: app, "39-perf\(suffix)")
+        anna.tap()
+        waitForPicture(app, "39-perf\(suffix)")
+        choose(app, "perfSize", "Groß (mit Graph)")
+        let overlay = item(app, "perfOverlay")
+        expect(overlay, in: app, "39-perf\(suffix)", timeout: 5)
+        sleep(6)
+        XCTAssertTrue(overlay.label.contains("fps"), "the numbers: \(overlay.label)")
+        controls(app)
+        XCTAssertTrue(item(app, "sessionStatus").label.contains("fps"), "the chips: \(item(app, "sessionStatus").label)")
+        sleep(1)
+        shot(app, "39-perf-large\(suffix)")
+        choose(app, "perfSize", "Klein")
+        choose(app, "perfCorner", "Unten rechts")
+        sleep(2)
+        shot(app, "39b-perf-small\(suffix)")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        choose(app, "perfSize", "Mittel")
+        sleep(3)
+        shot(app, "39c-perf-medium-across\(suffix)")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+        choose(app, "perfCorner", "Oben links")
+        choose(app, "perfSize", "Aus")
+        XCTAssertTrue(overlay.waitForNonExistence(timeout: 3), "off: no numbers")
+    }
+
+    /// An option of a picker in the display menu.
+    private func choose(_ app: XCUIApplication, _ picker: String, _ option: String) {
+        let menu = item(app, picker)
+        // the bar may just be hiding (after turning): once more when the panel did not come
+        for _ in 0..<3 where !menu.exists {
+            controls(app)
+            item(app, "display").tap()
+            _ = menu.waitForExistence(timeout: 3)
+        }
+        expect(menu, in: app, "menu-" + picker, timeout: 2)
+        menu.tap()
+        let choice = app.buttons[option].firstMatch
+        expect(choice, in: app, "menu-" + option, timeout: 5)
+        choice.tap()
+        sleep(1)
+        // the panel closes with a tap beside it
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
+        sleep(1)
+    }
+
     private func size(_ values: [String: String]) -> (width: Int, height: Int) {
         let parts = (values["size"] ?? "").split(separator: "x").compactMap { Int($0) }
         return parts.count == 2 ? (parts[0], parts[1]) : (0, 0)
@@ -339,18 +400,17 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    /// "Sicheren Bereich einhalten" in the display menu.
+    /// "Sicherer Bereich" in the display panel.
     private func safeArea(_ app: XCUIApplication, on: Bool) {
         controls(app)
         item(app, "display").tap()
-        let toggle = app.buttons["Sicheren Bereich einhalten"].firstMatch
+        let toggle = app.switches["safeAreaToggle"].firstMatch
         expect(toggle, in: app, "safe-area-toggle", timeout: 5)
-        let isOn = (toggle.value as? String) == "1" || toggle.isSelected
-        if isOn != on {
-            toggle.tap()
-        } else {
-            app.tap()
+        if ((toggle.value as? String) == "1") != on {
+            toggle.switches.firstMatch.exists ? toggle.switches.firstMatch.tap() : toggle.tap()
         }
+        sleep(1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.97)).tap()
     }
 
     /// The throwaway TigerVNC as an own connection (`MATGATE_LIVE_VNC=10.10.238.204:14853`, `MATGATE_LIVE_VNC_PASSWORD`): a picture comes.

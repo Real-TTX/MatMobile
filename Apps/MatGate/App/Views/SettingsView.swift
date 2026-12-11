@@ -6,6 +6,8 @@ struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var signIn = false
     @AppStorage(Preferences.safeArea) private var safeArea = true
+    @AppStorage(Preferences.perfSize) private var perfSize = PerfSize.off.rawValue
+    @AppStorage(Preferences.perfCorner) private var perfCorner = PerfCorner.topLeft.rawValue
     @AppStorage(Preferences.pointerMode) private var pointerMode = "auto"
     @AppStorage(Preferences.rightClick) private var rightClick = "both"
     @AppStorage(Preferences.holdRing) private var holdRing = true
@@ -54,10 +56,26 @@ struct SettingsView: View {
             Section {
                 Toggle("Keep to the safe area", isOn: $safeArea)
                     .accessibilityIdentifier("safeArea")
+                Picker("Numbers in the picture", selection: $perfSize) {
+                    ForEach(PerfSize.allCases, id: \.self) { size in
+                        Text(size.title).tag(size.rawValue)
+                    }
+                }
+                .accessibilityIdentifier("perfSize")
+                if perfSize != PerfSize.off.rawValue {
+                    Picker("Corner", selection: $perfCorner) {
+                        ForEach(PerfCorner.allCases, id: \.self) { corner in
+                            Text(corner.title).tag(corner.rawValue)
+                        }
+                    }
+                    .accessibilityIdentifier("perfCorner")
+                }
             } header: {
                 Text("Screen")
             } footer: {
                 Text("On: the remote picture stays clear of the Dynamic Island, the rounded corners and the home indicator. Off: it fills the whole screen. With the resolution “This screen” the remote computer gets the size of the area used. Also in the display menu of a session.")
+                    + Text(verbatim: "\n\n")
+                    + Text("Numbers in the picture: the pictures shown a second on this device; a session on Matgate adds the frames sent, the latency and the data rate. Large shows the last minute as a graph.")
             }
 
             Section {
