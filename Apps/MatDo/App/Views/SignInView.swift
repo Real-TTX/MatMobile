@@ -114,7 +114,7 @@ struct SignInView: View {
                     codeSection(code)
                 } else {
                     Section {
-                        TextField(isCloud ? "matcloud.net" : "do.example.com", text: $address)
+                        TextField(isCloud ? "matcloud.info" : "do.example.com", text: $address)
                             .textContentType(.URL)
                             .keyboardType(.URL)
                             .textInputAutocapitalization(.never)

@@ -38,7 +38,7 @@ struct Connection: Codable, Identifiable, Hashable, Sendable {
     var kind: Kind
     /// What the person calls it ("Mein iPhone", "Firma").
     var name: String
-    /// The MatDo (`https://do.example.com`) – or the cloud a list on this iPhone syncs with (`https://matcloud.net`); empty: not synced.
+    /// The MatDo (`https://do.example.com`) – or the cloud a list on this iPhone syncs with (`https://matcloud.info`); empty: not synced.
     var server: String
     /// Who allowed the device (the account's name as the server said it).
     var accountName: String?
@@ -127,7 +127,7 @@ struct Connection: Codable, Identifiable, Hashable, Sendable {
     /// The client MatDo shows under *Verbundene Apps*.
     static let matdoClient = "matdo-ios"
     /// The cloud a list syncs with unless the person types another one.
-    static let defaultCloud = "https://matcloud.net"
+    static let defaultCloud = "https://matcloud.info"
 }
 
 /// The connections, in the app group's defaults; the tokens in the keychain (`token.<id>`).
