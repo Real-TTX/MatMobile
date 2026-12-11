@@ -401,6 +401,22 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   number with "Nächste freie"; confirming picks the storage location), `InboxView` (Wartet | Ignoriert; swipe right = confirm into the location it is
   meant for, left = ignore / delete – a red button without the destructive role, the question first), `ScanView`, `SettingsView` (MatKit's
   `MatAppHeader` at the very top: logo, "MatPaper", the version – never a server or its address), `ConnectionView`, `WelcomeView`.
+- **iPad** (`App/Views/PaperSplitView.swift`): wide, `MainView` shows `PaperSplitView` – for Dokumente and Eingang a three-column `NavigationSplitView`
+  (`PaperSidebar` | `DocumentsView(selection:)` / `InboxView(selection:reviewAll:)` – `List(selection:)`, rows tagged by id, no stack of their own
+  | the detail in a `NavigationStack`: `DocumentLoader`, the review `InboxReviewView(onShow:)` of a waiting document – made anew only when another one
+  is chosen in the list (`reviewStart`; the one it shows marks the list, `reviewShown`) – or `DocumentView` of an ignored one), for Scannen, Aufgaben,
+  Einstellungen a two-column one. The columns are set, not iPadOS's `.automatic` (it showed only the empty detail across): `.all` from 1100 points,
+  else `.doubleColumn`; "Einzeln durchgehen" = `.detailOnly` (the review has the width; the sidebar button brings the rest back). A sidebar row's
+  `.badge` goes BEFORE its `.tag` (after it the row could not be chosen – Eingang never opened). `closeDocument` (environment) clears the choice where
+  a pushed page would `dismiss` (a delete, "Show the inbox"). `DocumentView` measures its width: wide and ≥ 760 points (the review alone, held across)
+  = `LargeDocumentPreview` – the file itself (`FileCache`; a PDF in `PDFFileView` = PDFKit, a picture, else the thumbnail; ↗ opens QuickLook,
+  `openFile`) – beside the facts (≤ 440 points); narrower but wide the first page up to 640 points. A library on a NAS: `LibrarySplitView` (the sidebar
+  beside its pages, two columns). The **scanner** follows the device: `ScanCamera` keeps an `AVCaptureDevice.RotationCoordinator` (KVO of
+  `videoRotationAngleForHorizonLevelCapture`) → `rotationAngle` for the preview (`CameraPreview(angle:)`) and the photo connection, and
+  `frameOrientation` for Vision and the fingerprint (`orientation(of:)`: 90 → `.right` as before, 0 → `.up`, 180 → `.down`, 270 → `.left`; the
+  frame size swapped only turned); the outline found is dropped when it turns. The simulated camera draws its desk upright (held across it is cut).
+  Forms, the scan page, tasks, the name browsers `.matReadableWidth()`. Tour `IPadScreenshotTests` (`MATPAPER_NARROW=1`, `test4Sidebar` every
+  page from every kind of page; it decides nothing in the inbox).
 - **Searching by names** (`App/Views/NameSearch.swift`, user 10.12.2026 "Wo kann man nach Tags gut suchen?"; MatPaper and a NAS library alike):
   `NameSuggestions` – the tags, correspondents, types and projects whose name contains what is typed, as chips ABOVE the results (iOS's
   `searchSuggestions` would hide the results of the text): a tap makes it a filter and empties the field; `BrowseBar` above the list while nothing is
