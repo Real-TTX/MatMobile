@@ -201,6 +201,22 @@ final class RobustnessTests: XCTestCase {
         XCTAssertNil(test.decoder.decode(count: count, orders: bytes, framebuffer: framebuffer.pixels, width: -5, height: 16, palette: test.palette))
     }
 
+    // (Swift only.) A framebuffer that is not 4-byte aligned cannot be seen as UInt32 pixels: the orders are read, nothing is
+    // drawn - never a trap.
+    func testAnUnalignedFramebufferIsNotDrawnOn() {
+        let test = TestDecoder(16)
+        var memory = [UInt8](repeating: 0, count: 64 * 48 * 4 + 1)
+        let (bytes, count) = RobustnessTests.stream()
+        let drawn = memory.withUnsafeMutableBytes { buffer in
+            test.decoder.decode(count: count, orders: bytes, framebuffer: UnsafeMutableRawBufferPointer(rebasing: buffer[1...]), width: 64, height: 48,
+                                palette: test.palette)
+        }
+
+        XCTAssertNil(drawn)
+        XCTAssertNotNil(test.decoder.bitmaps.get(1, BitmapCache.waitingListIndex))
+        XCTAssertTrue(memory.allSatisfy { $0 == 0 })
+    }
+
     /// Cache Bitmap (revision 2), uncompressed, 32 bits.
     private func cacheBitmap(_ cacheId: Int, _ index: Int, _ width: Int, _ height: Int) -> [UInt8] {
         func unsigned2(_ value: Int) -> [UInt8] { value < 0x80 ? [UInt8(value)] : [UInt8(0x80 | value >> 8), UInt8(value & 0xFF)] }

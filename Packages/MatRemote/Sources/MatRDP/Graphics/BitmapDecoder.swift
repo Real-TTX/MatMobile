@@ -34,8 +34,8 @@ public enum BitmapDecoder {
             return false
         }
 
-        return framebuffer.withFramebufferPixels { pixels in
-            guard let target = BitmapTarget.create(pixels: pixels, byteCount: framebuffer.count, framebufferWidth: framebufferWidth,
+        return framebuffer.withFramebufferPixels { pixels, byteCount in
+            guard let target = BitmapTarget.create(pixels: pixels, byteCount: byteCount, framebufferWidth: framebufferWidth,
                                                    framebufferHeight: framebufferHeight, width: width, height: height,
                                                    destLeft: destLeft, destTop: destTop, destRight: destRight, destBottom: destBottom) else {
                 return false

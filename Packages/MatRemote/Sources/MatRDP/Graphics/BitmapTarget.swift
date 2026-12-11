@@ -98,14 +98,16 @@ struct BitmapTarget {
 }
 
 extension UnsafeMutableRawBufferPointer {
-    /// The bytes as BGRX pixels (nil when there are none) for the duration of `body`. The framebuffer is 4-byte aligned
-    /// (MatRemoteCore's Framebuffer is 64-byte aligned; an array of bytes or pixels is too).
+    /// The bytes as BGRX pixels for the duration of `body`, with the number of bytes behind them; (nil, 0) when there are
+    /// none. The framebuffer must be 4-byte aligned (MatRemoteCore's Framebuffer is 64-byte aligned; an array of bytes or
+    /// pixels is too). One that is not counts as a framebuffer without pixels - the bitmap decoder refuses it, the orders are
+    /// read but not drawn - rather than as a trap: the C#'s span cast reads unaligned memory, a UInt32 pointer may not.
     @inline(__always)
-    func withFramebufferPixels<R>(_ body: (UnsafeMutablePointer<UInt32>?) -> R) -> R {
-        guard let base = baseAddress, count >= 4 else {
-            return body(nil)
+    func withFramebufferPixels<R>(_ body: (UnsafeMutablePointer<UInt32>?, Int) -> R) -> R {
+        guard let base = baseAddress, count >= 4, Int(bitPattern: base) & (MemoryLayout<UInt32>.alignment - 1) == 0 else {
+            return body(nil, 0)
         }
 
-        return base.withMemoryRebound(to: UInt32.self, capacity: count / 4) { body($0) }
+        return base.withMemoryRebound(to: UInt32.self, capacity: count / 4) { body($0, count) }
     }
 }

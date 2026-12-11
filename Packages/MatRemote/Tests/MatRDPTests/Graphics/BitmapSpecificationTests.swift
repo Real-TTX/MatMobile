@@ -641,6 +641,21 @@ final class BitmapSpecificationTests: XCTestCase {
         XCTAssertTrue(framebuffer.allSatisfy { $0 == 0 })
     }
 
+    // (Swift only.) A framebuffer that is not 4-byte aligned cannot be seen as UInt32 pixels: it is refused like one that is
+    // too small, never a trap, and nothing is written.
+    func testAnUnalignedFramebufferIsRefused() {
+        var memory = [UInt8](repeating: 0, count: 4 * 4 * 4 + 1)
+        let good: [UInt8] = [0x64, 0x00, 0x00, 0xFF]
+        memory.withUnsafeMutableBytes { bytes in
+            let unaligned = UnsafeMutableRawBufferPointer(rebasing: bytes[1...])
+            XCTAssertFalse(BitmapDecoder.decode(good, bitsPerPixel: 24, compressed: true, hasCompressionHeader: false, width: 4, height: 1,
+                                                framebuffer: unaligned, framebufferWidth: 4, framebufferHeight: 4,
+                                                destLeft: 0, destTop: 0, destRight: 3, destBottom: 0))
+        }
+
+        XCTAssertTrue(memory.allSatisfy { $0 == 0 })
+    }
+
     // ---- helpers -------------------------------------------------------------------------------------------------------
 
     private func rle(_ bitsPerPixel: Int, _ width: Int, _ height: Int, _ data: [UInt8], palette: [UInt32]? = nil) -> (ok: Bool, pixels: [UInt32]) {

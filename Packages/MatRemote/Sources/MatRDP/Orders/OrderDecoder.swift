@@ -145,8 +145,8 @@ public final class OrderDecoder {
             }
         }
 
-        return framebuffer.withFramebufferPixels { pixels in
-            var canvas = Canvas(pixels: pixels, byteCount: framebuffer.count, width: width, height: height)
+        return framebuffer.withFramebufferPixels { pixels, byteCount in
+            var canvas = Canvas(pixels: pixels, byteCount: byteCount, width: width, height: height)
             var reader = OrderReader(orders)
             for _ in 0..<max(0, count) {
                 if reader.remaining == 0 {
