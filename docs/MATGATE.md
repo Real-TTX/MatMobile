@@ -330,7 +330,7 @@ Sticky modifiers drop after the next key or text. Layout: one scrolling row on i
   - External display: Stage Manager's extended display lets windows be dragged there for free. A dedicated `UIWindowSceneSessionRoleExternalDisplayNonInteractive` scene is deferred.
   - Views only attach to the manager, so moving a session between tab and window keeps it alive.
 - **Resolution** (per connection):
-  - "Gerät" (default): view points, even, clamped 640×400…4096×2304.
+  - "An Fenster anpassen" (`auto`, default) with a **scale** as Matgate's page (`matgate.screen.scale.<id>`; user 11.12.2026 "Skalierung … z.B. 50% … so wie eben auf Desktop / Web"): the desktop = the view's points ÷ scale (25–300 %; 100 = one pixel per point, 50 = twice as large, shown smaller), even, clamped 320×200…4096×2304 (Matgate's `WantedSize`). Default 50 % on a phone, 100 % on a tablet (shorter side ≥ 640 pt); kept per connection on the device (`screen.scale.<SessionID>`). Changed live in the display panel (`DisplayPanel`: steps 50–200, slider 25–300 – a resize where the engine can, else a new connection). The panel is a popover, not a menu: the bar does not hide while it is open (hiding it closed a menu under the finger).
   - "Gerät (Retina)": pixels, capped, RDP `DesktopScaleFactor` = scale×100 (100–300), `DeviceScaleFactor` 180.
   - Presets, and "Nativ".
   - On rotation or window resize, debounce 400 ms, then RDP disp, VNC SetDesktopSize or `screen.config`. Letterbox if the server cannot resize.

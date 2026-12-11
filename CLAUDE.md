@@ -514,6 +514,7 @@ an add-on. The concept, the engines and the build steps: `docs/MATGATE.md`. Bund
 `ITSAppUsesNonExemptEncryption` NO (TLS is the system's). Accent: `MatTheme.gate` #0a7d57 (Matgate's MatUi accent, `MatgatePlatform.Accent`) only as a
 FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for text, symbols and the tint; AccentColor the same, `LaunchBackground` #0a7d57.
 
+- **Scale** (11.12.2026, as Matgate's page): "An Fenster anpassen" (`auto`) takes `SessionModel.scale` (25–300 %, default 50 % phone / 100 % tablet, `screen.scale.<SessionID>` in the defaults): `fit` = view ÷ scale, `fitSize` clamps 320×200…4096×2304. The toolbar's display button opens `DisplayPanel` (a popover: quality, resolution, scale steps + slider, Ganzes Bild); the bar stays while it is open. Tests: `SessionModelTests.testTheScaleOfFitToWindow…`, tour `test4DemoSession` (33, 33b).
 - **Engines** (`Packages/MatRemote`, iOS 17 / macOS 14, no UIKit, no MatKit; tested with `swift test` on the Mac, not in a simulator). PORTS of
   Matgate's `Mat.Remote` (and of ThixGate where noted) with their names, comments and unit tests as vectors – **change both** (Matgate and here; the
   table of origins and deviations is `docs/MATGATE.md` › 14):

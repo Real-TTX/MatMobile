@@ -91,7 +91,8 @@
 "Low (slow networks)" = "Niedrig (langsame Netze)";
 "Fast (16 bits)" = "Schnell (16 Bit)";
 "Resolution" = "Auflösung";
-"This screen" = "Dieser Bildschirm";
+"Fit to window" = "An Fenster anpassen";
+"Scale" = "Maßstab";
 "The computer's" = "Die des Rechners";
 "Keyboard layout" = "Tastaturlayout";
 "Do not check the certificate" = "Zertifikat nicht prüfen";
@@ -250,3 +251,4 @@
 "Trust" = "Vertrauen";
 "Only this time" = "Nur diesmal";
 "Warning" = "Warnung";
+"100 % = one pixel of the computer per point of this screen; 50 % = a desktop twice as large, shown smaller." = "100 % = ein Pixel des Rechners je Punkt dieses Bildschirms; 50 % = ein doppelt so großer Desktop, verkleinert gezeigt.";

@@ -209,7 +209,7 @@ struct ConnectionForm: View {
 
     private func resolutionName(_ resolution: String) -> Text {
         switch resolution {
-        case "auto": return Text("This screen")
+        case "auto": return Text("Fit to window")
         case "native": return Text("The computer's")
         default: return Text(verbatim: resolution.replacingOccurrences(of: "x", with: " × "))
         }

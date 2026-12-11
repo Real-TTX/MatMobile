@@ -232,12 +232,28 @@ final class ScreenshotTests: XCTestCase {
         item(app, "key.hideKeyboard").tap()
         XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "the keyboard went")
 
-        // the display menu: quality, resolution, the whole picture
+        // the display panel: quality, resolution (fit to window) with its scale, the whole picture
+        let scaleBefore = probe(screen)["size"]?.split(separator: "x").compactMap { Int($0) } ?? []
         controls(app)
         item(app, "display").tap()
+        let step100 = app.buttons["scale-100"].firstMatch
+        XCTAssertTrue(step100.waitForExistence(timeout: 5), "the panel with the scale")
         sleep(1)
         shot(app, "33-display\(suffix)")
-        app.buttons["Ganzes Bild"].firstMatch.tap()
+        // the scale (Matgate: 50 % on a phone): 100 % halves the desktop; the panel stays open meanwhile
+        step100.tap()
+        sleep(6)
+        XCTAssertTrue(step100.exists, "the panel (and the bar) stays while it is open")
+        shot(app, "33b-scale\(suffix)")
+        let scaleAfter = probe(screen)["size"]?.split(separator: "x").compactMap { Int($0) } ?? []
+        if scaleBefore.count == 2, scaleAfter.count == 2 {
+            XCTAssertLessThan(scaleAfter[1], scaleBefore[1], "100 % is a smaller desktop than 50 %: \(scaleBefore) → \(scaleAfter)")
+        }
+        // back to 50 % (the scale is kept per connection: the next run starts there again), then the whole picture closes the panel
+        app.buttons["scale-50"].firstMatch.tap()
+        sleep(2)
+        app.buttons["wholePicture"].firstMatch.tap()
+        XCTAssertTrue(step100.waitForNonExistence(timeout: 5))
 
         // held across: the desktop follows the view
         XCUIDevice.shared.orientation = .landscapeLeft
