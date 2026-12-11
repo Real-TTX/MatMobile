@@ -89,7 +89,7 @@ struct ConnectionForm: View {
                     Text("Without a saved password MatGate asks for it when it connects. A saved one stays on this device.")
                 }
 
-                Section("Folder") {
+                Section {
                     Picker("Folder", selection: $draft.folderId) {
                         Text("No folder").tag(UUID?.none)
                         ForEach(folderChoices, id: \.id) { choice in

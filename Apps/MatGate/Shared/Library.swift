@@ -131,7 +131,8 @@ enum RemoteProtocol: Hashable, Sendable, Codable {
     var symbol: String {
         switch self {
         case .rdp: return "desktopcomputer"
-        case .vnc: return "display"
+        // Matgate's icons: a remote desktop a screen, VNC a television
+        case .vnc: return "tv"
         case .other(let name):
             switch name {
             case "Ssh": return "terminal"

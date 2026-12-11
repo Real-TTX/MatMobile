@@ -164,6 +164,10 @@ final class AppModel {
 
     /// Reads the library of one Matgate (304 keeps the copy; 401 signs the account out here).
     func refresh(_ id: UUID) async {
+        #if DEBUG
+        // the invented Matgate of the screenshots has no server to ask
+        if id == DebugHooks.demoAccountID { return }
+        #endif
         guard !refreshing.contains(id) else { return }
         refreshing.insert(id)
         defer { refreshing.remove(id) }
