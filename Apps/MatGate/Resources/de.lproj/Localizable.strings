@@ -150,6 +150,10 @@
 "Two fingers" = "Zwei Finger";
 "Holding" = "Halten";
 "Show a ring while holding" = "Beim Halten einen Ring zeigen";
+"Holding takes" = "Halten dauert";
+"Short (0.4 s)" = "Kurz (0,4 s)";
+"Normal (0.55 s)" = "Normal (0,55 s)";
+"Long (0.85 s)" = "Lang (0,85 s)";
 "Automatic: a trackpad on a phone, tapping directly on a tablet. Each connection can choose its own in the session." = "Automatisch: auf einem Telefon ein Trackpad, auf einem Tablet direktes Tippen. Jede Verbindung kann in der Sitzung ihr eigenes wählen.";
 "Keyboard" = "Tastatur";
 "Command key" = "Befehlstaste";

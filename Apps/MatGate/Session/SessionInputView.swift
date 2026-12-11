@@ -123,7 +123,9 @@ final class SessionInputView: UIView, UIKeyInput, UIGestureRecognizerDelegate, U
     static func touchSettings(_ model: SessionModel) -> TouchSettings {
         let defaults = UserDefaults.standard
         let style = RightClickStyle(rawValue: defaults.string(forKey: Preferences.rightClick) ?? "both") ?? .both
-        return TouchSettings(mode: model.pointerMode, rightClick: style, fastResponse: model.quality == .fast)
+        // 0 (never set) = the default; TouchSettings clamps the rest to 300–1500
+        let holdMs = Double(defaults.integer(forKey: Preferences.holdMs))
+        return TouchSettings(mode: model.pointerMode, rightClick: style, holdMs: holdMs, fastResponse: model.quality == .fast)
     }
 
     private var showsHoldRing: Bool {

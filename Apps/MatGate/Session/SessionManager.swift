@@ -139,8 +139,10 @@ final class SessionManager {
         guard monitor == nil else { return }
         let monitor = NWPathMonitor()
         monitor.pathUpdateHandler = { [weak self] path in
+            // the interface the traffic takes (the first one is the preferred): mobile data coming and going beside the Wi-Fi changes the list,
+            // not the way a session goes – that is no reason to break every session
             let signature = path.status == .satisfied
-                ? "up " + path.availableInterfaces.map { "\($0.type)-\($0.name)" }.joined(separator: ",")
+                ? "up " + (path.availableInterfaces.first.map { "\($0.type)-\($0.name)" } ?? "")
                 : "down"
             let expensive = path.isExpensive
             DispatchQueue.main.async {

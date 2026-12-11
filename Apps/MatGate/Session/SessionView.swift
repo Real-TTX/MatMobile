@@ -33,6 +33,7 @@ struct SessionScreen: View {
     @Environment(\.supportsMultipleWindows) private var multipleWindows
     @State private var token = UUID()
     @State private var hideTask: Task<Void, Never>?
+    @State private var visible = false
 
     /// The phone's full screen.
     private var phone: Bool { onLibrary != nil }
@@ -46,12 +47,18 @@ struct SessionScreen: View {
             }
         }
         .onAppear {
+            visible = true
             model.claim(token)
             scheduleHide()
         }
         .onDisappear {
+            visible = false
             model.release(token)
             hideTask?.cancel()
+        }
+        .onChange(of: model.owner) { _, owner in
+            // the window that showed it closed: the tab still on screen shows the picture again (it would stay black)
+            if owner == nil && visible { model.claim(token) }
         }
         .onChange(of: model.phase) { _, _ in scheduleHide() }
         .onChange(of: model.controlsShown) { _, shown in
@@ -172,10 +179,12 @@ struct SessionScreen: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
-            .background(.bar)
+            .background(Color(uiColor: .secondarySystemBackground))
             screen
         }
-        .background(Color.black)
+        // black only behind the picture: painted into the safe areas it lay under the navigation bar and the floating sidebar of iPadOS 26, whose
+        // glass then turned the whole window grey in the light appearance
+        .background(Color.black, ignoresSafeAreaEdges: [])
     }
 
     private var tabStrip: some View {
@@ -222,7 +231,7 @@ struct SessionScreen: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
         }
-        .background(.bar)
+        .background(Color(uiColor: .secondarySystemBackground))
         .accessibilityIdentifier("sessionTabs")
     }
 

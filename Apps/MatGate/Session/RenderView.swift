@@ -109,7 +109,11 @@ final class RenderView: UIView {
             if !metal.upload(framebuffer, rects: dirty) {
                 needsFull = true
             }
-            metal.draw(picture: transform.picture, in: bounds.size, nearest: transform.zoom >= 2)
+            if !metal.draw(picture: transform.picture, in: bounds.size, nearest: transform.zoom >= 2) {
+                // no drawable this frame (the layer had none free, no size yet): the next frame draws again, the upload stays done
+                needsDraw = true
+                return
+            }
         } else {
             if !dirty.isEmpty, let image = Self.image(of: framebuffer) {
                 pictureLayer.contents = image
@@ -231,14 +235,16 @@ final class MetalRenderer {
         }
     }
 
-    func draw(picture: ViewRect, in size: CGSize, nearest useNearest: Bool) {
-        guard size.width > 0, size.height > 0, let drawable = layer.nextDrawable(), let buffer = queue.makeCommandBuffer() else { return }
+    /// Draws the quad; false when there was nothing to draw into.
+    @discardableResult
+    func draw(picture: ViewRect, in size: CGSize, nearest useNearest: Bool) -> Bool {
+        guard size.width > 0, size.height > 0, let drawable = layer.nextDrawable(), let buffer = queue.makeCommandBuffer() else { return false }
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = drawable.texture
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
         pass.colorAttachments[0].storeAction = .store
-        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return false }
         if let texture {
             // the picture's rectangle in points → clip space (y up)
             let w = Float(size.width), h = Float(size.height)
@@ -259,5 +265,6 @@ final class MetalRenderer {
         encoder.endEncoding()
         buffer.present(drawable)
         buffer.commit()
+        return true
     }
 }

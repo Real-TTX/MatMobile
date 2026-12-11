@@ -336,19 +336,22 @@ final class SessionModel: Identifiable, ScreenHost {
         phase = .connecting
         endReason = nil
         let request = try await makeRequest()
-        if closing || suspending { throw CancellationError() }
+        // a runner cancelled meanwhile (suspended, then back: `reconnect` started a new one) must not make a second backend
+        if closing || suspending || Task.isCancelled { throw CancellationError() }
         let backend = context.makeBackend(request)
         self.backend?.close()
         self.backend = backend
         backendGeneration += 1
         askedSize = nil
         do {
-            try await backend.connect(host: self)
+            // the backend gets a host of its own: it holds the model weakly (a backend keeps its host, the model its backend – no cycle) and
+            // drops what this backend still asks or says once a newer one replaced it or the session closed
+            try await backend.connect(host: SessionHost(model: self, generation: backendGeneration))
         } catch {
             backend.close()
             throw error
         }
-        if closing || suspending {
+        if closing || suspending || Task.isCancelled {
             backend.close()
             throw CancellationError()
         }
@@ -514,25 +517,33 @@ final class SessionModel: Identifiable, ScreenHost {
 
     // MARK: - ScreenHost
 
+    // The model as the host of its CURRENT backend (the tests call these); a backend itself is given a `SessionHost` bound to its generation.
+
     nonisolated func credentials(_ request: CredentialRequest) async -> Credentials? {
-        await askCredentials(request)
+        await askCredentials(request, generation: nil)
     }
 
     nonisolated func trust(_ certificate: CertificateInfo) async -> TrustDecision {
-        await decideTrust(certificate)
+        await decideTrust(certificate, generation: nil)
     }
 
     nonisolated func event(_ event: BackendEvent) {
         // in the order the backend said them
         DispatchQueue.main.async { [weak self] in
             MainActor.assumeIsolated {
-                self?.handle(event)
+                self?.handle(event, generation: nil)
             }
         }
     }
 
-    private func askCredentials(_ request: CredentialRequest) async -> Credentials? {
-        if closing || suspending { return nil }
+    /// Whether a backend of this generation (nil: the current one) may still ask or tell: not after the session closed, not once a reconnect
+    /// replaced it.
+    private func isCurrent(_ generation: Int?) -> Bool {
+        !closing && (generation == nil || generation == backendGeneration)
+    }
+
+    fileprivate func askCredentials(_ request: CredentialRequest, generation: Int?) async -> Credentials? {
+        if suspending || !isCurrent(generation) { return nil }
         // a reconnect: what was typed into the sheet this session, once (a refusal asks again)
         if !request.failed, let given {
             return given
@@ -570,8 +581,8 @@ final class SessionModel: Identifiable, ScreenHost {
         waiter.resume(returning: answer)
     }
 
-    private func decideTrust(_ certificate: CertificateInfo) async -> TrustDecision {
-        if closing || suspending { return .reject }
+    fileprivate func decideTrust(_ certificate: CertificateInfo, generation: Int?) async -> TrustDecision {
+        if suspending || !isCurrent(generation) { return .reject }
         let fingerprint = KnownHosts.normalized(certificate.sha256)
         let verdict = context.knownHosts.verdict(host: certificate.host, port: certificate.port, sha256: certificate.sha256)
         let kind: CertificatePrompt.Kind
@@ -615,7 +626,9 @@ final class SessionModel: Identifiable, ScreenHost {
         pending.resume(returning: answer)
     }
 
-    private func handle(_ event: BackendEvent) {
+    fileprivate func handle(_ event: BackendEvent, generation: Int?) {
+        // a backend replaced by a reconnect, or the one of a closed session: nothing of it reaches the views or the clipboard any more
+        guard isCurrent(generation) else { return }
         switch event {
         case .resized(let size):
             desktopSize = size
@@ -639,6 +652,41 @@ final class SessionModel: Identifiable, ScreenHost {
             stats = value
         case .audio, .log:
             break
+        }
+    }
+}
+
+/// The `ScreenHost` one backend is given: the model while that backend is its current one. A backend keeps its host for its whole life
+/// (`MatgateScreenBackend` strongly) and the model keeps its backend, so the model is held weakly here – a closed session is freed with its framebuffer.
+/// What an older backend (replaced by a reconnect) or the backend of a closed session still asks or says is dropped: no sheet, no clipboard, no size.
+final class SessionHost: ScreenHost, @unchecked Sendable {
+    // set once in init, then only read; a weak reference is safe to read from any thread
+    private weak var model: SessionModel?
+    let generation: Int
+
+    @MainActor
+    init(model: SessionModel, generation: Int) {
+        self.model = model
+        self.generation = generation
+    }
+
+    func credentials(_ request: CredentialRequest) async -> Credentials? {
+        guard let model else { return nil }
+        return await model.askCredentials(request, generation: generation)
+    }
+
+    func trust(_ certificate: CertificateInfo) async -> TrustDecision {
+        guard let model else { return .reject }
+        return await model.decideTrust(certificate, generation: generation)
+    }
+
+    func event(_ event: BackendEvent) {
+        let generation = generation
+        // in the order the backend said them
+        DispatchQueue.main.async { [weak model = self.model] in
+            MainActor.assumeIsolated {
+                model?.handle(event, generation: generation)
+            }
         }
     }
 }

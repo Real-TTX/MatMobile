@@ -28,6 +28,8 @@ final class SessionModelTests: XCTestCase {
         private(set) var closed = false
         private(set) var asked: Credentials?
         private(set) var decision: TrustDecision?
+        /// Kept strongly for the backend's life, as MatgateScreenBackend keeps its host.
+        private(set) var host: ScreenHost?
 
         init(request: BackendRequest, script: @escaping @Sendable (FakeBackend, ScreenHost) async throws -> Void) {
             self.request = request
@@ -35,6 +37,7 @@ final class SessionModelTests: XCTestCase {
         }
 
         func connect(host: ScreenHost) async throws {
+            lock.withLock { self.host = host }
             try await script(self, host)
             framebuffer.resize(PixelSize(width: 64, height: 48))
             host.event(.resized(PixelSize(width: 64, height: 48)))
@@ -521,6 +524,56 @@ final class SessionModelTests: XCTestCase {
         await eventually("resized once, after 400 ms") { s.made.backends[0].resized.count == 2 }
         XCTAssertEqual(s.made.backends[0].resized.last, PixelSize(width: 1000, height: 700))
         model.close()
+    }
+
+    // MARK: - a backend's host
+
+    func testWhatAReplacedBackendStillSaysIsDroppedAndItsQuestionsAreNotAsked() async {
+        let c = connection()
+        let s = setup(connections: [c])
+        let model = SessionModel(target: target(c), context: s.context)
+        model.viewSizeChanged(CGSize(width: 800, height: 600))
+        await eventually("live") { model.phase == .live }
+        let old = s.made.backends[0]
+        old.end(.network("reset"))
+        await eventually("reconnected") { s.made.backends.count == 2 && model.phase == .live }
+
+        // the old backend's reader still had something on its way
+        old.host?.event(.clipboardText("alt"))
+        old.host?.event(.resized(PixelSize(width: 9, height: 9)))
+        s.made.backends[1].host?.event(.clipboardText("neu"))
+        await eventually("the new one's text") { !s.made.copied.isEmpty }
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(s.made.copied.map { $0.0 }, ["neu"], "nothing of the replaced backend reaches the clipboard")
+        XCTAssertEqual(model.desktopSize, PixelSize(width: 64, height: 48))
+        let asked = await old.host?.credentials(CredentialRequest(need: [.password]))
+        XCTAssertNil(asked)
+        XCTAssertNil(model.credentialPrompt, "no sheet for a backend that is gone")
+        let trusted = await old.host?.trust(certificate(fingerprint))
+        XCTAssertEqual(trusted, .reject)
+        XCTAssertNil(model.certificatePrompt)
+
+        // closed: the current backend is silenced too
+        model.close()
+        s.made.backends[1].host?.event(.clipboardText("danach"))
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(s.made.copied.map { $0.0 }, ["neu"])
+    }
+
+    func testAClosedSessionIsFreedWithItsBackend() async {
+        let c = connection()
+        let s = setup(connections: [c])
+        weak var weakModel: SessionModel?
+        do {
+            let model = SessionModel(target: target(c), context: s.context)
+            weakModel = model
+            model.viewSizeChanged(CGSize(width: 800, height: 600))
+            await eventually("live") { model.phase == .live }
+            model.close()
+        }
+        // the backend (still kept by the test, as an engine keeps its host) must not keep the model: no cycle model → backend → model
+        XCTAssertNotNil(s.made.backends[0].host)
+        await eventually("freed") { weakModel == nil }
     }
 
     // MARK: - the manager
