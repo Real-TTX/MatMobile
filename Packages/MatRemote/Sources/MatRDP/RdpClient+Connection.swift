@@ -36,6 +36,20 @@ extension RdpClient {
         return (domain, user)
     }
 
+    /// The servers (`host:port`) that needed TLS 1.2, for as long as the app runs: a reconnect goes there with 1.2 at once.
+    static let tls12Servers = ServerSet()
+
+    final class ServerSet: @unchecked Sendable {
+        private let lock = NSLock()
+        private var servers = Set<String>()
+        func contains(_ server: String) -> Bool { lock.withLock { servers.contains(server) } }
+        func insert(_ server: String) { _ = lock.withLock { servers.insert(server) } }
+        func removeAll() { lock.withLock { servers.removeAll() } }
+    }
+
+    /// The TLS 1.3 handshake was refused for the server's certificate (`NetworkTransport.isTLS13KeyUsageRefusal`): try again with TLS 1.2.
+    struct TLS13Refused: Error {}
+
     func openTransport() async throws {
         // The certificate: any when it is to be ignored, else the check decides (MatGate: the person, trust on first use), else only one the
         // system trusts (the C#'s SslPolicyErrors.None).
@@ -47,7 +61,26 @@ extension RdpClient {
         } else {
             check = { $0.systemTrusted }
         }
-        let tls = TLSSettings(serverName: options.host, check: check)
+
+        // Windows' own RDP certificate is not fit for TLS 1.3 in the eyes of the system's TLS (no "digital signature" key usage): such a server
+        // is asked again over a new connection with TLS 1.2 – the certificate is checked there as always. Not in Matgate's C# (its TLS does not
+        // hold the key usage to the certificate): docs/MATGATE.md › 2 and 14.
+        let server = "\(options.host.lowercased()):\(options.port)"
+        if Self.tls12Servers.contains(server) {
+            try await openTransport(check, maximumTLS12: true)
+            return
+        }
+        do {
+            try await openTransport(check, maximumTLS12: false)
+        } catch is TLS13Refused {
+            trace("TLS 1.3 refused for the server's certificate (no digital signature key usage): TLS 1.2")
+            Self.tls12Servers.insert(server)
+            try await openTransport(check, maximumTLS12: true)
+        }
+    }
+
+    private func openTransport(_ check: @escaping CertificateCheck, maximumTLS12: Bool) async throws {
+        let tls = TLSSettings(serverName: options.host, maximumTLS12: maximumTLS12, check: check)
         let connector: RdpConnector = options.connector ?? { host, port, timeout, tls in
             try await NetworkTransport.connect(host: host, port: port, timeout: timeout, tls: tls)
         }
@@ -88,6 +121,8 @@ extension RdpClient {
             peer = try await stream.startTLS()
         } catch let error as ScreenError where error.kind == .certificate {
             throw RdpError("The RDP server's certificate is not trusted (\(error.message))", kind: .certificate)
+        } catch let error as ScreenError where !maximumTLS12 && NetworkTransport.isTLS13KeyUsageRefusal(error) {
+            throw TLS13Refused()
         } catch let error as ScreenError where error.kind == .network {
             throw RdpError("The secure connection to the RDP server failed (certificate or TLS settings): " + error.message, kind: .network)
         }

@@ -43,6 +43,17 @@ public enum NetworkTransport {
         return stream
     }
 
+    /// errSSLIllegalParam: the system's TLS ended the handshake with "illegal parameter".
+    public static let tlsIllegalParameter: Int32 = -9830
+
+    /// True for the failure of a TLS 1.3 handshake with a server whose certificate has no "digital signature" key usage – Windows' own
+    /// self-signed RDP certificate has only "key encipherment, data encipherment". In TLS 1.3 the server signs with that key; the system's TLS
+    /// (BoringSSL) holds the key usage to it and aborts with "illegal parameter" before the certificate is even shown to the check, where
+    /// OpenSSL (Matgate's .NET on Linux) and Schannel (mstsc) do not look. TLS 1.2 is not held to it: the RDP engine tries again with 1.2.
+    public static func isTLS13KeyUsageRefusal(_ error: Error) -> Bool {
+        (error as? ScreenError)?.tlsStatus == tlsIllegalParameter
+    }
+
     /// TLS 1.0 (0x0301) without the deprecation warning of its name: only when `minimumTLS12` is off.
     static let tlsVersion10 = tls_protocol_version_t(rawValue: 0x0301)!
 
@@ -57,6 +68,9 @@ public enum NetworkTransport {
             sec_protocol_options_set_tls_server_name(security, settings.serverName)
         }
         sec_protocol_options_set_min_tls_protocol_version(security, settings.minimumTLS12 ? .TLSv12 : tlsVersion10)
+        if settings.maximumTLS12 {
+            sec_protocol_options_set_max_tls_protocol_version(security, .TLSv12)
+        }
         // Every connection shows its certificate: a session resumed from an earlier connection may skip the verify block – no decision
         // asked and no public key for CredSSP.
         sec_protocol_options_set_tls_resumption_enabled(security, false)
@@ -186,6 +200,9 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
         if let link {
             if let problem = link.handshakeProblem { return problem }
             if link.wasRefused { return ScreenError(.certificate, "The server's certificate was refused.") }
+        }
+        if case .tls(let status) = error {
+            return ScreenError(.network, NetworkStream.describe(error), tlsStatus: status)
         }
         return ScreenError(.network, NetworkStream.describe(error))
     }

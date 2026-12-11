@@ -164,7 +164,10 @@ public struct ScreenError: Error, Sendable, Equatable, CustomStringConvertible {
     }
     public var kind: Kind
     public var message: String
-    public init(_ kind: Kind, _ message: String) { self.kind = kind; self.message = message }
+    /// The system's code when the TLS handshake failed (`NWError.tls`), else nil – RDP falls back to TLS 1.2 on one of them
+    /// (`NetworkTransport.isTLS13KeyUsageRefusal`).
+    public var tlsStatus: Int32?
+    public init(_ kind: Kind, _ message: String, tlsStatus: Int32? = nil) { self.kind = kind; self.message = message; self.tlsStatus = tlsStatus }
     public var description: String { message }
 }
 
