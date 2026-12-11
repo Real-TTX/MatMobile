@@ -303,6 +303,12 @@ final class DerWriter {
     private var buffer: [UInt8] = []
     private var open: [Int] = []
 
+    /// `capacity`: room for all that will be written, so the buffer never has to move. A move would leave a copy of what it held (a
+    /// password) in freed memory that `reset` cannot reach; .NET's AsnWriter wipes its old buffer when it grows.
+    init(capacity: Int = 0) {
+        buffer.reserveCapacity(capacity)
+    }
+
     /// PushSequence: what is written until `popSequence` is the contents of this constructed value.
     func pushSequence(_ tag: DerTag = .sequence) {
         writeTag(tag)
@@ -339,15 +345,16 @@ final class DerWriter {
         buffer.append(contentsOf: value)
     }
 
+    /// A copy of what was written (the buffer stays the writer's own, so `reset` wipes it in place instead of a copy of it).
     func encode() -> [UInt8] {
         precondition(open.isEmpty, "A sequence is still open.")
-        return buffer
+        return buffer.withUnsafeBufferPointer { Array($0) }
     }
 
-    /// Reset: wipes what was written (it may have held a password) and starts again.
+    /// Reset: wipes what was written (it may have held a password) and starts again in the same memory.
     func reset() {
         SecurityPrimitives.zeroMemory(&buffer)
-        buffer.removeAll()
+        buffer.removeAll(keepingCapacity: true)
         open.removeAll()
     }
 

@@ -33,6 +33,9 @@ struct NlaTestOptions {
     var serverReportsCredentials = false
 
     var client: CredSspClientOptions?
+
+    // Receives the server's public key and every message of the exchange, in order: "key", "client", "server".
+    var trace: ((String, [UInt8]) -> Void)?
 }
 
 /// The test's own errors: the C#'s InvalidOperationException, and IOException/EndOfStreamException.
@@ -103,10 +106,12 @@ enum NlaTestConnection {
         }
 
         let publicKey = try socket.startTLS(timeout: patience)
+        options.trace?("key", publicKey)
 
         let client = try CredSspClient(user: user, domain: domain, password: password, serverHost: host, serverPublicKey: publicKey, options: options.client)
         var message = try client.start()
         while true {
+            options.trace?("client", message)
             if options.damageCredentials && client.isComplete {
                 // Somewhere in the sealed TSCredentials, which are the end of the last message.
                 message[message.count - 8] ^= 0x01
@@ -125,6 +130,7 @@ enum NlaTestConnection {
                 throw client.connectionClosed(error)
             }
 
+            options.trace?("server", answer)
             guard let next = try client.next(answer) else {
                 throw NlaTestError.failed("The exchange stopped without its last message.")
             }

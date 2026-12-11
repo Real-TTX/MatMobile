@@ -215,6 +215,12 @@ final class NtlmClientTests: XCTestCase {
     func testTheUpperCaseIsTheSimpleOneOfDotNet() {
         XCTAssertEqual(SecurityPrimitives.upperInvariant("straße"), "STRAßE")
         XCTAssertEqual(SecurityPrimitives.upperInvariant("jürgen"), "JÜRGEN")
+        // Where the full mapping has several characters, the simple one is the titlecase letter or the character itself.
+        XCTAssertEqual(SecurityPrimitives.upperInvariant("\u{1F80}\u{1FB3}"), "\u{1F88}\u{1FBC}")
+        XCTAssertEqual(SecurityPrimitives.upperInvariant("\u{0149}\u{FB00}\u{0390}"), "\u{0149}\u{FB00}\u{0390}")
+        XCTAssertEqual(SecurityPrimitives.upperInvariant("\u{01C6}\u{01C5}"), "\u{01C4}\u{01C4}")
+        // .NET's invariant upper case keeps the dotless i (Windows' table), and maps the dotted one as usual.
+        XCTAssertEqual(SecurityPrimitives.upperInvariant("\u{0131}i"), "\u{0131}I")
     }
 
     // The hashes winpr-hash writes into the SAM file of nla-server/Dockerfile are MD4 over the UTF-16

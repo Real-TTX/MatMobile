@@ -114,11 +114,27 @@ enum SecurityPrimitives {
 
     /// String.ToUpperInvariant: the simple, one-to-one case mapping of each character, the way Windows folds a user name. Swift's
     /// `uppercased()` is the full mapping and would turn "ß" into "SS" - a different name, and so a different key.
+    ///
+    /// Swift only offers the full mapping per scalar (`uppercaseMapping`, UnicodeData plus the unconditional SpecialCasing). Where that
+    /// is one scalar it is the simple mapping too. Where it is several, the simple mapping is the titlecase one when that is a single
+    /// scalar (the Greek letters with ypogegrammeni: "ᾀ" → "ᾈ", not "ἈΙ") and the character itself otherwise ("ß", "ŉ", "ﬀ"). And .NET
+    /// leaves the dotless "ı" (U+0131) as it is, as Windows' invariant table does, where ICU's simple mapping would make it "I".
     static func upperInvariant(_ text: String) -> String {
         var scalars = String.UnicodeScalarView()
         for scalar in text.unicodeScalars {
+            if scalar.value == 0x0131 {
+                scalars.append(scalar)
+                continue
+            }
+
             let upper = scalar.properties.uppercaseMapping.unicodeScalars
             if upper.count == 1, let single = upper.first {
+                scalars.append(single)
+                continue
+            }
+
+            let title = scalar.properties.titlecaseMapping.unicodeScalars
+            if upper.count > 1, title.count == 1, let single = title.first {
                 scalars.append(single)
             } else {
                 scalars.append(scalar)

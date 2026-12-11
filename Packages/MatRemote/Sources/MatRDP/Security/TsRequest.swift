@@ -189,13 +189,17 @@ struct TsRequest {
     /// on with. Strings are UTF-16 without a terminator. The caller clears the result once it is encrypted.
     static func encodePasswordCredentials(domain: String, user: String, password: [UInt8]) -> [UInt8] {
         let passwordCredentials: Int64 = 1
-        let writer = DerWriter()
+        let domainBytes = domain.utf16LE
+        let userBytes = user.utf16LE
+        // Room for the inner TSPasswordCreds and the TSCredentials around them, headers included (at most 6 bytes per tag and length),
+        // so the buffer that holds the password never moves.
+        let writer = DerWriter(capacity: 2 * (domainBytes.count + userBytes.count + password.count) + 128)
         // Reset wipes the writer's own buffer, which held the password too.
         defer { writer.reset() }
 
         writer.sequence {
-            writeOctets(writer, 0, domain.utf16LE)
-            writeOctets(writer, 1, user.utf16LE)
+            writeOctets(writer, 0, domainBytes)
+            writeOctets(writer, 1, userBytes)
             writeOctets(writer, 2, password)
         }
 
