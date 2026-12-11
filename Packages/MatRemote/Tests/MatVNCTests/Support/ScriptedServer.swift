@@ -45,6 +45,19 @@ final class OnceFlag: @unchecked Sendable {
     }
 }
 
+// XCTAssert's arguments are autoclosures, which cannot await: these take values that were awaited.
+func equal<T: Equatable>(_ value: T, _ expected: T, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertEqual(value, expected, message, file: file, line: line)
+}
+
+func isTrue(_ value: Bool, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertTrue(value, message, file: file, line: line)
+}
+
+func isFalse(_ value: Bool, _ message: String = "", file: StaticString = #filePath, line: UInt = #line) {
+    XCTAssertFalse(value, message, file: file, line: line)
+}
+
 /// A value several tasks share.
 final class Box<Value>: @unchecked Sendable {
     private let lock = NSLock()
@@ -75,10 +88,13 @@ final class PipeBuffer: @unchecked Sendable {
     func write(_ bytes: [UInt8]) async throws {
         while true {
             let outcome: Int = lock.withLock {
-                if broken || finished { return -1 }
+                // This side closed: an error. The other side closed: as TCP, the bytes go nowhere and the write still succeeds.
+                if finished { return -1 }
+                if broken { return 2 }
                 return buffered < capacity ? 1 : 0
             }
             if outcome < 0 { throw StreamClosed() }
+            if outcome == 2 { return }
             if outcome == 1 { break }
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 let now: Bool = lock.withLock {
@@ -337,6 +353,12 @@ final class ServerSide: @unchecked Sendable {
         } catch {
             return true
         }
+    }
+
+    /// Reads whatever the client sends until it hangs up.
+    func drain() async {
+        let end = self.end
+        while (try? await patiently("the client to hang up", { try await end.read(max: 65536) })) != nil {}
     }
 
     /// Waits until the client has started TLS on this connection; false when it refused the certificate or hung up.
