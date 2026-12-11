@@ -1,8 +1,9 @@
 import Foundation
 
-private typealias B = ChannelBytes
 import XCTest
 @testable import MatRDP
+
+private typealias B = ChannelBytes
 
 // Matgate tests/unit/Channels.Tests/TestSupport.cs. The helpers carry names of their own (ChannelHex, ChannelWire …) so they do not meet the
 // helpers of other test files of MatRDPTests.

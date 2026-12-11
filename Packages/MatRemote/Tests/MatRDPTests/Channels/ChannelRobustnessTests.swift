@@ -212,7 +212,7 @@ final class ChannelRobustnessTests: XCTestCase {
             if let message = reassembler.add(mangled(&random, chunks)) {
                 XCTAssertTrue((0...(5000 + 64)).contains(message.count))
             }
-            XCTAssertLessThanOrEqual(reassembler.reservedCapacity, 64 * 1024)
+            XCTAssertLessThanOrEqual(reassembler.reservedCapacity, 80 * 1024)  // the buffer's real capacity; C#: 80 KB a buffer
         }
     }
 }

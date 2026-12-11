@@ -23,8 +23,9 @@ public enum DeviceIndependentBitmap {
         var bmp = [UInt8](repeating: 0, count: fileHeaderLength)
         bmp[0] = UInt8(ascii: "B")
         bmp[1] = UInt8(ascii: "M")
-        put32(&bmp, 2, UInt32(fileHeaderLength + dib.count))
-        put32(&bmp, 10, UInt32(fileHeaderLength + pixels))
+        // C#: (uint) casts, which wrap where a plain Swift conversion would trap (4 GB and more).
+        put32(&bmp, 2, UInt32(truncatingIfNeeded: fileHeaderLength + dib.count))
+        put32(&bmp, 10, UInt32(truncatingIfNeeded: fileHeaderLength + pixels))
         bmp.append(contentsOf: dib)
         return bmp
     }
@@ -42,12 +43,14 @@ public enum DeviceIndependentBitmap {
             return nil
         }
 
-        let stated = read32(bmp, 10)
-        if stated == 0 || stated == UInt32(fileHeaderLength + pixels) {
+        // Compared as Int64: a file of 4 GB or more must not trap a conversion to UInt32.
+        let stated = Int64(read32(bmp, 10))
+        let headers = Int64(fileHeaderLength + pixels)
+        if stated == 0 || stated == headers {
             return dib
         }
 
-        if stated < UInt32(fileHeaderLength + pixels) || stated > UInt32(bmp.count) {
+        if stated < headers || stated > Int64(bmp.count) {
             return nil
         }
 

@@ -59,15 +59,15 @@ struct ChannelByteReader {
     }
 
     mutating func bytes<T: BinaryInteger>(_ count: T) -> [UInt8]? {
-        guard count >= 0, Int64(count) <= Int64(remaining) else { return nil }
-        let length = Int(count)
+        // Int(exactly:): a count of any width from the wire is compared, never converted with a trap (Int64(UInt64.max) traps).
+        guard let length = Int(exactly: count), length >= 0, length <= remaining else { return nil }
         defer { position += length }
         return Array(data[position..<position + length])
     }
 
     mutating func skip<T: BinaryInteger>(_ count: T) -> Bool {
-        guard count >= 0, Int64(count) <= Int64(remaining) else { return false }
-        position += Int(count)
+        guard let length = Int(exactly: count), length >= 0, length <= remaining else { return false }
+        position += length
         return true
     }
 }
@@ -105,10 +105,10 @@ final class ChannelByteWriter {
     }
 
     @discardableResult func bytes<C: Collection>(_ value: C) -> ChannelByteWriter where C.Element == UInt8 {
-        for byte in value {
-            buffer[position] = byte
-            position += 1
-        }
+        // One copy, not a loop over the bytes: file contents of up to 64 MB go through here.
+        let count = value.count
+        buffer.replaceSubrange(position..<position + count, with: value)
+        position += count
         return self
     }
 

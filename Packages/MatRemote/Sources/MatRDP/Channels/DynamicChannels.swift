@@ -75,8 +75,9 @@ public final class DynamicChannels: StaticChannel {
     // The version agreed on with the server, 0 before it asked.
     public var version: Int { gate { versionValue } }
 
-    /// What the messages under way have set aside, all channels together (the tests check that an announced length reserves nothing).
-    var reservedCapacity: Int { gate { openChannels.values.reduce(0) { $0 + ($1.buffer == nil ? 0 : $1.reserved) } } }
+    /// What the messages under way really hold in memory (their buffers' capacity), all channels together: the tests check that an
+    /// announced length reserves nothing (C#: GC.GetAllocatedBytesForCurrentThread).
+    var reservedCapacity: Int { gate { openChannels.values.reduce(0) { $0 + ($1.buffer?.capacity ?? 0) } } }
 
     // Makes a listener known under its name. Meant for before the session starts; a listener registered later
     // is found by the next request of the server. Throws ChannelArgumentError for a name that cannot be asked for
@@ -245,8 +246,10 @@ public final class DynamicChannels: StaticChannel {
             // The answer is on its way: the server may hear from the channel now.
             gate {
                 if let channel = openChannels[id], channel.handler === opened {
-                    // The manager is kept by the closure while the channel is open (as in C#); closing it, or the
-                    // session ending (closed), lets go of it.
+                    // The manager is kept by the closure while the channel is open (as in C#, whose tests rely on it:
+                    // a listener's send works while only the listener is held). That is a reference cycle through
+                    // the list of listeners: closing the channel, the server closing it, or the session ending
+                    // (closed) breaks it - the core MUST call closed() when a session ends, or the manager leaks.
                     opened.send = { message in
                         self.sendOn(channel, message)
                     }

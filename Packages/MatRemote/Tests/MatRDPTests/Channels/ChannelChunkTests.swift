@@ -179,7 +179,7 @@ final class ChannelChunkTests: XCTestCase {
     }
 
     // C#: the bytes allocated are counted (GC.GetAllocatedBytesForCurrentThread); Swift has no such counter, so what the reassembler set
-    // aside is asked instead.
+    // aside is asked instead: the capacity its buffer really has.
     func testAnAnnouncedLengthReservesNothingUntilTheBytesArrive() {
         let reassembler = ChannelReassembler()
         let chunk = self.chunk(UInt32(ChannelReassembler.maxMessageLength), first, 1)
@@ -187,7 +187,7 @@ final class ChannelChunkTests: XCTestCase {
         // A server that announces 64 MB over and over and sends a byte each time.
         for _ in 0..<100 {
             XCTAssertNil(reassembler.add(chunk))
-            XCTAssertLessThanOrEqual(reassembler.reservedCapacity, 64 * 1024)
+            XCTAssertLessThanOrEqual(reassembler.reservedCapacity, 80 * 1024)  // the buffer's real capacity; C#: 80 KB a buffer
         }
 
         stillWorks(reassembler)

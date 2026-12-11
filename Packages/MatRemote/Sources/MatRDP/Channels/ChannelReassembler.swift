@@ -26,8 +26,9 @@ public final class ChannelReassembler {
     // Where dropped chunks are reported.
     public var log: ((String) -> Void)?
 
-    /// How much the message under way has set aside (the tests check that an announced length reserves nothing).
-    var reservedCapacity: Int { buffer == nil ? 0 : reserved }
+    /// What the message under way really holds in memory (its buffer's capacity): the tests check that an announced length reserves
+    /// nothing (C#: GC.GetAllocatedBytesForCurrentThread).
+    var reservedCapacity: Int { buffer?.capacity ?? 0 }
 
     public func add(_ chunk: [UInt8]) -> [UInt8]? {
         add(chunk[...])
