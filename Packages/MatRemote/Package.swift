@@ -21,7 +21,7 @@ let package = Package(
         .target(name: "MatVNC", dependencies: ["MatRemoteCore"]),
         .target(name: "MatgateScreen", dependencies: ["MatRemoteCore"]),
         .testTarget(name: "MatRemoteCoreTests", dependencies: ["MatRemoteCore"]),
-        .testTarget(name: "MatRDPTests", dependencies: ["MatRDP"]),
+        .testTarget(name: "MatRDPTests", dependencies: ["MatRDP"], exclude: ["Graphics/TestData", "Orders/TestData"]),
         .testTarget(name: "MatVNCTests", dependencies: ["MatVNC"]),
         .testTarget(name: "MatgateScreenTests", dependencies: ["MatgateScreen"]),
     ]
