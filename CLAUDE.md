@@ -498,6 +498,26 @@ an add-on. The concept, the engines and the build steps: `docs/MATGATE.md`. Bund
 `ITSAppUsesNonExemptEncryption` NO (TLS is the system's). Accent: `MatTheme.gate` #0a7d57 (Matgate's MatUi accent, `MatgatePlatform.Accent`) only as a
 FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for text, symbols and the tint; AccentColor the same, `LaunchBackground` #0a7d57.
 
+- **Engines** (`Packages/MatRemote`, iOS 17 / macOS 14, no UIKit, no MatKit; tested with `swift test` on the Mac, not in a simulator). PORTS of
+  Matgate's `Mat.Remote` (and of ThixGate where noted) with their names, comments and unit tests as vectors – **change both** (Matgate and here; the
+  table of origins and deviations is `docs/MATGATE.md` › 14):
+  - `MatRemoteCore`: the contract `ScreenBackend.swift` (Matgate `Mat.Remote/ScreenBackend.cs`), `Framebuffer` (BGRX top-down, 64-byte aligned,
+    `stride == width*4`, dirty rects ≤ 16 taken by the renderer), `Wire`, `ByteStream`, `Zlib` (`Inflater` over the system's libz, `CZlib`);
+    `NetworkTransport` + `StartTLSFramer` + `Certificate` (our own – Matgate uses `SslStream`: TCP, a framer below TLS for the plaintext part, then
+    `startTLS()` on the same connection; the certificate to `TLSSettings.check`, `TLSPeer.publicKey` for CredSSP; no resumption; MATGATE.md › 2 has its
+    design and limits); `KeyTables`/`KeyBar` (Matgate `Agent/AgentScreenPage.cs` tables, `Matgate/Models/KeyBar.cs`; ThixGate `Sessions/KeyMap.cs` as
+    parity), `TouchInterpreter`/`ViewTransform` (the touch and pan-and-zoom code of `AgentScreenPage.cs`), `ReconnectPolicy`, `DemoBackend` (no C#).
+  - `MatRDP`: `Security/` (`Mat.Remote/Rdp/Security`: MD4, RC4, NTLMv2, TsRequest DER, CredSSP v6), `Graphics/` and `Orders/` (`Rdp/Graphics`,
+    `Rdp/Orders`), `Channels/` (`Rdp/Channels` without drives: static/dynamic, cliprdr, DisplayControl, rdpsnd, rdpdr), `RdpBackend` (`RdpBackend.cs`
+    + `Rdp/RdpClient*.cs` – an interface stub until the RDP core lane lands: `RdpBackend.Target`, `init(target:initialSize:)`).
+  - `MatVNC`: `Mat.Remote/Vnc/*` + `Mat.Remote/VncBackend.cs` (RFB 3.3–3.8, VNC auth, ARD, VeNCrypt – X509 only with the certificate checked, over a
+    second connection –, Tight/ZRLE/Hextile/RRE/CopyRect/Raw, cursor, desktop size, fence, extended clipboard).
+  - `MatgateScreen`: Matgate's screen socket `/app/api/screen/{id}` as ThixGate `ThixGate.Core/Business/MatgateScreen.cs` (`MatgateScreenBackend`,
+    `WebSocketChannel` – `NWProtocolWebSocket` with the Bearer header –, `ScreenWire`, `TileDecoder`, `ScreenJSON`).
+  - **The contract**: `ScreenBackend` (`connect(host:)`, `run() -> EndReason`, `send(RemoteInput)`, `resize(to:)`, `setClipboard(_:paste:)`,
+    `secureAttention()`, `requestFullUpdate()`, `setQuality(_:)`, `close()`, `framebuffer`, `capabilities`), `ScreenHost` (`credentials`, `trust`,
+    `event`), `RemoteInput` (the browser's `t` = m/b/w/k/u/r), `BackendEvent`, `EndReason`, `ScreenError`. The app talks to the engines only through it.
+
 - **Library** (`Shared/Library.swift`, `LibraryStore.swift`): ThixGate's `library.json` (ThixGate `src/ThixGate.Core/Models/Library.cs`, written by
   System.Text.Json with its defaults and string enums): PascalCase keys (read in any case), lowercase GUIDs, `null` written, moments as .NET writes them
   (`NetDate` keeps the text it came as while unchanged – seven digits of a second, the offset), enums by name (numbers read too). `RemoteFolder`,
@@ -522,8 +542,14 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   "matgate"`), `startSignIn` (`device/start`, client `matgate-ios`), `waitForToken`, `me`, `library(revision:)` (`If-None-Match: "<revision>"` → 304 =
   `.notModified`; its own `URLSession` without a cache), `logout`; every 401 = `MatgateError.signedOut`. `MatgateAccounts` (actor): `accounts.json`
   (`MatgateAccount`, never the address as the default name: "Matgate", "Matgate 2"), the copies `matgate/<id>.json` (the bytes as Matgate sent them), a
-  sign-in of the same server and person keeps the account; `refresh` (304 keeps the copy; 401 deletes token and copy, the account stays signed out),
-  `signOut` (`POST logout`, best effort). `AppModel.refreshAll`: at the start, on returning (at most once a minute), pull to refresh, every 5 min.
+  sign-in of the same server and person keeps the account; `signIn` (the end of a device sign-in: `me`, tried again after 1 and 2 s – when it still
+  cannot be read the account is KEPT with the token and the sign-in's `accountName` – Matgate's DISPLAY name, shown, never taken as the user name;
+  the one signed-out account of that server is reused, else a new one –, because Matgate lists the device from that moment; only a 401 keeps nothing; an account not saved restores the keychain and signs the token out); `refresh` (`/health` first, as ThixGate's
+  `RefreshLibraryAsync`: no token to an address that is no Matgate (`notMatgate`), `unreachable` (also a 5xx of `/health`: a Matgate restarting
+  behind its proxy) without asking further, the version into
+  `lastVersion`; 304 keeps the copy; 401 deletes token and copy, the account stays signed out), `signOut` (`POST logout`, best effort).
+  `AppModel.refreshAll`: at the start, on returning (at most once a minute), pull to refresh, every 5 min. Matgate's library JSON is camelCase;
+  ThixGate's `library.json` PascalCase.
 - **Views** (`App/`): `WelcomeView` ("Auf diesem Gerät loslegen" first, "Mit Matgate anmelden"), `SignInView` (address → `/health` → the code; the code
   step never shows the address; `SFSafariViewController` unless `MATGATE_NO_BROWSER`), phone: `PhoneRootView` tabs Verbindungen · Sitzungen · Einstellungen
   (`LibraryHome`: Favoriten, Auf diesem Gerät, one section per Matgate, a search over all; `ScopeView` = a level; the session full screen), wide
@@ -558,8 +584,16 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
 - DEBUG hooks (`App/DebugHooks.swift`): `MATGATE_RESET=1` (a first start; everything in a throwaway folder and memory), `MATGATE_DEMO=1` (an invented
   library – Büro, Zuhause/Werkstatt, RDP, VNC, an SSH one – and the invented Matgate "Matgate Büro" with its library, never refreshed; seeded anew each
   start), `MATGATE_SERVER` + `MATGATE_TOKEN` (the test Matgate as account `DebugHooks.testAccountID`, kept only with `MATGATE_KEEP=1`),
-  `MATGATE_APPEARANCE`, `MATGATE_NARROW=1`, `MATGATE_NO_BROWSER=1`. `testflight.sh` refuses a Release binary with `MATGATE_(RESET|KEEP|SERVER|TOKEN|
-  NO_BROWSER|APPEARANCE|NARROW|DEMO|RENDER|LIVE_…)` or `gate.example.invalid`.
+  `MATGATE_APPEARANCE`, `MATGATE_NARROW=1`, `MATGATE_NO_BROWSER=1` (the sign-in opens no page: the tests allow the code themselves),
+  `MATGATE_NAME`/`MATGATE_ACCOUNT` (the test account's name and person). `testflight.sh` refuses a Release binary with `MATGATE_(RESET|KEEP|SERVER|
+  TOKEN|NO_BROWSER|APPEARANCE|NARROW|DEMO|RENDER|LIVE_…)` or `gate.example.invalid`.
+- **Live variables** (only for the TEST Matgate and the throwaway targets of `docs/MATGATE.md` › 15; never a real Matgate): the app's tests read
+  `MATGATE_SERVER` + `MATGATE_TOKEN` (`LiveMatgateAPITests`; `MATGATE_REVOKE_DEVICE` names the device it signs in and revokes) and
+  `MATGATE_SIGNIN_SERVER` (`MatgateSignInTests`); the engines' tests `MATGATE_LIVE_RDP_TLS`, `MATGATE_LIVE_RDP_NLA`, `MATGATE_LIVE_VNC`
+  (+ `_PASSWORD`), `MATGATE_NLA_TEST_HOST`/`_USER`/`_PASSWORD`/`_DOMAIN`/`_SECOND_HOST`, `MATGATE_LIVE_SERVER`/`_TOKEN`/`_CONNECTION`/
+  `_CONNECTION_ASK`, `MATGATE_GRAPHICS_BENCHMARK`. The token comes from `MATGATE_TEST_DEVICE="MatGate-<name>" node scripts/matgate-test-token.mjs
+  http://10.10.238.204:14850 [--seed]` (signs in as admin@example.com / Start12345, allows a `matgate-ios` device, prints ONLY the token; one device
+  per name – a second run revokes the first token; keep it in a scratchpad, never print or commit it).
 - Strings: English keys, `Resources/de.lproj` ("du"); `check-strings.mjs` checks `App`, `Shared` and `Session`. Texts say "device", never "iPhone".
 - Icon: Matgate's OWN mark (Matgate `Web/EndpointMapping.cs` `FaviconSvg` = `docs/matos/matgate.svg`: the white gate on the gradient #176b5b → #2b5876),
   the tile without its rounded corners, rendered with sharp (librsvg) at 1024 px (`AppIcon.png`) and 256 px (`Logo.imageset`) as RGB without alpha
@@ -670,19 +704,31 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   worktree builds in `MAC_DIR=Development/MatMobile-<name>`. Unit tests (`Apps/MatGate/Tests`): `LibraryTests` (a library.json written by ThixGate's own
   records and serializer on .NET 10 as the fixture: every field, an unchanged round trip, unknown keys and other cases kept, enums as numbers, the rules,
   the store), `LibraryTreeTests` (own and Matgate folders, ThixGate's folder ids, search), `KnownHostsTests` (+ vault, the keychains), `MatgateAPITests`
-  (`MatgateStub` URLProtocol: health, the device sign-in, me, library 200/304 with If-None-Match, the accounts – copy, 304, 401 signs out, logout).
+  (`MatgateStub` URLProtocol: health, the device sign-in, me, library 200/304 with If-None-Match, the accounts – copy, 304, 401 signs out, logout),
+  `MatgateSignInStoreTests` (the token kept when `me` fails, asked again, a 401 keeps nothing, no token to an address that is no Matgate) and
+  `LiveMatgateAPITests` (`MATGATE_SERVER` + `MATGATE_TOKEN`: health, me, the library and its 304, the store, a revoked token = signed out
+  everywhere, a refused code; skipped without). The live sign-in: `MATGATE_SIGNIN_SERVER=http://10.10.238.204:14850
+  SCREENSHOT_CLASS=MatgateSignInTests scripts/mac.sh screenshots` (Welcome → Mit Matgate anmelden → the address → the code, allowed by the test on
+  `/app/device` through `Tests/MatgateWebSignIn.swift` – also compiled into the UI tests – → the section Matgate with "Labor" and its four
+  connections; its screenshots show the address: never into the docs). Pass the token through a variable read from the scratchpad and filter it
+  out of the output (`sed "s/$T/<token>/g"`).
   Screenshots: `ScreenshotTests` (`test1FirstStart` with `MATGATE_RESET`: welcome, sign-in, empty, the form, the first connection; `test2Library` /
   `test3LibraryDark` with `MATGATE_DEMO`: library, the Matgate, a folder, the menu, the form, a session, sessions, settings, search;
   `test4DemoSession`/`test5DemoSessionDark`: a picture, a click, typing, the key bar and its second page, the display menu, held across;
   `test6LiveVNC`, `test7LiveRDP` (needs the RDP engine), `test8Matgate` ("Test VNC", "Test RDP" of the test Matgate) – skipped without their
   variables, their screens `live-*` never for the docs), `SessionModelTests` (a fake backend and clock) and
   `SCREENSHOT_CLASS=IPadScreenshotTests` on the iPad simulator (sidebar, a folder, the Matgate, a session across and upright, settings – light and dark –,
-  `test3Narrow`). The engines are tested with `swift test` on the Mac: `MAC_PKG_DIR=Development/MatRemote-<lane> scripts/mac-package.sh MatRemote test`.
+  `test3Narrow`). The engines are tested with `swift test` on the Mac (no simulator): `MAC_PKG_DIR=Development/MatRemote-<name>
+  scripts/mac-package.sh MatRemote test --filter <Module>Tests` (MatRemoteCoreTests, MatRDPTests, MatVNCTests, MatgateScreenTests; every `MATGATE_*`
+  goes along; `MAC_TAIL` lines of output; a release run: `test -c release -Xswiftc -enable-testing`). Parallel work: a Mac folder each
+  (`MAC_DIR`, `MAC_PKG_DIR`), one build at a time per folder; the two MatGate simulators are shared – check `ssh mac-mini "pgrep -fl xcodebuild"`
+  first, else `xcrun simctl create "MatGate <name> iPhone" com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max
+  com.apple.CoreSimulator.SimRuntime.iOS-27-2` and delete it afterwards.
 - MatDo's icon: MatDo's mark (`MatDo/docs/logo/matdo-mark.svg`: two checks and two lines on #d03d33), drawn at 1024 px full bleed without alpha with
   CoreGraphics on the Mac (9.12.2026). Once MatDo has an iOS icon of its own in its branding, `AppIcon.png` becomes a COPY of it – then never draw it here.
 - CI: `.github/workflows/ios.yml` (macos-15, dispatch and pull requests; GitHub's macOS runners sometimes get no machine – dispatch again).
-- **Release** (`docs/RELEASE.md`): `scripts/mac.sh archive` = an unsigned Release archive checked (every bundle – MatPhoto: app, share extension, widgets; MatDo: app and `MatDoWidgets.appex`; MatPaper: app, `MatPaperShare.appex`, `MatPaperWidgets.appex` – with `PrivacyInfo.xcprivacy`, one build
-  number, no `MATPHOTO_*` / `MATDO_*` of the DEBUG hooks in the binary) – run it after a change of `project.yml` or of a DEBUG hook; `scripts/mac.sh testflight` = signed
+- **Release** (`docs/RELEASE.md`): `scripts/mac.sh archive` = an unsigned Release archive checked (every bundle – MatPhoto: app, share extension, widgets; MatDo: app and `MatDoWidgets.appex`; MatPaper: app, `MatPaperShare.appex`, `MatPaperWidgets.appex`; MatGate: the app – with `PrivacyInfo.xcprivacy`, one build
+  number, no `MATPHOTO_*` / `MATDO_*` / `MATPAPER_*` / `MATGATE_*` of the DEBUG hooks in the binary) – run it after a change of `project.yml` or of a DEBUG hook; `scripts/mac.sh testflight` = signed
   (automatic signing with the team key of App Store Connect, `-allowProvisioningUpdates`) and uploaded (`scripts/testflight.sh`). Over SSH the login
   keychain is locked: the script uses `matmobile-build.keychain` (its own password in `~/.appstoreconnect/keychain-password`) as the default while it
   runs. The key (`~/.appstoreconnect/private_keys/AuthKey_<id>.p8`) lies only there (chmod 600) – never in the repo, a log or a chat, never print it; `matmobile.env` holds TEAM_ID and

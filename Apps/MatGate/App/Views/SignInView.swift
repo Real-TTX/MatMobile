@@ -205,7 +205,7 @@ struct SignInView: View {
                 #endif
                 let token = try await api.waitForToken(start)
                 showPage = false
-                try await model.signedIn(server: server, token: token.token, version: health.version ?? "")
+                try await model.signedIn(server: server, token: token.token, accountName: token.accountName, version: health.version ?? "")
                 onDone()
             } catch is CancellationError {
                 return

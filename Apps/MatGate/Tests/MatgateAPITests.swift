@@ -97,6 +97,9 @@ final class MatgateAPITests: XCTestCase {
      ]}
     """#
 
+    /// What a Matgate answers at /health (every refresh asks it first, as ThixGate).
+    private let health = MatgateStub.Answer(status: 200, body: #"{"status":"ok","app":"matgate","version":"0.74.0"}"#)
+
     private let me = #"{"user":{"id":"9b2c1e7a-0000-4000-8000-000000000001","userName":"anna","displayName":"Anna Beispiel"},"deviceId":"5f0c0000-0000-4000-8000-0000000000aa","deviceName":"iPad von Anna","version":"0.74.0"}"#
 
     override func setUp() {
@@ -125,6 +128,26 @@ final class MatgateAPITests: XCTestCase {
             XCTFail("another app")
         } catch let error as MatgateError {
             XCTAssertEqual(error, .notMatgate)
+        }
+
+        // another server's page (no /health of its own): no Matgate here
+        MatgateStub.reset()
+        MatgateStub.answer("GET /health", .init(status: 404, body: "<html>Not found</html>"))
+        do {
+            _ = try await api(token: nil).health()
+            XCTFail("a 404")
+        } catch let error as MatgateError {
+            XCTAssertEqual(error, .notMatgate)
+        }
+
+        // a Matgate restarting behind its proxy: not reachable now – not "no Matgate"
+        MatgateStub.reset()
+        MatgateStub.answer("GET /health", .init(status: 502, body: "<html>Bad Gateway</html>"))
+        do {
+            _ = try await api(token: nil).health()
+            XCTFail("a 502")
+        } catch let error as MatgateError {
+            XCTAssertEqual(error, .unreachable)
         }
 
         MatgateStub.reset()
@@ -174,6 +197,7 @@ final class MatgateAPITests: XCTestCase {
     }
 
     func testTheLibraryWithItsRevisionAsETag() async throws {
+        MatgateStub.answer("GET /health", health)
         MatgateStub.answer("GET /app/api/library", .init(status: 200, body: library, headers: ["ETag": "\"r1\""]))
         guard case .changed(let fresh, _) = try await api().library(revision: nil) else {
             return XCTFail("the first read brings the library")
@@ -185,6 +209,7 @@ final class MatgateAPITests: XCTestCase {
         XCTAssertNil(MatgateStub.requests.last?.value(forHTTPHeaderField: "If-None-Match"))
 
         MatgateStub.reset()
+        MatgateStub.answer("GET /health", health)
         MatgateStub.answer("GET /app/api/library", .init(status: 304))
         let again = try await api().library(revision: "r1")
         XCTAssertEqual(again, .notModified)
@@ -204,6 +229,7 @@ final class MatgateAPITests: XCTestCase {
         let file = try String(contentsOf: place.appendingPathComponent("accounts.json"), encoding: .utf8)
         XCTAssertFalse(file.contains("mgd_secret"), "no token in a file")
 
+        MatgateStub.answer("GET /health", health)
         MatgateStub.answer("GET /app/api/library", .init(status: 200, body: library))
         let first = try await accounts.refresh(account.id)
         XCTAssertEqual(first.connections.count, 2)
@@ -213,6 +239,7 @@ final class MatgateAPITests: XCTestCase {
         XCTAssertEqual(stored?.libraryRevision, "r1")
 
         MatgateStub.reset()
+        MatgateStub.answer("GET /health", health)
         MatgateStub.answer("GET /app/api/library", .init(status: 304))
         let second = try await accounts.refresh(account.id)
         XCTAssertEqual(second, first, "304 keeps the copy")
@@ -224,6 +251,7 @@ final class MatgateAPITests: XCTestCase {
         XCTAssertEqual(reread?.revision, "r1")
 
         MatgateStub.reset()
+        MatgateStub.answer("GET /health", health)
         MatgateStub.answer("GET /app/api/library", .init(status: 401))
         do {
             try await accounts.refresh(account.id)
@@ -265,6 +293,7 @@ final class MatgateAPITests: XCTestCase {
         let accounts = MatgateAccounts(folder: place, secrets: secrets, session: MatgateStub.session())
         let meAnswer = try JSONDecoder().decode(MatgateMe.self, from: Data(me.utf8))
         let account = try await accounts.signedIn(server: server, token: "mgd_one", me: meAnswer, version: "0.74.0")
+        MatgateStub.answer("GET /health", health)
         MatgateStub.answer("GET /app/api/library", .init(status: 200, body: library, delay: 0.6))
         MatgateStub.answer("POST /app/api/logout", .init(status: 204))
 
@@ -288,6 +317,7 @@ final class MatgateAPITests: XCTestCase {
         // signed out (not removed) while the library was under way: it stays signed out
         let second = try await accounts.signedIn(server: server, token: "mgd_two", me: meAnswer, version: "0.74.0")
         MatgateStub.reset()
+        MatgateStub.answer("GET /health", health)
         MatgateStub.answer("GET /app/api/library", .init(status: 200, body: library, delay: 0.6))
         MatgateStub.answer("POST /app/api/logout", .init(status: 204))
         let again = Task { try await accounts.refresh(second.id) }

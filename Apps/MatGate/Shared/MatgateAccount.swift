@@ -254,18 +254,69 @@ actor MatgateAccounts {
     @discardableResult
     func signedIn(server: URL, token: String, me: MatgateMe, version: String, name: String? = nil, id: UUID? = nil) throws -> MatgateAccount {
         let address = server.absoluteString
+        // the person unknown (`signIn` could not read `me`): the one signed-out account of this server is the one signed in again – a display
+        // name is no user name to match by; else a new account (never another person's token put into an account)
+        let known = !me.user.userName.isEmpty
+        let ofServer = accounts.filter { $0.serverUrl == address }
+        let signedOut = ofServer.filter { !$0.isSignedIn }
         var account = accounts.first { $0.id == id }
-            ?? accounts.first { $0.serverUrl == address && ($0.userName.isEmpty || $0.userName == me.user.userName) }
+            ?? (known ? ofServer.first { $0.userName.isEmpty || $0.userName == me.user.userName } : (signedOut.count == 1 ? signedOut.first : nil))
             ?? MatgateAccount(id: id ?? UUID(), name: name ?? suggestedName(), serverUrl: address)
         if let name, !name.isEmpty { account.name = name }
-        account.userName = me.user.userName
-        account.displayName = me.user.displayName
+        if known {
+            account.userName = me.user.userName
+        }
+        if known || !me.user.displayName.isEmpty {
+            account.displayName = me.user.displayName
+        }
         account.deviceId = me.deviceId ?? "device"
         account.lastVersion = version
         account.lastChecked = Date()
-        secrets.write(token, account: account.id.uuidString.lowercased())
-        try put(account)
+        let key = account.id.uuidString.lowercased()
+        let previous = secrets.read(key)
+        secrets.write(token, account: key)
+        do {
+            try put(account)
+        } catch {
+            // not saved: the keychain as it was (`signIn` signs the new token out at Matgate)
+            if let previous { secrets.write(previous, account: key) } else { secrets.delete(key) }
+            throw error
+        }
         return account
+    }
+
+    /// The end of a device sign-in: Matgate just gave `token`, so the device is listed there now – the app must not lose the token, else the device
+    /// stays in Matgate with nobody holding it. `me` is read (tried again after 1 and 2 s); when it still cannot be read (no network for a moment, a
+    /// 5xx, the sign-in sheet closed meanwhile) the account is kept all the same with what the sign-in said (`accountName`, Matgate's display name) – the
+    /// next read of the library fills in the person (`refresh`). Only a 401 (the token is not valid after all) keeps nothing. Should the account not be saved, the
+    /// token is signed out at Matgate (best effort), so no device is left behind.
+    @discardableResult
+    func signIn(server: URL, token: String, accountName: String?, version: String,
+                retryDelays: [UInt64] = [1_000_000_000, 2_000_000_000]) async throws -> MatgateAccount {
+        let api = MatgateAPI(server: server, token: token, session: session)
+        var me: MatgateMe?
+        var attempt = 0
+        while me == nil {
+            do {
+                me = try await api.me()
+            } catch MatgateError.signedOut {
+                throw MatgateError.signedOut
+            } catch {
+                guard attempt < retryDelays.count, !Task.isCancelled else { break }
+                try? await Task.sleep(nanoseconds: retryDelays[attempt])
+                attempt += 1
+            }
+        }
+
+        // Matgate's `accountName` is the display name (the user name only without one): shown, never taken as the user name – the person stays
+        // unknown until the library names them
+        let person = me ?? MatgateMe(user: MatgateMe.User(id: "", userName: "", displayName: accountName ?? ""), deviceId: nil, deviceName: nil, version: nil)
+        do {
+            return try signedIn(server: server, token: token, me: person, version: me?.version ?? version)
+        } catch {
+            try? await api.logout()
+            throw error
+        }
     }
 
     /// "Matgate", "Matgate 2", … – never the address.
@@ -296,6 +347,10 @@ actor MatgateAccounts {
         }
 
         let api = MatgateAPI(server: server, token: token, session: session)
+        // as ThixGate's RefreshLibraryAsync (CheckAsync first): the address is asked at /health – the token goes only to a Matgate (an address
+        // that answers as something else now gets no token: `.notMatgate`), one that cannot be reached is not asked further (`.unreachable`) –
+        // and its version is noted
+        let health = try await api.health()
         let cached = library(id)
         let answer: MatgateLibraryAnswer
         do {
@@ -329,6 +384,10 @@ actor MatgateAccounts {
 
         account.libraryRevision = library.revision
         account.libraryFetched = Date()
+        account.lastChecked = Date()
+        if let version = health.version, !version.isEmpty {
+            account.lastVersion = version
+        }
         if !library.user.userName.isEmpty {
             account.userName = library.user.userName
             account.displayName = library.user.displayName
@@ -375,13 +434,20 @@ actor MatgateAccounts {
         libraries[account.id] = library
     }
 
+    /// Into the list and the file – or neither (a file that could not be written leaves the list as it was).
     private func put(_ account: MatgateAccount) throws {
+        let before = accounts
         if let index = accounts.firstIndex(where: { $0.id == account.id }) {
             accounts[index] = account
         } else {
             accounts.append(account)
         }
-        try save()
+        do {
+            try save()
+        } catch {
+            accounts = before
+            throw error
+        }
     }
 
     private func save() throws {

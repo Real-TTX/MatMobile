@@ -110,7 +110,17 @@ struct MatgateAPI: Sendable {
             throw MatgateError.unreachable
         }
 
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+        guard let http = response as? HTTPURLResponse else {
+            throw MatgateError.unreachable
+        }
+
+        // a 5xx is the address's server or its proxy in trouble (a Matgate restarting behind a proxy answers 502/503) – not reachable now, as
+        // ThixGate's CheckAsync says for any failed answer; only an answer that is not Matgate's says "no Matgate here"
+        if http.statusCode >= 500 {
+            throw MatgateError.unreachable
+        }
+
+        guard (200..<300).contains(http.statusCode),
               let health = try? JSONDecoder().decode(MatgateHealth.self, from: data), health.app == "matgate" else {
             throw MatgateError.notMatgate
         }

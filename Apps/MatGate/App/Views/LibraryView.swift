@@ -223,7 +223,14 @@ struct EmptyLibraryRow: View {
             Button {
                 editor.newConnection(in: folderID)
             } label: {
-                Label("Add connection", systemImage: "plus")
+                // white like its title: inside a list row the icon of a plain Label takes the tint (dark green on the green fill)
+                Label {
+                    Text("Add connection")
+                } icon: {
+                    Image(systemName: "plus")
+                        .foregroundStyle(.white)
+                }
+                .foregroundStyle(.white)
             }
             .buttonStyle(.borderedProminent)
             .tint(MatTheme.gate)

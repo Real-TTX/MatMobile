@@ -210,14 +210,17 @@ on the device; a **Matgate** is an add-on – its connections beside your own, t
 | | |
 |---|---|
 | **Library** | Folders and connections (RDP, VNC) on this device in ThixGate's `library.json` format – ThixGate's other protocols are kept and shown, not opened. Favourites, a search over everything, context menus and swipes. |
-| **Matgate** | Sign in with a code you allow on Matgate's page (`/app/device`); its library (read again only when it changed) as a section of its own, folders included. A Matgate that signs the device out drops its connections here. |
+| **Matgate** | Sign in with a code you allow on Matgate's page (`/app/device`) – tried live against a test Matgate; its library (read again only when it changed, the address checked at `/health` first) as a section of its own, folders included. A Matgate that signs the device out drops its connections here. |
 | **Sessions** | One per connection, several at once; full screen on the iPhone, in the sidebar or in a window of its own on the iPad. (The session itself is built in the next steps of docs/MATGATE.md.) |
+| **Engines** | `Packages/MatRemote`, Swift ports of Matgate's `Mat.Remote` with its unit tests: `MatRemoteCore` (the contract, the framebuffer, TCP with STARTTLS through Network.framework, keys, touch, reconnecting), `MatRDP` (NTLM/CredSSP, bitmaps, orders, channels; the RDP core under way), `MatVNC` (RFB 3.3–3.8, VeNCrypt, Tight/ZRLE …), `MatgateScreen` (a session on Matgate). Tested with `swift test` on the Mac, live against throwaway xrdp, FreeRDP (NLA), TigerVNC and Matgate. |
 | **Settings** | Matgate accounts, touch, keyboard, clipboard, the certificates this device trusts (trust on first use), the licences. |
 
 | | |
 |---|---|
 | Bundle | `info.schmoldt.matgate`, app group `group.info.schmoldt.matgate` |
 | Sign-in | Matgate's `/app/api/device/start` + `poll`, client `matgate-ios` |
+| iOS | 17 and later, iPhone and iPad (Stage Manager windows, hardware keyboard and mouse) |
+| Tests | `APP=MatGate scripts/mac.sh test` (with `MATGATE_SERVER` + `MATGATE_TOKEN` of a test Matgate also live), `scripts/mac-package.sh MatRemote test` for the engines |
 
 ## Building
 
