@@ -4,15 +4,23 @@ import MatRemoteCore
 // (ProtocolError for "the server's bytes do not hold what the protocol says").
 
 /// What went wrong, as a sentence a person can read. `isLogonFailure`: the server refused the user name or the password, so asking for them again
-/// makes sense.
+/// makes sense. `kind` (not in the C#, which had only the sentence): what a session makes of it – the certificate refused, the network, a
+/// cancel, a server that does not speak RDP as expected; `.other` for the rest.
 public struct RdpError: Error, Sendable, Equatable, CustomStringConvertible {
     public let message: String
     public let isLogonFailure: Bool
-    public init(_ message: String, isLogonFailure: Bool = false) {
+    public let kind: ScreenError.Kind
+
+    public init(_ message: String, isLogonFailure: Bool = false, kind: ScreenError.Kind = .other) {
         self.message = message
         self.isLogonFailure = isLogonFailure
+        self.kind = isLogonFailure ? .logonFailure : kind
     }
+
     public var description: String { message }
+
+    /// As a session shows it.
+    public var screenError: ScreenError { ScreenError(kind, message) }
 }
 
 extension WireReader {
