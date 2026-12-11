@@ -484,6 +484,53 @@ final class ScreenshotTests: XCTestCase {
         app.buttons["Liste"].firstMatch.tap()
     }
 
+    func test14BoardTop() throws {
+        try boardTop(appearance: "light", suffix: "")
+    }
+
+    func test15BoardTopDark() throws {
+        try boardTop(appearance: "dark", suffix: "-dark")
+    }
+
+    /// Where the board starts (user 11.12.2026: "zu viel Abstand oben drüber"): the board has its title in the bar (it never scrolls up, so a large
+    /// title would stay) and starts right under it – entered from the list and again from the projects.
+    private func boardTop(appearance: String, suffix: String) throws {
+        let app = launch(appearance: appearance, show: "demo-cloud")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "task").firstMatch.waitForExistence(timeout: 30))
+        app.tabBars.buttons.element(boundBy: 3).tap()
+        let home = app.staticTexts["Haus und Garten"].firstMatch
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        home.tap()
+        let menu = app.buttons["viewMenu"].firstMatch
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        sleep(1)
+        shot(app, "30-board-top-list\(suffix)")
+        menu.tap()
+        app.buttons["Kanban"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "board").firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        assertBoardUnderBar(app)
+        shot(app, "30b-board-top-board\(suffix)")
+
+        // back and in again: the board as the project's layout
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        home.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "board").firstMatch.waitForExistence(timeout: 5))
+        sleep(1)
+        assertBoardUnderBar(app)
+        shot(app, "30c-board-top-again\(suffix)")
+        menu.tap()
+        app.buttons["Liste"].firstMatch.tap()
+    }
+
+    /// The first column's head right under the bar: no band where a large title is or was.
+    private func assertBoardUnderBar(_ app: XCUIApplication) {
+        let bar = app.navigationBars.firstMatch.frame.maxY
+        let head = app.staticTexts["Ohne Abschnitt"].firstMatch.frame.minY
+        XCTAssertLessThan(head - bar, 40, "the board starts under the bar (bar ends at \(bar), the first column's head at \(head))")
+    }
+
     /// The swipe and the schedule sheet in dark.
     func test9SwipeAndScheduleDark() throws {
         let app = launch(appearance: "dark", show: "demo-cloud")
