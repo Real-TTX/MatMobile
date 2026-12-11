@@ -8,6 +8,8 @@ enum Preferences {
     static let rightClick = "touch.rightClick"
     /// The ring that grows while a finger is held.
     static let holdRing = "touch.holdRing"
+    /// How long a finger is held for a right click, in milliseconds: 400, 550 (the default) or 850 (Matgate's page: holdMs).
+    static let holdMs = "touch.holdMs"
     /// The command key of a hardware keyboard: "ctrl" (⌘C = Ctrl+C) or "win".
     static let cmdKey = "keyboard.cmdKey"
     /// Text of the remote computer may reach the other devices of the person (Universal Clipboard); off: this device only.

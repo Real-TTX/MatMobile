@@ -10,7 +10,7 @@ final class ScreenshotTests: XCTestCase {
         continueAfterFailure = false
     }
 
-    private func launch(reset: Bool = false, demo: Bool = false, appearance: String = "light") -> XCUIApplication {
+    private func launch(reset: Bool = false, demo: Bool = false, appearance: String = "light", live: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(\(environment["SCREENSHOT_LANGUAGE"] ?? "de"))", "-AppleLocale", environment["SCREENSHOT_LOCALE"] ?? "de_DE"]
         if reset {
@@ -18,6 +18,15 @@ final class ScreenshotTests: XCTestCase {
         }
         if demo {
             app.launchEnvironment["MATGATE_DEMO"] = "1"
+        }
+        if live {
+            // the throwaway targets and the test Matgate – only for the live tests (their screens are never for the docs)
+            for (name, value) in environment where name.hasPrefix("MATGATE_LIVE_") || name == "MATGATE_SERVER" || name == "MATGATE_TOKEN" {
+                app.launchEnvironment[name] = value
+            }
+        }
+        if let render = environment["MATGATE_RENDER"] {
+            app.launchEnvironment["MATGATE_RENDER"] = render
         }
         app.launchEnvironment["MATGATE_APPEARANCE"] = appearance
         app.launchEnvironment["MATGATE_NO_BROWSER"] = "1"
@@ -126,11 +135,13 @@ final class ScreenshotTests: XCTestCase {
         shot(app, "15-form-session\(suffix)")
         app.buttons["cancelConnection"].tap()
 
-        // a session (a stub until the session lane): opens full screen, "Trennen" ends it
+        // a session of the invented desktop: full screen, the toolbar; "Zur Bibliothek" leaves it running
         item(app, "connection").tap()
         expect(item(app, "disconnect"), in: app, "16-session\(suffix)")
-        sleep(1)
+        waitForPicture(app, "16-session\(suffix)")
+        controls(app)
         shot(app, "16-session\(suffix)")
+        controls(app)
         item(app, "toLibrary").tap()
         app.tabBars.buttons["Sitzungen"].tap()
         expect(item(app, "session"), in: app, "17-sessions\(suffix)")
@@ -159,14 +170,213 @@ final class ScreenshotTests: XCTestCase {
         shot(app, "20-search\(suffix)")
     }
 
+    // MARK: - sessions
+
+    /// The invented desktop (`MATGATE_DEMO`): the picture comes, a tap and typed text change it, the keyboard with the key bar (both pages), the
+    /// display menu, held across – light.
+    func test4DemoSession() throws {
+        demoSession(appearance: "light", suffix: "")
+    }
+
+    func test5DemoSessionDark() throws {
+        demoSession(appearance: "dark", suffix: "-dark")
+    }
+
+    private func demoSession(appearance: String, suffix: String) {
+        let app = launch(demo: true, appearance: appearance)
+        let anna = app.staticTexts["Arbeitsplatz Anna"].firstMatch
+        expect(anna, in: app, "30-session\(suffix)")
+        anna.tap()
+        let before = waitForPicture(app, "30-session\(suffix)")
+        controls(app)
+        sleep(1)
+        shot(app, "30-session\(suffix)")
+
+        // a tap on the picture is a click: the desktop draws a mark
+        let screen = item(app, "sessionScreen")
+        screen.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+
+        // the keyboard and the key bar; typed text appears in the invented window
+        controls(app)
+        item(app, "keyboard").tap()
+        let bar = item(app, "keyBar")
+        expect(bar, in: app, "31-keyboard\(suffix)")
+        if app.keyboards.firstMatch.waitForExistence(timeout: 5) {
+            for key in ["h", "a", "l", "l", "o"] {
+                app.keyboards.keys[key].firstMatch.tap()
+            }
+        } else {
+            app.typeText("hallo")
+        }
+        sleep(2)
+        let after = probe(screen)
+        XCTAssertGreaterThan(Int(after["frames"] ?? "0") ?? 0, Int(before["frames"] ?? "0") ?? 0, "typing changed the picture")
+        shot(app, "31-keyboard\(suffix)")
+
+        // a sticky Ctrl, then the second page of the key bar (phone: one row)
+        let ctrl = item(app, "key.ctrl")
+        if ctrl.exists {
+            ctrl.tap()
+            XCTAssertTrue(ctrl.isSelected, "Ctrl stays down until the next key")
+            item(app, "key.esc").tap()
+            XCTAssertFalse(ctrl.isSelected, "and lets go after it")
+        }
+        let page = item(app, "key.page")
+        if page.exists {
+            page.tap()
+            expect(item(app, "key.f1"), in: app, "32-keybar-more\(suffix)", timeout: 5)
+            sleep(1)
+            shot(app, "32-keybar-more\(suffix)")
+            page.tap()
+        }
+        item(app, "key.hideKeyboard").tap()
+        XCTAssertTrue(bar.waitForNonExistence(timeout: 5), "the keyboard went")
+
+        // the display menu: quality, resolution, the whole picture
+        controls(app)
+        item(app, "display").tap()
+        sleep(1)
+        shot(app, "33-display\(suffix)")
+        app.buttons["Ganzes Bild"].firstMatch.tap()
+
+        // held across: the desktop follows the view
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(3)
+        let across = probe(screen)
+        XCTAssertEqual(across["phase"], "live")
+        if let size = across["size"]?.split(separator: "x").compactMap({ Int($0) }), size.count == 2 {
+            XCTAssertGreaterThan(size[0], size[1], "a desktop as wide as the view across: \(across["size"] ?? "")")
+        }
+        controls(app)
+        shot(app, "34-session-across\(suffix)")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(2)
+
+        controls(app)
+        item(app, "disconnect").tap()
+        expect(item(app, "connection"), in: app, "35-after\(suffix)")
+    }
+
+    /// The throwaway TigerVNC as an own connection (`MATGATE_LIVE_VNC=10.10.238.204:14853`, `MATGATE_LIVE_VNC_PASSWORD`): a picture comes.
+    func test6LiveVNC() throws {
+        try XCTSkipIf((environment["MATGATE_LIVE_VNC"] ?? "").isEmpty, "MATGATE_LIVE_VNC is not set")
+        let app = launch(demo: true, live: true)
+        openConnection(app, "Live VNC")
+        waitForPicture(app, "live-vnc", timeout: 40)
+        controls(app)
+        sleep(1)
+        shot(app, "live-vnc")
+        controls(app)
+        item(app, "disconnect").tap()
+    }
+
+    /// The throwaway xrdp with TLS (`MATGATE_LIVE_RDP_TLS=10.10.238.204:14851`, `MATGATE_LIVE_RDP_USER`, `MATGATE_LIVE_RDP_PASSWORD`): the unknown
+    /// certificate is asked for ("Nur diesmal"), then a picture. Needs the RDP engine (lane rdp-core): with the interface stub it ends at once.
+    func test7LiveRDP() throws {
+        try XCTSkipIf((environment["MATGATE_LIVE_RDP_TLS"] ?? "").isEmpty, "MATGATE_LIVE_RDP_TLS is not set")
+        let app = launch(demo: true, live: true)
+        openConnection(app, "Live RDP")
+        let once = item(app, "certificateOnce")
+        if once.waitForExistence(timeout: 20) {
+            shot(app, "live-rdp-certificate")
+            once.tap()
+        }
+        waitForPicture(app, "live-rdp", timeout: 40)
+        controls(app)
+        shot(app, "live-rdp")
+        controls(app)
+        item(app, "disconnect").tap()
+    }
+
+    /// The test Matgate (`MATGATE_SERVER`, `MATGATE_TOKEN`): "Test VNC" and "Test RDP" of its folder "Labor" through Matgate's screen socket.
+    func test8Matgate() throws {
+        try XCTSkipIf((environment["MATGATE_SERVER"] ?? "").isEmpty || (environment["MATGATE_TOKEN"] ?? "").isEmpty, "no test Matgate")
+        let app = launch(demo: true, live: true)
+        let lab = app.staticTexts["Labor"].firstMatch
+        expect(lab, in: app, "live-matgate-library", timeout: 30)
+        for _ in 0..<6 where !lab.isHittable { app.swipeUp() }
+        lab.tap()
+        for name in ["Test VNC", "Test RDP"] {
+            let row = app.staticTexts[name].firstMatch
+            expect(row, in: app, "live-matgate-\(name)")
+            row.tap()
+            let file = "live-matgate-" + name.lowercased().replacingOccurrences(of: " ", with: "-")
+            waitForPicture(app, file, timeout: 45)
+            controls(app)
+            shot(app, file)
+            controls(app)
+            item(app, "toLibrary").tap()
+        }
+        // both run: the tab Sitzungen lists them
+        app.tabBars.buttons["Sitzungen"].tap()
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "session").count, 2)
+        shot(app, "live-matgate-sessions")
+        for _ in 0..<2 {
+            item(app, "session").tap()
+            controls(app)
+            item(app, "disconnect").tap()
+            sleep(1)
+        }
+    }
+
+    private func openConnection(_ app: XCUIApplication, _ name: String) {
+        let row = app.staticTexts[name].firstMatch
+        expect(row, in: app, "open-\(name)", timeout: 30)
+        for _ in 0..<6 where !row.isHittable { app.swipeUp() }
+        row.tap()
+    }
+
+    /// The DEBUG probe of the session's screen: phase, size, frames, variety.
+    private func probe(_ screen: XCUIElement) -> [String: String] {
+        var values: [String: String] = [:]
+        for part in (screen.value as? String ?? "").split(separator: " ") {
+            let pair = part.split(separator: "=", maxSplits: 1)
+            if pair.count == 2 { values[String(pair[0])] = String(pair[1]) }
+        }
+        return values
+    }
+
+    /// Waits until the session is live and shows a picture (frames > 0, more than 5 % of it not one colour).
+    @discardableResult
+    private func waitForPicture(_ app: XCUIApplication, _ name: String, timeout: TimeInterval = 30) -> [String: String] {
+        let screen = item(app, "sessionScreen")
+        expect(screen, in: app, name, timeout: 20)
+        let end = Date().addingTimeInterval(timeout)
+        var values: [String: String] = [:]
+        while Date() < end {
+            values = probe(screen)
+            if values["phase"] == "live", (Int(values["frames"] ?? "0") ?? 0) > 0, (Double(values["variety"] ?? "0") ?? 0) > 0.05 {
+                return values
+            }
+            sleep(1)
+        }
+        shot(app, name + "-failed")
+        XCTFail("\(name): no picture – \(screen.value as? String ?? "no value")")
+        return values
+    }
+
+    /// The toolbar of the phone's session hides by itself: brings it back.
+    private func controls(_ app: XCUIApplication) {
+        let disconnect = item(app, "disconnect")
+        if disconnect.exists && disconnect.isHittable { return }
+        let show = item(app, "showToolbar")
+        if show.waitForExistence(timeout: 3) {
+            show.tap()
+            _ = disconnect.waitForExistence(timeout: 3)
+        }
+    }
+
     private func shot(_ app: XCUIApplication, _ name: String) {
-        let screenshot = app.screenshot()
+        // held across, the screen comes as the upright panel: turned as a person sees it (IPadScreenshotCase.upright)
+        let across = XCUIDevice.shared.orientation.isLandscape
+        let screenshot = across ? XCUIScreen.main.screenshot() : app.screenshot()
         let attachment = XCTAttachment(screenshot: screenshot)
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
         if let dir = environment["SCREENSHOT_DIR"], !dir.isEmpty {
-            try? screenshot.pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+            let data = across ? IPadScreenshotCase.upright(screenshot) : screenshot.pngRepresentation
+            try? data.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
         }
     }
 }

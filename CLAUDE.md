@@ -534,8 +534,27 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   host, port, user, domain (RDP), password + "Im Schlüsselbund speichern", folder, quality, resolution, keyboard layout and certificate (RDP), notes,
   favourite). `SettingsView` (`MatAppHeader` – logo, name, version only –, Matgate accounts → `AccountView`, Touch, Tastatur, Zwischenablage – the keys
   in `Shared/Preferences.swift` –, Zertifikate → `KnownHostsView`, Lizenzen → `LicencesView`). Every Form/List `.matReadableWidth()`.
-- **Sessions** (`Session/`): a STUB of the app's lane – `SessionManager` (open targets, one per target, `presented`) and `SessionView` (the name and
-  "Trennen"); the session lane fills the folder (MatRemote backends, rendering, input) keeping that API.
+- **Sessions** (`Session/`, docs/MATGATE.md › 6–8): `SessionManager` (one `SessionModel` per target, kept across scenes; `open(_:present:)`,
+  `close`, `sessions`, `presented`, `session(_:)`, `model(_:)`; soft caps 4/8 = `capWarning`; the background task and `NWPathMonitor` – a new path
+  reconnects live sessions). `SessionContext` injects everything (connections, Matgate tokens, vault, known hosts, defaults, `SessionClock`,
+  `makeBackend` → `BackendRequest` → `SessionBackends.make`: `RdpBackend`, `VncBackend`, `MatgateScreenBackend`, `DemoBackend`). `SessionModel`
+  (@MainActor @Observable; each backend gets a `SessionHost` bound to its generation – it holds the model weakly, so a closed
+  session is freed, and drops what a backend replaced by a reconnect or of a closed session still asks or says): phases waiting/connecting/authenticating/certificate/live/reconnecting/suspended/ended; the view's size in
+  points, even, 640×400…4096×2304 (`fitSize`), "auto" resized 400 ms after the last change; credentials → `CredentialSheet` ("Passwort speichern" only
+  for own connections, into the vault; what was typed is used again on a reconnect, never kept for Matgate); trust → `KnownHosts` (known: silently,
+  unknown: `CertificateSheet` Vertrauen/Nur diesmal/Abbrechen, changed: a blocking red warning, Abbrechen first); reconnect by `ReconnectPolicy`
+  (1/2/4/8/15 s, ≤ 60 s; never after taken, a refused sign-in or certificate, a close); background: `.releaseAll`, no drawing, suspended when iOS's
+  time is up, connected again (+ `requestFullUpdate`) on return. `RenderView` (Metal from a source string – no .metal file –, one bgra8Unorm texture,
+  only dirty rects, alpha forced 1, linear < zoom 2 ≤ nearest; CoreGraphics without Metal or with `MATGATE_RENDER=cg`). `SessionInputView` (touches →
+  `TouchInterpreter` with the settings right click, hold ring and `Preferences.holdMs` 400/550/850, iPad mouse/trackpad: hover, `.indirectPointer` buttons, scroll ×1.2, pinch; hardware keys → `KeyTables.hardwareKey` with ⌘ = Ctrl
+  or Win and ⌥-characters as text; `UIKeyInput`; paste via `UIPasteControl`/⌘V only; the remote cursor layer, the hold ring; a `CADisplayLink`;
+  DEBUG `accessibilityValue` "phase=… size=WxH frames=N variety=0.xx" of `sessionScreen`). `KeyBarView` (the inputAccessoryView: MatRemoteCore's
+  `KeyBar` + page 2, paste, pointer mode, zoom, hide; one row on a phone, two on an iPad). `SessionView` (phone: full screen, auto-hiding toolbar
+  `toLibrary`/`switchSession`/`keyboard`/`pointerMode`/`secureAttention`/`paste`/`display`/`disconnect`, `showToolbar`; iPad: a tab strip
+  `sessionTabs` above the session, "In neuem Fenster öffnen"; one view shows a session at a time – `claim`; a window that closes hands it back to the tab on screen; black only behind the picture – painted into
+  the safe areas it greyed the light window under iPadOS 26's glass). DEBUG: `MATGATE_DEMO` opens every
+  invented connection as `DemoBackend`; `MATGATE_LIVE_VNC` (+ `_PASSWORD`) and `MATGATE_LIVE_RDP_TLS` (+ `_USER`, `_PASSWORD`) add "Live VNC"/"Live
+  RDP" to the demo library (`DebugHooks.liveConnections`).
 - DEBUG hooks (`App/DebugHooks.swift`): `MATGATE_RESET=1` (a first start; everything in a throwaway folder and memory), `MATGATE_DEMO=1` (an invented
   library – Büro, Zuhause/Werkstatt, RDP, VNC, an SSH one – and the invented Matgate "Matgate Büro" with its library, never refreshed; seeded anew each
   start), `MATGATE_SERVER` + `MATGATE_TOKEN` (the test Matgate as account `DebugHooks.testAccountID`, kept only with `MATGATE_KEEP=1`),
@@ -653,7 +672,10 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   the store), `LibraryTreeTests` (own and Matgate folders, ThixGate's folder ids, search), `KnownHostsTests` (+ vault, the keychains), `MatgateAPITests`
   (`MatgateStub` URLProtocol: health, the device sign-in, me, library 200/304 with If-None-Match, the accounts – copy, 304, 401 signs out, logout).
   Screenshots: `ScreenshotTests` (`test1FirstStart` with `MATGATE_RESET`: welcome, sign-in, empty, the form, the first connection; `test2Library` /
-  `test3LibraryDark` with `MATGATE_DEMO`: library, the Matgate, a folder, the menu, the form, a session, sessions, settings, search) and
+  `test3LibraryDark` with `MATGATE_DEMO`: library, the Matgate, a folder, the menu, the form, a session, sessions, settings, search;
+  `test4DemoSession`/`test5DemoSessionDark`: a picture, a click, typing, the key bar and its second page, the display menu, held across;
+  `test6LiveVNC`, `test7LiveRDP` (needs the RDP engine), `test8Matgate` ("Test VNC", "Test RDP" of the test Matgate) – skipped without their
+  variables, their screens `live-*` never for the docs), `SessionModelTests` (a fake backend and clock) and
   `SCREENSHOT_CLASS=IPadScreenshotTests` on the iPad simulator (sidebar, a folder, the Matgate, a session across and upright, settings – light and dark –,
   `test3Narrow`). The engines are tested with `swift test` on the Mac: `MAC_PKG_DIR=Development/MatRemote-<lane> scripts/mac-package.sh MatRemote test`.
 - MatDo's icon: MatDo's mark (`MatDo/docs/logo/matdo-mark.svg`: two checks and two lines on #d03d33), drawn at 1024 px full bleed without alpha with

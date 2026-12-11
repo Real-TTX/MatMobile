@@ -26,6 +26,35 @@ final class IPadScreenshotTests: IPadScreenshotCase {
         XCTAssertTrue(item(app, "connection").waitForExistence(timeout: 30))
         sleep(1)
         shot(app, "ipad-30-narrow")
+
+        // a session in a narrow window: the phone's full screen
+        item(app, "connection").tap()
+        waitForPicture(app, "ipad-31-narrow-session")
+        let disconnect = item(app, "disconnect")
+        if !disconnect.isHittable, item(app, "showToolbar").exists { item(app, "showToolbar").tap() }
+        sleep(1)
+        shot(app, "ipad-31-narrow-session")
+        disconnect.tap()
+    }
+
+    /// Waits until the session is live and shows a picture (the DEBUG probe of its screen: frames > 0, more than 5 % not one colour).
+    private func waitForPicture(_ app: XCUIApplication, _ name: String, timeout: TimeInterval = 30) {
+        let screen = item(app, "sessionScreen")
+        expect(screen, in: app, name, timeout: 20)
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            var values: [String: String] = [:]
+            for part in (screen.value as? String ?? "").split(separator: " ") {
+                let pair = part.split(separator: "=", maxSplits: 1)
+                if pair.count == 2 { values[String(pair[0])] = String(pair[1]) }
+            }
+            if values["phase"] == "live", (Int(values["frames"] ?? "0") ?? 0) > 0, (Double(values["variety"] ?? "0") ?? 0) > 0.05 {
+                return
+            }
+            sleep(1)
+        }
+        shot(app, name + "-failed")
+        XCTFail("\(name): no picture – \(screen.value as? String ?? "no value")")
     }
 
     private func tour(_ look: String) {
@@ -57,8 +86,24 @@ final class IPadScreenshotTests: IPadScreenshotCase {
         item(app, "connection").tap()
         expect(item(app, "disconnect"), in: app, "ipad-04-session-across-\(look)")
         XCTAssertTrue(item(app, "sidebar.session").waitForExistence(timeout: 5), "the session is in the sidebar")
+        waitForPicture(app, "ipad-04-session-across-\(look)")
         sleep(1)
         shot(app, "ipad-04-session-across-\(look)")
+
+        // a second session from the favourites: the tab strip above the session shows both
+        item(app, "sidebar.favorite").tap()
+        expect(item(app, "sessionTabs"), in: app, "ipad-04c-tabs-\(look)")
+        waitForPicture(app, "ipad-04c-tabs-\(look)")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "sessionTab").count, 2, "two tabs")
+        sleep(1)
+        shot(app, "ipad-04c-tabs-\(look)")
+        // the other tab, then this one ends ("Trennen")
+        app.descendants(matching: .any).matching(identifier: "sessionTab").element(boundBy: 0).tap()
+        sleep(1)
+        app.descendants(matching: .any).matching(identifier: "sessionTab").element(boundBy: 1).tap()
+        sleep(1)
+        item(app, "disconnect").tap()
+        sleep(1)
         // back to the library and the same connection again: its running session shows (the second open once left the folder on screen)
         item(app, "sidebar.own").tap()
         expect(item(app, "connection"), in: app, "ipad-04b-reopen-\(look)")

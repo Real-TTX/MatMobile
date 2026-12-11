@@ -8,6 +8,7 @@ struct SettingsView: View {
     @AppStorage(Preferences.pointerMode) private var pointerMode = "auto"
     @AppStorage(Preferences.rightClick) private var rightClick = "both"
     @AppStorage(Preferences.holdRing) private var holdRing = true
+    @AppStorage(Preferences.holdMs) private var holdMs = 550
     @AppStorage(Preferences.cmdKey) private var cmdKey = "ctrl"
     @AppStorage(Preferences.universalClipboard) private var universalClipboard = false
 
@@ -59,6 +60,11 @@ struct SettingsView: View {
                     Text("Two fingers or holding").tag("both")
                     Text("Two fingers").tag("two")
                     Text("Holding").tag("long")
+                }
+                Picker("Holding takes", selection: $holdMs) {
+                    Text("Short (0.4 s)").tag(400)
+                    Text("Normal (0.55 s)").tag(550)
+                    Text("Long (0.85 s)").tag(850)
                 }
                 Toggle("Show a ring while holding", isOn: $holdRing)
             } header: {

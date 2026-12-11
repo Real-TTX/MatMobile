@@ -1,46 +1,539 @@
 import MatKit
+import MatRemoteCore
 import SwiftUI
 
-/// A session – a STUB until the session lane fills `Session/` (rendering, input, key bar): the name of the connection and "Trennen".
+/// A session as the library shows it (docs/MATGATE.md › 8): the phone's full screen (`onLibrary`: back to the library while it keeps running), the
+/// detail of the iPad's split view with a tab strip of the open sessions above it, or a window of its own (`inWindow`, Stage Manager). The model is
+/// the manager's: the view only attaches to it.
 struct SessionView: View {
     let session: SessionManager.Session
     let manager: SessionManager
     /// The iPhone: back to the library while the session keeps running.
     var onLibrary: (() -> Void)?
+    /// A window of its own (no tab strip).
+    var inWindow = false
 
     var body: some View {
-        VStack(spacing: 18) {
-            Image(systemName: session.target.protocolKind.symbol)
-                .font(.system(size: 56, weight: .light))
-                .foregroundStyle(MatTheme.gateText)
-            Text(verbatim: session.target.name)
-                .font(.title2.bold())
-                .multilineTextAlignment(.center)
-                .accessibilityIdentifier("sessionName")
-            Group {
-                if session.target.kind == .matgate {
-                    Text("Session on Matgate")
-                } else {
-                    Text("Session")
-                }
-            }
-            .foregroundStyle(.secondary)
-            Button(role: .destructive) {
-                manager.close(session.id)
-            } label: {
-                Label("Disconnect", systemImage: "xmark.circle")
-                    .frame(minWidth: 160)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(.red)
-            .accessibilityIdentifier("disconnect")
-            if let onLibrary {
-                Button("To the library", action: onLibrary)
-                    .accessibilityIdentifier("toLibrary")
+        if let model = manager.model(session.id) {
+            SessionScreen(model: model, manager: manager, onLibrary: onLibrary, inWindow: inWindow)
+                .id(session.id)
+        } else {
+            ContentUnavailableView("The session has ended", systemImage: "rectangle.slash")
+        }
+    }
+}
+
+struct SessionScreen: View {
+    @Bindable var model: SessionModel
+    let manager: SessionManager
+    var onLibrary: (() -> Void)?
+    var inWindow = false
+
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.supportsMultipleWindows) private var multipleWindows
+    @State private var token = UUID()
+    @State private var hideTask: Task<Void, Never>?
+    @State private var visible = false
+
+    /// The phone's full screen.
+    private var phone: Bool { onLibrary != nil }
+
+    var body: some View {
+        Group {
+            if phone {
+                phoneBody
+            } else {
+                padBody
             }
         }
-        .padding(32)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemGroupedBackground))
+        .onAppear {
+            visible = true
+            model.claim(token)
+            scheduleHide()
+        }
+        .onDisappear {
+            visible = false
+            model.release(token)
+            hideTask?.cancel()
+        }
+        .onChange(of: model.owner) { _, owner in
+            // the window that showed it closed: the tab still on screen shows the picture again (it would stay black)
+            if owner == nil && visible { model.claim(token) }
+        }
+        .onChange(of: model.phase) { _, _ in scheduleHide() }
+        .onChange(of: model.controlsShown) { _, shown in
+            if shown { scheduleHide() }
+        }
+        .sheet(item: Binding(get: { model.credentialPrompt }, set: { if $0 == nil { model.answerCredentials(nil) } })) { prompt in
+            CredentialSheet(prompt: prompt, name: model.name) { model.answerCredentials($0) }
+        }
+        .sheet(item: Binding(get: { model.certificatePrompt }, set: { if $0 == nil { model.answerCertificate(.cancel) } })) { prompt in
+            CertificateSheet(prompt: prompt) { model.answerCertificate($0) }
+        }
+        .alert(Text("Many sessions"), isPresented: Binding(get: { manager.capWarning != nil }, set: { if !$0 { manager.capWarning = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(verbatim: manager.capWarning ?? "")
+        }
+    }
+
+    // MARK: - the phone
+
+    private var phoneBody: some View {
+        ZStack(alignment: .top) {
+            screen
+                .ignoresSafeArea()
+            if model.controlsShown {
+                VStack(spacing: 6) {
+                    phoneToolbar
+                    statusLine
+                }
+                .padding(.horizontal, 10)
+                .padding(.top, 4)
+                .transition(.move(edge: .top).combined(with: .opacity))
+            } else {
+                Button {
+                    withAnimation { model.controlsShown = true }
+                } label: {
+                    Capsule()
+                        .fill(.white.opacity(0.55))
+                        .frame(width: 44, height: 5)
+                        .padding(.vertical, 8)
+                        .padding(.horizontal, 20)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(Text("Show the toolbar"))
+                .accessibilityIdentifier("showToolbar")
+            }
+        }
+        .background(Color.black)
+        .statusBarHidden(true)
+        .persistentSystemOverlays(.hidden)
+        .preferredColorScheme(.dark)
+        .animation(.easeInOut(duration: 0.2), value: model.controlsShown)
+    }
+
+    private var phoneToolbar: some View {
+        HStack(spacing: 4) {
+            if let onLibrary {
+                toolButton("To the library", systemImage: "chevron.backward", id: "toLibrary") {
+                    model.keyboardShown = false
+                    onLibrary()
+                }
+            }
+            if manager.sessions.count > 1 {
+                switchMenu
+            }
+            Spacer(minLength: 0)
+            inputButtons
+            displayMenu
+            toolButton("Disconnect", systemImage: "xmark", id: "disconnect", tint: .red) {
+                manager.close(model.id)
+            }
+        }
+        .padding(6)
+        .background(.ultraThinMaterial, in: Capsule())
+    }
+
+    private var switchMenu: some View {
+        Menu {
+            ForEach(manager.sessions) { session in
+                Button {
+                    manager.presented = session.id
+                } label: {
+                    if session.id == model.id {
+                        Label(session.target.name, systemImage: "checkmark")
+                    } else {
+                        Text(verbatim: session.target.name)
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "rectangle.on.rectangle")
+                .frame(width: 36, height: 36)
+        }
+        .accessibilityLabel(Text("Switch session"))
+        .accessibilityIdentifier("switchSession")
+    }
+
+    // MARK: - the iPad (and a window of its own)
+
+    private var padBody: some View {
+        VStack(spacing: 0) {
+            if !inWindow && !manager.sessions.isEmpty {
+                tabStrip
+            }
+            HStack(spacing: 6) {
+                statusLine
+                Spacer(minLength: 0)
+                inputButtons
+                displayMenu
+                if multipleWindows && !inWindow && UIDevice.current.userInterfaceIdiom == .pad {
+                    toolButton("Open in new window", systemImage: "macwindow.badge.plus", id: "newWindow") {
+                        openWindow(id: "session", value: model.id)
+                    }
+                }
+                toolButton("Disconnect", systemImage: "xmark.circle", id: "disconnect", tint: .red) {
+                    manager.close(model.id)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(Color(uiColor: .secondarySystemBackground))
+            screen
+        }
+        // black only behind the picture: painted into the safe areas it lay under the navigation bar and the floating sidebar of iPadOS 26, whose
+        // glass then turned the whole window grey in the light appearance
+        .background(Color.black, ignoresSafeAreaEdges: [])
+    }
+
+    private var tabStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(manager.sessions) { session in
+                    let selected = session.id == model.id
+                    HStack(spacing: 6) {
+                        Button {
+                            manager.presented = session.id
+                        } label: {
+                            Label {
+                                Text(verbatim: session.target.name)
+                                    .lineLimit(1)
+                            } icon: {
+                                Image(systemName: session.target.protocolKind.symbol)
+                            }
+                            .font(.subheadline.weight(selected ? .semibold : .regular))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("sessionTab")
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                        Button {
+                            manager.close(session.id)
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("Disconnect"))
+                        .accessibilityIdentifier("closeTab")
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(selected ? AnyShapeStyle(MatTheme.gate.opacity(0.18)) : AnyShapeStyle(.quaternary), in: Capsule())
+                    .overlay {
+                        if selected {
+                            Capsule().strokeBorder(MatTheme.gateText.opacity(0.6), lineWidth: 1)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+        }
+        .background(Color(uiColor: .secondarySystemBackground))
+        .accessibilityIdentifier("sessionTabs")
+    }
+
+    // MARK: - the parts
+
+    /// The picture with what lies over it (connecting, reconnecting, the end).
+    private var screen: some View {
+        ZStack {
+            Color.black
+            if model.owner == token {
+                SessionCanvasView(model: model)
+            } else if model.owner != nil {
+                VStack(spacing: 14) {
+                    Image(systemName: "macwindow.on.rectangle")
+                        .font(.system(size: 44, weight: .light))
+                    Text("This session is shown in another window.")
+                        .multilineTextAlignment(.center)
+                    Button("Show it here") { model.claim(token) }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("showHere")
+                }
+                .foregroundStyle(.white)
+                .padding(30)
+            }
+            overlay
+        }
+        .clipped()
+    }
+
+    @ViewBuilder
+    private var overlay: some View {
+        switch model.phase {
+        case .waiting, .connecting, .authenticating, .certificate:
+            if model.backend?.framebuffer.size.isEmpty ?? true {
+                card {
+                    ProgressView()
+                        .tint(.white)
+                    Text(Self.status(of: model))
+                }
+            }
+        case .reconnecting:
+            card {
+                ProgressView()
+                    .tint(.white)
+                Text("Reconnecting…")
+                    .font(.headline)
+                Text(Self.status(of: model))
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.75))
+            }
+            .accessibilityIdentifier("reconnecting")
+        case .suspended:
+            card {
+                Image(systemName: "pause.circle")
+                    .font(.largeTitle)
+                Text("The session was paused while MatGate was in the background.")
+                    .multilineTextAlignment(.center)
+                Button("Reconnect") { model.reconnect() }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("reconnect")
+            }
+        case .ended:
+            card {
+                Image(systemName: "bolt.horizontal.circle")
+                    .font(.largeTitle)
+                Text(Self.endText(model.endReason))
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("endReason")
+                HStack {
+                    Button("Reconnect") { model.reconnect() }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("reconnect")
+                    Button("Close") { manager.close(model.id) }
+                        .buttonStyle(.bordered)
+                        .tint(.white)
+                }
+            }
+        case .live:
+            EmptyView()
+        }
+    }
+
+    private func card<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(spacing: 12, content: content)
+            .foregroundStyle(.white)
+            .padding(24)
+            .frame(maxWidth: 360)
+            .background(.black.opacity(0.72), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .padding(24)
+    }
+
+    /// Keyboard, pointer mode, Ctrl+Alt+Del, paste – none while watching only.
+    @ViewBuilder
+    private var inputButtons: some View {
+        if !model.isWatchOnly {
+            toolButton(model.keyboardShown ? "Hide keyboard" : "Keyboard", systemImage: model.keyboardShown ? "keyboard.chevron.compact.down" : "keyboard",
+                       id: "keyboard") {
+                model.keyboardShown.toggle()
+            }
+            toolButton(model.pointerMode == .touchpad ? "Touchpad" : "Direct touch",
+                       systemImage: model.pointerMode == .touchpad ? "rectangle.and.hand.point.up.left" : "hand.point.up.left", id: "pointerMode") {
+                model.pointerMode = model.pointerMode == .touchpad ? .direct : .touchpad
+            }
+            if model.capabilities.contains(.secureAttention) || model.target.protocolKind == .rdp {
+                toolButton("Ctrl+Alt+Del", systemImage: "command", id: "secureAttention") {
+                    model.secureAttention()
+                }
+            }
+            PasteButton(payloadType: String.self) { texts in
+                let text = texts.joined(separator: "\n")
+                Task { @MainActor in model.paste(text) }
+            }
+            .labelStyle(.iconOnly)
+            .buttonBorderShape(.capsule)
+            .tint(.gray)
+            .accessibilityIdentifier("paste")
+        } else {
+            Label("Watch only", systemImage: "eye")
+                .font(.footnote)
+                .labelStyle(.titleAndIcon)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var displayMenu: some View {
+        Menu {
+            Picker(selection: Binding(get: { model.quality }, set: { model.setQuality($0) })) {
+                ForEach(Quality.allCases, id: \.self) { quality in
+                    Self.qualityName(quality).tag(quality)
+                }
+            } label: {
+                Label("Quality", systemImage: "speedometer")
+            }
+            .pickerStyle(.menu)
+            Picker(selection: Binding(get: { model.resolution }, set: { model.setResolution($0) })) {
+                ForEach(resolutions, id: \.self) { resolution in
+                    Self.resolutionName(resolution).tag(resolution)
+                }
+            } label: {
+                Label("Resolution", systemImage: "aspectratio")
+            }
+            .pickerStyle(.menu)
+            Button {
+                model.resetZoom()
+            } label: {
+                Label("Whole picture", systemImage: "arrow.down.right.and.arrow.up.left")
+            }
+        } label: {
+            Image(systemName: "slider.horizontal.3")
+                .frame(width: 36, height: 36)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text("Display"))
+        .accessibilityIdentifier("display")
+    }
+
+    private var resolutions: [String] {
+        let all = ConnectionForm.resolutions
+        return all.contains(model.resolution) ? all : all + [model.resolution]
+    }
+
+    private func toolButton(_ title: LocalizedStringKey, systemImage: String, id: String, tint: Color? = nil,
+                            action: @escaping () -> Void) -> some View {
+        Button {
+            action()
+            scheduleHide()
+        } label: {
+            Image(systemName: systemImage)
+                .font(.body.weight(.medium))
+                .frame(width: 36, height: 36)
+                .contentShape(Rectangle())
+        }
+        .foregroundStyle(tint ?? Color.primary)
+        .accessibilityLabel(Text(title))
+        .accessibilityIdentifier(id)
+    }
+
+    /// One line: what the session does now.
+    private var statusLine: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(Self.statusColor(model.phase))
+                .frame(width: 8, height: 8)
+            Text(Self.status(of: model))
+                .font(.footnote.monospacedDigit())
+                .lineLimit(1)
+            if model.phase == .ended || model.phase == .suspended {
+                Button("Reconnect") { model.reconnect() }
+                    .font(.footnote.weight(.semibold))
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(.ultraThinMaterial, in: Capsule())
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("sessionStatus")
+    }
+
+    /// The toolbar of the phone hides 5 s after the last touch of it while the session is live.
+    private func scheduleHide() {
+        hideTask?.cancel()
+        guard phone else { return }
+        hideTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            guard !Task.isCancelled, model.phase == .live, model.credentialPrompt == nil, model.certificatePrompt == nil else { return }
+            withAnimation { model.controlsShown = false }
+        }
+    }
+
+    // MARK: - words
+
+    static func status(of model: SessionModel) -> String {
+        switch model.phase {
+        case .waiting, .connecting:
+            return String(localized: "Connecting…")
+        case .authenticating:
+            return String(localized: "Signing in…")
+        case .certificate:
+            return String(localized: "Checking the certificate…")
+        case .live:
+            let fps = Int(model.stats.fps.rounded())
+            if let rtt = model.stats.rttMs, rtt > 0 {
+                return String(localized: "Connected · \(fps) fps · \(Int(rtt.rounded())) ms")
+            }
+            return fps > 0 ? String(localized: "Connected · \(fps) fps") : String(localized: "Connected")
+        case .reconnecting(let attempt, let seconds):
+            return seconds > 0 ? String(localized: "Attempt \(attempt), in \(seconds) s") : String(localized: "Attempt \(attempt)…")
+        case .suspended:
+            return String(localized: "Paused")
+        case .ended:
+            return endText(model.endReason)
+        }
+    }
+
+    static func endText(_ reason: EndReason?) -> String {
+        switch reason {
+        case .none, .userClosed:
+            return String(localized: "Disconnected.")
+        case .remoteClosed(let message):
+            return message.map { String(localized: "The remote computer ended the session: \($0)") }
+                ?? String(localized: "The remote computer ended the session.")
+        case .taken:
+            return String(localized: "The session was taken over somewhere else.")
+        case .authFailed(let message):
+            return message.map { String(localized: "The sign-in was refused: \($0)") } ?? String(localized: "The sign-in was refused.")
+        case .certificateRejected:
+            return String(localized: "The certificate was not trusted.")
+        case .network(let message):
+            return String(localized: "The connection broke: \(message)")
+        case .signedOut:
+            return String(localized: "The Matgate signed this device out.")
+        case .error(let message):
+            return message
+        }
+    }
+
+    static func statusColor(_ phase: SessionModel.Phase) -> Color {
+        switch phase {
+        case .live: return .green
+        case .ended: return .red
+        case .suspended: return .gray
+        default: return .orange
+        }
+    }
+
+    static func qualityName(_ quality: Quality) -> Text {
+        switch quality {
+        case .auto: return Text("Automatic")
+        case .medium: return Text("Medium")
+        case .low: return Text("Low (slow networks)")
+        case .fast: return Text("Fast (16 bits)")
+        }
+    }
+
+    static func resolutionName(_ resolution: String) -> Text {
+        switch resolution {
+        case "auto": return Text("This screen")
+        case "native": return Text("The computer's")
+        default: return Text(verbatim: resolution.replacingOccurrences(of: "x", with: " × "))
+        }
+    }
+}
+
+/// The UIKit screen of a session in SwiftUI.
+struct SessionCanvasView: UIViewRepresentable {
+    let model: SessionModel
+
+    func makeUIView(context: Context) -> SessionInputView {
+        SessionInputView(model: model)
+    }
+
+    func updateUIView(_ view: SessionInputView, context: Context) {
+        // read here, so SwiftUI calls again when they change
+        _ = model.pointerMode
+        _ = model.quality
+        _ = model.keyboardShown
+        _ = model.zoomResetToken
+        _ = model.phase
+        view.refresh()
+    }
+
+    static func dismantleUIView(_ view: SessionInputView, coordinator: ()) {
+        view.releaseEverything()
     }
 }
