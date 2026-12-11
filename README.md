@@ -200,6 +200,25 @@ The screenshots come from the UI test against a test MatPaper with invented lett
 | Bundle | `info.schmoldt.matpaper`, share extension `info.schmoldt.matpaper.share`, widgets `info.schmoldt.matpaper.widgets`, app group `group.info.schmoldt.matpaper` |
 | Sign-in | MatPaper's `/api/v1/device/start` + `poll`, client `matpaper-ios` |
 
+## MatGate for iOS
+
+The remote desktop client of the gate family – what ThixGate is on Windows and macOS, and Matgate in the browser – for the iPhone and the iPad. RDP and
+VNC with our own engines (Swift ports of Matgate's engine, `Packages/MatRemote`), first **without any server**: the connections and their passwords stay
+on the device; a **Matgate** is an add-on – its connections beside your own, their sessions run on Matgate and its passwords stay there. The concept:
+[docs/MATGATE.md](docs/MATGATE.md).
+
+| | |
+|---|---|
+| **Library** | Folders and connections (RDP, VNC) on this device in ThixGate's `library.json` format – ThixGate's other protocols are kept and shown, not opened. Favourites, a search over everything, context menus and swipes. |
+| **Matgate** | Sign in with a code you allow on Matgate's page (`/app/device`); its library (read again only when it changed) as a section of its own, folders included. A Matgate that signs the device out drops its connections here. |
+| **Sessions** | One per connection, several at once; full screen on the iPhone, in the sidebar or in a window of its own on the iPad. (The session itself is built in the next steps of docs/MATGATE.md.) |
+| **Settings** | Matgate accounts, touch, keyboard, clipboard, the certificates this device trusts (trust on first use), the licences. |
+
+| | |
+|---|---|
+| Bundle | `info.schmoldt.matgate`, app group `group.info.schmoldt.matgate` |
+| Sign-in | Matgate's `/app/api/device/start` + `poll`, client `matgate-ios` |
+
 ## Building
 
 The Xcode project is generated from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen); it is not committed.
@@ -210,6 +229,7 @@ bash scripts/build.sh test          # on the Mac: MatKit + MatPhoto's unit tests
 bash scripts/build.sh run           # builds, installs and starts MatPhoto in the simulator
 APP=MatDo bash scripts/build.sh test   # the same for MatDo (every command takes APP)
 APP=MatPaper bash scripts/build.sh test   # and MatPaper
+APP=MatGate bash scripts/build.sh test    # and MatGate
 ```
 
 From the PC (Git Bash) on the Mac mini in the network (`ssh mac-mini`):
