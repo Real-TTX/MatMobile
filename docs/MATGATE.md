@@ -598,7 +598,9 @@ types), keyboard-interactive, SFTP/upload (Matgate's terminal has a paste-a-file
   the on-screen keyboard while it types and the rows differ for that moment), exit and "Neu verbinden", the SSH form; live: host key "Nur diesmal", a command,
   `stty size` upright and across, exit; iPad: a desktop and a terminal in two tabs, across and upright, light and dark.
 
-**The throwaway SSH server** (ve-docker-2 `~/matgate-ssh-test`, compose project `matgate-ssh-test`, `lscr.io/linuxserver/openssh-server`,
+**The throwaway SSH server** – **removed 11.12.2026** (container, image, folder); to build it again: a compose project `matgate-ssh-test` in
+ve-docker-2 `~/matgate-ssh-test` with `lscr.io/linuxserver/openssh-server` (`USER_NAME=demo`, `USER_PASSWORD=demo-ssh-pw`, `PASSWORD_ACCESS=true`,
+`PUBLIC_KEY_FILE` = `keys/authorized_keys` mounted), port `10.10.238.204:14854` → 2222. As it was (ve-docker-2 `~/matgate-ssh-test`, compose project `matgate-ssh-test`, `lscr.io/linuxserver/openssh-server`,
 `10.10.238.204:14854` → 2222): user `demo`, password `demo-ssh-pw`, password and key logins; `keys/authorized_keys` = the public halves of the Mac
 mini's throwaway test keys `~/matgate-ssh-test/keys` (id_ed25519, id_ed25519_pass, id_p256, id_p384_pass, id_p521, id_rsa; passphrase
 `test-passphrase` – throwaway keys for this server only). Variables: `MATGATE_LIVE_SSH=10.10.238.204:14854`, `MATGATE_LIVE_SSH_USER=demo`,
@@ -621,7 +623,8 @@ mini's throwaway test keys `~/matgate-ssh-test/keys` (id_ed25519, id_ed25519_pas
   size, `exit`); `TerminalModelTests` (the request, detach and the same session, Trennen, signed out, the version); UI `test11MatgateSSH`
   (`MATGATE_SERVER` + `MATGATE_TOKEN` + `MATGATE_LIVE_SSH_PASSWORD`: "Test SSH" with Matgate's login, "Test SSH ohne Passwort" asked in the terminal).
   `matgate-test-token.mjs --seed` adds "Test SSH" and "Test SSH ohne Passwort" (`MATGATE_TEST_SSH`, default the throwaway :14854) and sets
-  "Weiterlaufen lassen" to 5 minutes. Throwaway Matgate of the branch: ve-docker-2 `~/matgate-app-ssh-test` (compose project `matgate-app-ssh-test`, built
+  "Weiterlaufen lassen" to 5 minutes. Throwaway Matgate of the branch (**removed 11.12.2026** with its volume and image; built again the same way from a branch's `git archive` with
+  `MATGATE_ADMIN_EMAIL=admin@example.com` / `MATGATE_ADMIN_PASSWORD=Start12345`): ve-docker-2 `~/matgate-app-ssh-test` (compose project `matgate-app-ssh-test`, built
   from the branch's source, :14850; remove: `cd ~/matgate-app-ssh-test && docker compose down -v --rmi local && cd && rm -rf matgate-app-ssh-test`).
 
 The proposal as it was. What Matgate had (origin/main 0.74.0, read 11.12.2026): SSH runs in Matgate itself

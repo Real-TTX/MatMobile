@@ -629,7 +629,7 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   `MATGATE_SERVER` + `MATGATE_TOKEN` (`LiveMatgateAPITests`; `MATGATE_REVOKE_DEVICE` names the device it signs in and revokes) and
   `MATGATE_SIGNIN_SERVER` (`MatgateSignInTests`); `MATGATE_LIVE_SSH` (+ `_USER`, `_PASSWORD`; `test10LiveSSH`; the engine's `LiveSSHTests` also
   `MATGATE_LIVE_SSH_KEYS`, the Mac's throwaway keys `~/matgate-ssh-test/keys`) = the throwaway SSH server ve-docker-2 `~/matgate-ssh-test`
-  (`10.10.238.204:14854`, demo / demo-ssh-pw); the engines' tests `MATGATE_LIVE_RDP_TLS`, `MATGATE_LIVE_RDP_NLA`, `MATGATE_LIVE_VNC`
+  (`10.10.238.204:14854`, demo / demo-ssh-pw – removed 11.12.2026, docs/MATGATE.md › 16 says how to build it again); the engines' tests `MATGATE_LIVE_RDP_TLS`, `MATGATE_LIVE_RDP_NLA`, `MATGATE_LIVE_VNC`
   (+ `_PASSWORD`), `MATGATE_NLA_TEST_HOST`/`_USER`/`_PASSWORD`/`_DOMAIN`/`_SECOND_HOST`, `MATGATE_LIVE_SERVER`/`_TOKEN`/`_CONNECTION`/
   `_CONNECTION_ASK`, `MATGATE_GRAPHICS_BENCHMARK`. The token comes from `MATGATE_TEST_DEVICE="MatGate-<name>" node scripts/matgate-test-token.mjs
   http://10.10.238.204:14850 [--seed]` (signs in as admin@example.com / Start12345, allows a `matgate-ios` device, prints ONLY the token; one device
