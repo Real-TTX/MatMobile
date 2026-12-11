@@ -4,7 +4,8 @@ import XCTest
 import MatRemoteCore
 
 /// Windows' own RDP certificate has no "digital signature" key usage; the system's TLS refuses it in TLS 1.3 ("illegal parameter", -9830) before
-/// the certificate is shown to the check. The engine connects again with TLS 1.2 and remembers the server (docs/MATGATE.md › 2). Without a server:
+/// the certificate is shown to the check. After any failure of the system's TLS the engine connects again with TLS 1.2 and remembers the server
+/// (docs/MATGATE.md › 2). Without a server:
 /// a connector that hands out scripted connections. (Not in Matgate's tests: its TLS does not refuse such a certificate.)
 final class RdpTLSFallbackTests: XCTestCase {
     /// An X.224 Connection Confirm choosing PROTOCOL_SSL (no CredSSP follows).
@@ -75,7 +76,7 @@ final class RdpTLSFallbackTests: XCTestCase {
         return RdpClient(options: options, handler: nil)
     }
 
-    static let keyUsageRefusal = ScreenError(.network, "TLS failed: illegal parameter", tlsStatus: NetworkTransport.tlsIllegalParameter)
+    static let keyUsageRefusal = ScreenError(.network, "TLS failed: illegal parameter (-9830)", tlsStatus: NetworkTransport.tlsIllegalParameter)
 
     override func setUp() {
         RdpClient.tls12Servers.removeAll()
@@ -110,18 +111,43 @@ final class RdpTLSFallbackTests: XCTestCase {
         await client.dispose()
     }
 
-    func testAnotherTLSFailureIsNotTriedAgain() async throws {
-        let connector = Connector(tls13Failure: ScreenError(.network, "TLS failed: handshake failure", tlsStatus: -9858))
+    /// Any failure of the system's TLS itself gets the second try (a device may name the refusal with another code than the Mac).
+    func testAnotherTLSFailureIsTriedAgainWithTLS12Too() async throws {
+        let connector = Connector(tls13Failure: ScreenError(.network, "TLS failed: handshake failure (-9858)", tlsStatus: -9858))
+        let client = Self.client(connector)
+        try await client.openTransport()
+        XCTAssertEqual(connector.maximumTLS12, [false, true])
+        XCTAssertTrue(RdpClient.tls12Servers.contains("pc-terminal:3389"))
+        await client.dispose()
+    }
+
+    /// A network failure (no TLS status: the host went away, the connection was closed) is told at once, without a second try.
+    func testANetworkFailureIsNotTriedAgain() async throws {
+        let connector = Connector(tls13Failure: ScreenError(.network, "The connection was closed."))
         let client = Self.client(connector)
         do {
             try await client.openTransport()
             XCTFail("connected")
         } catch let error as RdpError {
-            XCTAssertEqual(error.message, "The secure connection to the RDP server failed (certificate or TLS settings): TLS failed: handshake failure")
+            XCTAssertEqual(error.message, "The secure connection to the RDP server failed (certificate or TLS settings): The connection was closed.")
             XCTAssertEqual(error.kind, .network)
         }
         XCTAssertEqual(connector.maximumTLS12, [false])
         XCTAssertFalse(RdpClient.tls12Servers.contains("pc-terminal:3389"))
+        await client.dispose()
+    }
+
+    /// A certificate the check refused is no TLS failure to try again: told as a certificate error after one connection.
+    func testARefusedCertificateIsNotTriedAgain() async throws {
+        let connector = Connector(tls13Failure: ScreenError(.certificate, "The server's certificate was refused."))
+        let client = Self.client(connector)
+        do {
+            try await client.openTransport()
+            XCTFail("connected")
+        } catch let error as RdpError {
+            XCTAssertEqual(error.kind, .certificate)
+        }
+        XCTAssertEqual(connector.maximumTLS12, [false])
         await client.dispose()
     }
 
@@ -132,7 +158,8 @@ final class RdpTLSFallbackTests: XCTestCase {
             try await client.openTransport()
             XCTFail("connected")
         } catch let error as RdpError {
-            XCTAssertEqual(error.message, "The secure connection to the RDP server failed (certificate or TLS settings): TLS failed: illegal parameter")
+            XCTAssertEqual(error.message,
+                           "The secure connection to the RDP server failed with TLS 1.2 too (certificate or TLS settings): TLS failed: illegal parameter (-9830)")
         }
         XCTAssertEqual(connector.maximumTLS12, [false, true])
         await client.dispose()

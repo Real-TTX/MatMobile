@@ -103,10 +103,14 @@ SecureTransport fallback was never built). There is no C# to port here – Matga
   it): the certificate Windows makes for RDP (`CN=<computer>`, self-signed, RSA) has the key usage "key encipherment, data encipherment" and no
   "digital signature". Windows speaks TLS 1.3 for RDP, where the server SIGNS with that key; the system's TLS (BoringSSL) holds the key usage to it and
   ends the handshake with errSSLIllegalParam (-9830) – before the verify block, so nobody was asked. OpenSSL (Matgate's .NET on Linux, ThixGate's
-  FreeRDP) and Schannel (mstsc) do not look. TLS 1.2 is not held to it. So `RdpClient.openTransport` tries TLS 1.3 and, on exactly that code
-  (`ScreenError.tlsStatus`, `NetworkTransport.isTLS13KeyUsageRefusal`), connects again with `TLSSettings.maximumTLS12` (the X.224 negotiation
-  anew, the certificate checked as always) and keeps `host:port` in `RdpClient.tls12Servers` for the app's lifetime (a reconnect goes with 1.2 at
-  once). Another TLS failure is told as before; a server whose certificate has the right key usage keeps TLS 1.3. Tests `RdpTLSFallbackTests`.
+  FreeRDP) and Schannel (mstsc) do not look (the simulator logs BoringSSL's `KEY_USAGE_BIT_INCORRECT`). In TLS 1.2 Windows picks RSA key exchange
+  for that certificate (`TLS_RSA_WITH_AES_256_GCM_SHA384`, 0x9d – it signs nothing, "key encipherment" is enough). So `RdpClient.openTransport`
+  tries TLS 1.3 and, on ANY failure of the system's TLS itself (`ScreenError.tlsStatus` set, `NetworkTransport.isTLSHandshakeFailure` – not a
+  certificate the check refused, not the network), connects again with `TLSSettings.maximumTLS12` (the X.224 negotiation anew, the certificate
+  checked as always) and keeps `host:port` in `RdpClient.tls12Servers` for the app's lifetime (a reconnect goes with 1.2 at once). The first build
+  (20261211.1406) tried again only on -9830 – the user still saw the error on the device (the Mac and the simulator got through), hence any code. The
+  error names the code ("TLS failed: illegal parameter (-9830)") and, after the second try, "failed with TLS 1.2 too" – so a report says which build
+  and which try it was. A server whose certificate has the right key usage keeps TLS 1.3. Tests `RdpTLSFallbackTests`.
 - **TLS options:** SNI = the host, at least TLS 1.2 (`minimumTLS12`, default on; at most 1.2 with `maximumTLS12`, see above), no session resumption and no tickets (a resumed session would skip
   the verify block: no certificate for the check, no public key for CredSSP), and a verify block that evaluates the SecTrust (→ `systemTrusted`),
   parses the leaf (`Certificate`: SHA-256, subject, issuer, the subjectPublicKey BIT STRING = `TLSPeer.publicKey`, what CredSSP binds) and asks
@@ -458,7 +462,7 @@ The engines are ports: **a fix in one belongs in the other** (Matgate's `Mat.Rem
 | MatRemote | Ported from | Tests (ported) | What differs on purpose |
 |---|---|---|---|
 | `MatRemoteCore/ScreenBackend.swift`, `Framebuffer`, `Wire`, `Zlib` | `Mat.Remote/ScreenBackend.cs` (`IScreenHost`/`IScreenBackend`), `Rdp/RdpWire.cs` | `WireTests` | BGRX top-down, 64-byte aligned, `stride == width*4`; ≤ 16 dirty rects |
-| `NetworkTransport`, `StartTLSFramer`, `Certificate` | nothing (Matgate: `TcpClient` + `SslStream`) | own: `StartTLSTests`, `LoopbackTLSTests` (a PKCS#12 test identity), `LiveTLSTests`, `StreamEndTests`, `CertificateTests` | the check always decides (TOFU); the C# accepted only `SslPolicyErrors.None`; `ScreenError.tlsStatus` and `maximumTLS12` for RDP's TLS 1.2 fallback (§ 2: Windows' own RDP certificate) – the C# needs none |
+| `NetworkTransport`, `StartTLSFramer`, `Certificate` | nothing (Matgate: `TcpClient` + `SslStream`) | own: `StartTLSTests`, `LoopbackTLSTests` (a PKCS#12 test identity), `LiveTLSTests`, `StreamEndTests`, `CertificateTests` | the check always decides (TOFU); the C# accepted only `SslPolicyErrors.None`; `ScreenError.tlsStatus` (also named in the message) and `maximumTLS12` for RDP's TLS 1.2 fallback (§ 2: Windows' own RDP certificate) – the C# needs none |
 | `KeyTables`, `KeyBar` | Matgate `Agent/AgentScreenPage.cs` (`SCAN`/`EXTENDED`/`KEYSYM`), `Matgate/Models/KeyBar.cs` (screen part); ThixGate `src/ThixGate/Sessions/KeyMap.cs` | `KeyTablesTests`, `KeyBarTests` (`KeyBar.Tests`) | AltGr is a key of MatGate's bar (not a modifier: it cannot be sticky); label length in graphemes |
 | `TouchInterpreter`, `ViewTransform` | `AgentScreenPage.cs` (`touch-pointer.js`, `pan-and-zoom.js` inside it) | vectors of both scripts | positions clamped to the desktop (`clamped: false` for the raw value); the touchpad cursor kept on a smaller desktop |
 | `ReconnectPolicy`, `DemoBackend` | no C# (concept § 8) | own | retries only `EndReason.mayReconnect` (network, server closed without reason); waits 1, 2, 4, 8, 15, 15, 15 s, gives up after 60 s |

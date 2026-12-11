@@ -43,15 +43,18 @@ public enum NetworkTransport {
         return stream
     }
 
-    /// errSSLIllegalParam: the system's TLS ended the handshake with "illegal parameter".
+    /// errSSLIllegalParam: the system's TLS ended the handshake with "illegal parameter" (BoringSSL's KEY_USAGE_BIT_INCORRECT among others).
     public static let tlsIllegalParameter: Int32 = -9830
 
-    /// True for the failure of a TLS 1.3 handshake with a server whose certificate has no "digital signature" key usage – Windows' own
-    /// self-signed RDP certificate has only "key encipherment, data encipherment". In TLS 1.3 the server signs with that key; the system's TLS
-    /// (BoringSSL) holds the key usage to it and aborts with "illegal parameter" before the certificate is even shown to the check, where
-    /// OpenSSL (Matgate's .NET on Linux) and Schannel (mstsc) do not look. TLS 1.2 is not held to it: the RDP engine tries again with 1.2.
-    public static func isTLS13KeyUsageRefusal(_ error: Error) -> Bool {
-        (error as? ScreenError)?.tlsStatus == tlsIllegalParameter
+    /// True when the system's TLS itself ended the handshake (`NWError.tls`: an OSStatus in `ScreenError.tlsStatus`) – not a certificate the
+    /// check refused, not the network. The case it is for: a TLS 1.3 handshake with a server whose certificate has no "digital signature" key
+    /// usage – Windows' own self-signed RDP certificate has only "key encipherment, data encipherment". In TLS 1.3 the server signs with that key;
+    /// the system's TLS (BoringSSL) holds the key usage to it and aborts with "illegal parameter" (-9830) before the certificate is even shown to
+    /// the check, where OpenSSL (Matgate's .NET on Linux) and Schannel (mstsc) do not look. In TLS 1.2 Windows then picks RSA key exchange
+    /// (TLS_RSA_WITH_AES_256_GCM_SHA384), which needs "key encipherment" only: the RDP engine tries again with 1.2 after ANY such failure, as a
+    /// device may say it with another code than the Mac and the simulator.
+    public static func isTLSHandshakeFailure(_ error: Error) -> Bool {
+        (error as? ScreenError)?.tlsStatus != nil
     }
 
     /// TLS 1.0 (0x0301) without the deprecation warning of its name: only when `minimumTLS12` is off.
@@ -215,7 +218,8 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
         case .dns: return "The host's name is not known."
         case .tls(let status):
             let text = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
-            return "TLS failed: \(text)"
+            // The code too: the text is the system's, in its language, and two codes may read alike.
+            return "TLS failed: \(text) (\(status))"
         default: return error.localizedDescription
         }
     }

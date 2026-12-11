@@ -60,7 +60,7 @@ public struct TLSSettings: Sendable {
     /// The oldest TLS accepted (RDP servers: 1.2 nearly always; xrdp may offer 1.0 – it is refused).
     public var minimumTLS12: Bool
     /// The newest TLS offered is 1.2, not 1.3: for an RDP server whose certificate the system's TLS 1.3 refuses (Windows' own RDP certificate,
-    /// `NetworkTransport.isTLS13KeyUsageRefusal`).
+    /// `NetworkTransport.isTLSHandshakeFailure`).
     public var maximumTLS12: Bool
     public var check: CertificateCheck
     public init(serverName: String, minimumTLS12: Bool = true, maximumTLS12: Bool = false, check: @escaping CertificateCheck) {
