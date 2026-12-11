@@ -234,7 +234,9 @@ final class SessionInputView: UIView, UIKeyInput, UIGestureRecognizerDelegate, U
         if !remote.isEmpty && remote != interpreter.transform.remote {
             interpreter.transform.setRemote(remote)
         }
+        let pictures = renderView.pictures
         renderView.draw(interpreter.transform)
+        if renderView.pictures != pictures { model.meter.pictures &+= 1 }
         updateCursor()
     }
 
@@ -748,8 +750,8 @@ final class SessionInputView: UIView, UIKeyInput, UIGestureRecognizerDelegate, U
             case .suspended: phase = "suspended"
             case .ended: phase = "ended"
             }
-            return String(format: "phase=%@ size=%dx%d frames=%llu variety=%.2f drawn=%d render=%@", phase, size.width, size.height, frames, variety,
-                          renderView.drawn, renderView.usesMetal ? "metal" : "cg")
+            return String(format: "phase=%@ size=%dx%d frames=%llu variety=%.2f drawn=%d render=%@ view=%dx%d", phase, size.width, size.height, frames,
+                          variety, renderView.drawn, renderView.usesMetal ? "metal" : "cg", Int(bounds.width), Int(bounds.height))
         }
         set {}
     }

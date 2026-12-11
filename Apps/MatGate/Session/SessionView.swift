@@ -34,6 +34,13 @@ struct SessionScreen: View {
     @State private var token = UUID()
     @State private var hideTask: Task<Void, Never>?
     @State private var visible = false
+    /// The display panel is open: the toolbar stays.
+    @State private var menuOpen = false
+    /// The picture keeps to the safe area (Settings › Bildschirm, the display menu).
+    @AppStorage(Preferences.safeArea) private var safeArea = true
+    /// The numbers in the picture (Settings › Bildschirm, the display menu).
+    @AppStorage(Preferences.perfSize) private var perfSize = PerfSize.off.rawValue
+    @AppStorage(Preferences.perfCorner) private var perfCorner = PerfCorner.topLeft.rawValue
 
     /// The phone's full screen.
     private var phone: Bool { onLibrary != nil }
@@ -61,6 +68,17 @@ struct SessionScreen: View {
             if owner == nil && visible { model.claim(token) }
         }
         .onChange(of: model.phase) { _, _ in scheduleHide() }
+        // the meter: a second at a time while this view shows the session live (one view at a time: the one that claimed it)
+        .task(id: model.id) {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 1_000_000_000)
+                if model.owner == token && model.phase == .live && !model.renderingPaused {
+                    model.measure()
+                } else {
+                    model.meter.restart()
+                }
+            }
+        }
         .onChange(of: model.controlsShown) { _, shown in
             if shown { scheduleHide() }
         }
@@ -81,8 +99,18 @@ struct SessionScreen: View {
 
     private var phoneBody: some View {
         ZStack(alignment: .top) {
+            // the keyboard never shrinks the picture (the input view knows what it covers); the rest of the safe area as chosen
             screen
-                .ignoresSafeArea()
+                .ignoresSafeArea(.keyboard)
+                .ignoresSafeArea(.container, edges: safeArea ? [] : .all)
+            // the numbers always inside the safe area, below the toolbar while it shows
+            if let overlay = perfOverlay {
+                overlay
+                    .padding(8)
+                    .padding(.top, PerfCorner(rawValue: perfCorner)?.top == true && model.controlsShown ? 92 : 0)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: (PerfCorner(rawValue: perfCorner) ?? .topLeft).alignment)
+                    .animation(.easeInOut(duration: 0.2), value: model.controlsShown)
+            }
             if model.controlsShown {
                 VStack(spacing: 6) {
                     phoneToolbar
@@ -180,7 +208,13 @@ struct SessionScreen: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 6)
             .background(Color(uiColor: .secondarySystemBackground))
+            // the keyboard does not shrink the picture by its height (it resized an "auto" desktop each time it came; 20 points still go –
+            // docs/MATGATE.md › 8). The split view's detail reaches the bottom edge already: the safe area setting is the phone's.
             screen
+                .ignoresSafeArea(.keyboard)
+                .overlay(alignment: (PerfCorner(rawValue: perfCorner) ?? .topLeft).alignment) {
+                    perfOverlay?.padding(8)
+                }
         }
         // black only behind the picture: painted into the safe areas it lay under the navigation bar and the floating sidebar of iPadOS 26, whose
         // glass then turned the whole window grey in the light appearance
@@ -356,29 +390,12 @@ struct SessionScreen: View {
         }
     }
 
+    /// The display: a small panel, not a menu – the bar stays while it is open (hiding the bar closed a menu under the finger; `dev` has the
+    /// same panel, `DisplayPanel`, with the scale): quality, resolution, the numbers in the picture and their corner, the safe area (the phone),
+    /// the whole picture.
     private var displayMenu: some View {
-        Menu {
-            Picker(selection: Binding(get: { model.quality }, set: { model.setQuality($0) })) {
-                ForEach(Quality.allCases, id: \.self) { quality in
-                    Self.qualityName(quality).tag(quality)
-                }
-            } label: {
-                Label("Quality", systemImage: "speedometer")
-            }
-            .pickerStyle(.menu)
-            Picker(selection: Binding(get: { model.resolution }, set: { model.setResolution($0) })) {
-                ForEach(resolutions, id: \.self) { resolution in
-                    Self.resolutionName(resolution).tag(resolution)
-                }
-            } label: {
-                Label("Resolution", systemImage: "aspectratio")
-            }
-            .pickerStyle(.menu)
-            Button {
-                model.resetZoom()
-            } label: {
-                Label("Whole picture", systemImage: "arrow.down.right.and.arrow.up.left")
-            }
+        Button {
+            menuOpen = true
         } label: {
             Image(systemName: "slider.horizontal.3")
                 .frame(width: 36, height: 36)
@@ -386,11 +403,13 @@ struct SessionScreen: View {
         }
         .accessibilityLabel(Text("Display"))
         .accessibilityIdentifier("display")
-    }
-
-    private var resolutions: [String] {
-        let all = ConnectionForm.resolutions
-        return all.contains(model.resolution) ? all : all + [model.resolution]
+        .popover(isPresented: $menuOpen) {
+            DisplayOptions(model: model, phone: phone, safeArea: $safeArea, perfSize: $perfSize, perfCorner: $perfCorner) { menuOpen = false }
+                .presentationCompactAdaptation(.popover)
+        }
+        .onChange(of: menuOpen) { _, open in
+            if !open { scheduleHide() }
+        }
     }
 
     private func toolButton(_ title: LocalizedStringKey, systemImage: String, id: String, tint: Color? = nil,
@@ -409,15 +428,35 @@ struct SessionScreen: View {
         .accessibilityIdentifier(id)
     }
 
-    /// One line: what the session does now.
+    /// The numbers in the picture while the session is live and they are switched on.
+    private var perfOverlay: PerformanceOverlay? {
+        guard let size = PerfSize(rawValue: perfSize), size != .off, model.phase == .live, model.owner == token else { return nil }
+        return PerformanceOverlay(model: model, size: size, corner: PerfCorner(rawValue: perfCorner) ?? .topLeft)
+    }
+
+    /// One line: what the session does now; live, the numbers as chips (Matgate's status bar, ThixGate's): frames a second, the latency
+    /// coloured, the data rate – each only when it is measured.
     private var statusLine: some View {
         HStack(spacing: 6) {
             Circle()
-                .fill(Self.statusColor(model.phase))
+                .fill(Self.statusColor(model.phase, latency: model.meter.latest?.latency))
                 .frame(width: 8, height: 8)
-            Text(Self.status(of: model))
-                .font(.footnote.monospacedDigit())
-                .lineLimit(1)
+            if model.phase == .live, let sample = model.meter.latest {
+                Text("Connected")
+                    .font(.footnote)
+                    .lineLimit(1)
+                chip(Text(verbatim: "\(Int((sample.sent ?? sample.shown).rounded())) fps"))
+                if let latency = SessionMeter.latency(sample) {
+                    chip(Text(verbatim: latency), tone: SessionMeter.tone(sample.latency))
+                }
+                if let kbps = sample.kbps {
+                    chip(Text(verbatim: SessionMeter.rate(kbps)))
+                }
+            } else {
+                Text(Self.status(of: model))
+                    .font(.footnote.monospacedDigit())
+                    .lineLimit(1)
+            }
             if model.phase == .ended || model.phase == .suspended {
                 Button("Reconnect") { model.reconnect() }
                     .font(.footnote.weight(.semibold))
@@ -430,13 +469,23 @@ struct SessionScreen: View {
         .accessibilityIdentifier("sessionStatus")
     }
 
+    private func chip(_ text: Text, tone: SessionMeter.Tone? = nil) -> some View {
+        text
+            .font(.caption.weight(.semibold).monospacedDigit())
+            .lineLimit(1)
+            .foregroundStyle(Self.toneColour(tone))
+            .padding(.horizontal, 7)
+            .padding(.vertical, 1)
+            .background(.quaternary, in: Capsule())
+    }
+
     /// The toolbar of the phone hides 5 s after the last touch of it while the session is live.
     private func scheduleHide() {
         hideTask?.cancel()
         guard phone else { return }
         hideTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 5_000_000_000)
-            guard !Task.isCancelled, model.phase == .live, model.credentialPrompt == nil, model.certificatePrompt == nil else { return }
+            guard !Task.isCancelled, model.phase == .live, model.credentialPrompt == nil, model.certificatePrompt == nil, !menuOpen else { return }
             withAnimation { model.controlsShown = false }
         }
     }
@@ -452,11 +501,12 @@ struct SessionScreen: View {
         case .certificate:
             return String(localized: "Checking the certificate…")
         case .live:
-            let fps = Int(model.stats.fps.rounded())
-            if let rtt = model.stats.rttMs, rtt > 0 {
+            guard let sample = model.meter.latest else { return String(localized: "Connected") }
+            let fps = Int((sample.sent ?? sample.shown).rounded())
+            if let rtt = sample.latency {
                 return String(localized: "Connected · \(fps) fps · \(Int(rtt.rounded())) ms")
             }
-            return fps > 0 ? String(localized: "Connected · \(fps) fps") : String(localized: "Connected")
+            return String(localized: "Connected · \(fps) fps")
         case .reconnecting(let attempt, let seconds):
             return seconds > 0 ? String(localized: "Attempt \(attempt), in \(seconds) s") : String(localized: "Attempt \(attempt)…")
         case .suspended:
@@ -488,12 +538,22 @@ struct SessionScreen: View {
         }
     }
 
-    static func statusColor(_ phase: SessionModel.Phase) -> Color {
+    static func statusColor(_ phase: SessionModel.Phase, latency: Double? = nil) -> Color {
         switch phase {
-        case .live: return .green
+        case .live: return SessionMeter.tone(latency) == .poor ? .red : SessionMeter.tone(latency) == .fair ? .orange : .green
         case .ended: return .red
         case .suspended: return .gray
         default: return .orange
+        }
+    }
+
+    /// Green, amber, red for text on the bar (the system's, readable light and dark); nil = the normal text.
+    static func toneColour(_ tone: SessionMeter.Tone?) -> Color {
+        switch tone {
+        case .good: return .green
+        case .fair: return .orange
+        case .poor: return .red
+        case nil: return .primary
         }
     }
 
@@ -535,5 +595,81 @@ struct SessionCanvasView: UIViewRepresentable {
 
     static func dismantleUIView(_ view: SessionInputView, coordinator: ()) {
         view.releaseEverything()
+    }
+}
+
+/// The panel of the display (as Matgate's dialog): quality, resolution, the numbers in the picture and their corner, the safe area (the phone),
+/// the whole picture.
+struct DisplayOptions: View {
+    let model: SessionModel
+    let phone: Bool
+    @Binding var safeArea: Bool
+    @Binding var perfSize: String
+    @Binding var perfCorner: String
+    let done: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            row("Quality", systemImage: "speedometer", id: "quality") {
+                Picker(selection: Binding(get: { model.quality }, set: { model.setQuality($0) })) {
+                    ForEach(Quality.allCases, id: \.self) { quality in
+                        SessionScreen.qualityName(quality).tag(quality)
+                    }
+                } label: { EmptyView() }
+            }
+            row("Resolution", systemImage: "aspectratio", id: "resolution") {
+                Picker(selection: Binding(get: { model.resolution }, set: { model.setResolution($0) })) {
+                    ForEach(resolutions, id: \.self) { resolution in
+                        SessionScreen.resolutionName(resolution).tag(resolution)
+                    }
+                } label: { EmptyView() }
+            }
+            row("Numbers in the picture", systemImage: "chart.xyaxis.line", id: "perfSize") {
+                Picker(selection: $perfSize) {
+                    ForEach(PerfSize.allCases, id: \.self) { size in
+                        Text(size.title).tag(size.rawValue)
+                    }
+                } label: { EmptyView() }
+            }
+            if perfSize != PerfSize.off.rawValue {
+                row("Corner", systemImage: "rectangle.portrait.inset.filled", id: "perfCorner") {
+                    Picker(selection: $perfCorner) {
+                        ForEach(PerfCorner.allCases, id: \.self) { corner in
+                            Text(corner.title).tag(corner.rawValue)
+                        }
+                    } label: { EmptyView() }
+                }
+            }
+            if phone {
+                Toggle(isOn: $safeArea) {
+                    Label("Safe area", systemImage: "rectangle.inset.filled")
+                }
+                .accessibilityIdentifier("safeAreaToggle")
+            }
+            Button {
+                model.resetZoom()
+                done()
+            } label: {
+                Label("Whole picture", systemImage: "arrow.down.right.and.arrow.up.left")
+            }
+            .accessibilityIdentifier("wholePicture")
+        }
+        .padding(20)
+        .frame(width: 340)
+    }
+
+    private func row<Content: View>(_ title: LocalizedStringKey, systemImage: String, id: String, @ViewBuilder _ content: () -> Content) -> some View {
+        LabeledContent {
+            content()
+                .pickerStyle(.menu)
+                .accessibilityIdentifier(id)
+        } label: {
+            Label(title, systemImage: systemImage)
+        }
+    }
+
+    private var resolutions: [String] {
+        let all = ConnectionForm.resolutions
+        return all.contains(model.resolution) ? all : all + [model.resolution]
     }
 }

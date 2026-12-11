@@ -68,6 +68,10 @@ final class SessionModel: Identifiable, ScreenHost {
     private(set) var cursor: CursorImage?
     private(set) var cursorHidden = false
     private(set) var stats = SessionStats()
+    /// When the backend last sent its stats (only a session on Matgate does).
+    @ObservationIgnored private(set) var statsAt: Date?
+    /// The numbers of the last minute (the status line, the numbers in the picture).
+    let meter = SessionMeter()
     /// A line of the backend worth showing ("clipfailed", Matgate's status …).
     private(set) var note: String?
     private(set) var credentialPrompt: CredentialPrompt?
@@ -168,6 +172,12 @@ final class SessionModel: Identifiable, ScreenHost {
 
     func resetZoom() {
         zoomResetToken += 1
+    }
+
+    /// One second of the meter (the view that shows the session calls it): the stats only while the backend still sends them.
+    func measure(now: Date = Date()) {
+        let fresh = statsAt.map { now.timeIntervalSince($0) < 5 } ?? false
+        meter.sample(stats: fresh ? stats : nil, now: now.timeIntervalSinceReferenceDate)
     }
 
     // MARK: - starting
@@ -650,6 +660,7 @@ final class SessionModel: Identifiable, ScreenHost {
             note = message ?? state
         case .stats(let value):
             stats = value
+            statsAt = Date()
         case .audio, .log:
             break
         }
