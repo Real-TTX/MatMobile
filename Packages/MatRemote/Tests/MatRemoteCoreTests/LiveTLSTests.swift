@@ -105,6 +105,39 @@ final class LiveTLSTests: XCTestCase {
         XCTAssertFalse(peer.publicKey.isEmpty)
     }
 
+    /// Every connection shows its certificate and asks the check again – no TLS session resumed from an earlier connection (a resumed
+    /// session would skip the verify block: no certificate for CredSSP, and no decision).
+    func testEveryConnectionAsksTheCheckAgain() async throws {
+        let (host, port) = try Self.target("MATGATE_LIVE_RDP_TLS")
+        let asked = Asked()
+        let settings = TLSSettings(serverName: host) { info in
+            asked.add(info)
+            return true
+        }
+        var keys: [[UInt8]] = []
+        for _ in 0..<3 {
+            let stream = try await NetworkTransport.connect(host: host, port: port, timeout: .seconds(10), tls: settings)
+            try await stream.write(Self.connectionRequestSSL)
+            _ = try await stream.readExactly(19)
+            let peer = try await stream.startTLS()
+            keys.append(peer.publicKey)
+            // Something inside TLS that xrdp answers by closing: the read inside TLS ends cleanly.
+            try await stream.write([0x03, 0x00, 0x00, 0x07, 0x02, 0xF0, 0x80])
+            let watchdog = StreamEndTests.Watchdog(stream, seconds: 5)
+            do {
+                _ = try await stream.read(max: 100)
+            } catch is StreamClosed {
+            } catch let error as ScreenError where error.kind == .network {
+            }
+            XCTAssertFalse(watchdog.didFire, "a read inside TLS never ended")
+            watchdog.cancel()
+            stream.close()
+        }
+        XCTAssertEqual(asked.all.count, 3)
+        XCTAssertEqual(Set(asked.all.map(\.sha256)).count, 1)
+        XCTAssertTrue(keys.allSatisfy { !$0.isEmpty && $0 == keys[0] })
+    }
+
     func testTheNlaServerToo() async throws {
         let (host, port) = try Self.target("MATGATE_LIVE_RDP_NLA")
         let stream = try await NetworkTransport.connect(host: host, port: port, timeout: .seconds(10),

@@ -10,14 +10,19 @@ public enum NetworkTransport {
     /// Connects to `host:port` within `timeout`. With `tls`, the connection can later turn into TLS (`startTLS`); the TLS handshake gets the same
     /// `timeout` (not counting the time `TLSSettings.check` takes – a person may be deciding).
     public static func connect(host: String, port: Int, timeout: Duration = .seconds(10), tls: TLSSettings? = nil) async throws -> StartTLSStream {
-        guard let nwPort = NWEndpoint.Port(rawValue: UInt16(clamping: port)), port > 0 else {
+        // 1…65535 – a port out of range is refused, not clamped to 65535.
+        guard (1...65535).contains(port), let nwPort = NWEndpoint.Port(rawValue: UInt16(port)) else {
             throw ScreenError(.network, "The port \(port) is not valid.")
         }
         let tcp = NWProtocolTCP.Options()
         tcp.noDelay = true
         tcp.connectionTimeout = Swift.max(1, Int(timeout.components.seconds))
         tcp.enableKeepalive = true
+        // As Matgate's VNC socket (VncClient.Handshake.cs): a server that vanished without a word is noticed – 30 s idle, then every 10 s,
+        // 3 tries.
         tcp.keepaliveIdle = 30
+        tcp.keepaliveInterval = 10
+        tcp.keepaliveCount = 3
 
         let parameters: NWParameters
         var link: StartTLSLink?
@@ -52,6 +57,10 @@ public enum NetworkTransport {
             sec_protocol_options_set_tls_server_name(security, settings.serverName)
         }
         sec_protocol_options_set_min_tls_protocol_version(security, settings.minimumTLS12 ? .TLSv12 : tlsVersion10)
+        // Every connection shows its certificate: a session resumed from an earlier connection may skip the verify block – no decision
+        // asked and no public key for CredSSP.
+        sec_protocol_options_set_tls_resumption_enabled(security, false)
+        sec_protocol_options_set_tls_tickets_enabled(security, false)
         let check = settings.check
         sec_protocol_options_set_verify_block(security, { _, trust, complete in
             let secTrust = sec_trust_copy_ref(trust).takeRetainedValue()
@@ -92,6 +101,8 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
     private let lock = NSLock()
     private var buffer: [UInt8] = []
     private var closed = false
+    /// Why the stream ended: `StreamClosed` (closed here or by the server) or the connection's failure; reads and writes after it throw it.
+    private var closedReason: Error?
     /// Read and write through the framer (a `tls:` connection before `startTLS`).
     private var framed: Bool
     private var tlsAsked = false
@@ -198,8 +209,19 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
     }
 
     private func markClosed(_ reason: Error) {
-        lock.withLock { closed = true }
+        lock.withLock {
+            closed = true
+            if closedReason == nil { closedReason = reason }
+        }
         link?.end(reason)
+    }
+
+    /// The reason the stream ended, once it did.
+    private var ended: Error? { lock.withLock { closed ? closedReason ?? StreamClosed() : nil } }
+
+    deinit {
+        // A started NWConnection lives until it is cancelled: a stream dropped without close() must not leave its socket open.
+        connection.cancel()
     }
 
     public func read(max: Int) async throws -> [UInt8] {
@@ -213,10 +235,14 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
             buffer.removeFirst(count)
             return out
         }) { return ready }
+        if let ended { throw ended }
         let data: [UInt8] = try await withCheckedThrowingContinuation { continuation in
-            connection.receive(minimumIncompleteLength: 1, maximumLength: Swift.max(max, 65536)) { content, _, isComplete, error in
+            connection.receive(minimumIncompleteLength: 1, maximumLength: Swift.max(max, 65536)) { [weak self] content, _, isComplete, error in
                 if let content, !content.isEmpty {
                     continuation.resume(returning: [UInt8](content))
+                } else if error != nil, let ended = self?.ended {
+                    // close() cancelled the connection under a pending read: the end, not a network error.
+                    continuation.resume(throwing: ended)
                 } else if let error {
                     continuation.resume(throwing: ScreenError(.network, NetworkStream.describe(error)))
                 } else if isComplete {
@@ -235,9 +261,12 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
         if let link, lock.withLock({ framed }) {
             return try await link.write(bytes)
         }
+        if let ended { throw ended }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            connection.send(content: Data(bytes), completion: .contentProcessed { error in
-                if let error {
+            connection.send(content: Data(bytes), completion: .contentProcessed { [weak self] error in
+                if error != nil, let ended = self?.ended {
+                    continuation.resume(throwing: ended)
+                } else if let error {
                     continuation.resume(throwing: ScreenError(.network, NetworkStream.describe(error)))
                 } else {
                     continuation.resume()
