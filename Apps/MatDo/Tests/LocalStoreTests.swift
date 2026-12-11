@@ -169,7 +169,7 @@ final class LocalStoreTests: XCTestCase {
     }
 
     func testAThixCloudListOfVersion01BecomesAListOnThisIPhoneWithTheSyncOn() throws {
-        let json = #"[{"id":"c-1","kind":"matcloud","name":"ThixCloud","server":"https://cloud.thixapps.de","accountName":"Anna"},"#
+        let json = #"[{"id":"c-1","kind":"matcloud","name":"ThixCloud","server":"https://cloud.matthix.de","accountName":"Anna"},"#
             + #"{"id":"m-1","kind":"matdo","name":"Firma","server":"https://do.example.com"}]"#
         let list = try JSONDecoder().decode([Connection].self, from: Data(json.utf8))
         XCTAssertEqual(list[0].kind, .local)
@@ -193,8 +193,8 @@ final class LocalStoreTests: XCTestCase {
     }
 
     func testOneCloudListPerAccount() {
-        let synced = Connection(id: "a", kind: .local, name: "Privat", server: "https://cloud.thixapps.de", accountName: "Anna")
-        let cloud = URL(string: "https://cloud.thixapps.de")!
+        let synced = Connection(id: "a", kind: .local, name: "Privat", server: "https://cloud.matthix.de", accountName: "Anna")
+        let cloud = URL(string: "https://cloud.matthix.de")!
         XCTAssertTrue(synced.isSameCloudAccount(server: cloud, accountName: "Anna"))
         XCTAssertFalse(synced.isSameCloudAccount(server: cloud, accountName: "Ben"))
         XCTAssertFalse(connection.isSameCloudAccount(server: cloud, accountName: ""))
