@@ -177,6 +177,7 @@ struct SettingsView: View {
                     Text(verbatim: "© Matthias Schmoldt")
                 }
             }
+            .matReadableWidth()
             .navigationTitle(String(localized: "Settings"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -312,6 +313,7 @@ struct ConnectionView: View {
                 Text("The tasks stay on the server; the iPhone forgets the list and its changes that did not go up yet.")
             }
         }
+        .matReadableWidth()
         .navigationTitle(connection.name)
         .onAppear { name = connection.name }
         .onDisappear { save() }
@@ -417,6 +419,7 @@ struct LocalListView: View {
                                             : String(localized: "Deletes the list and its tasks from this iPhone. This cannot be undone."))
             }
         }
+        .matReadableWidth()
         .navigationTitle(current.name)
         .onAppear { name = connection.name }
         .onDisappear { save() }

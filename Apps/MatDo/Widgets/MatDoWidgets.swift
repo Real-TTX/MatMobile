@@ -21,7 +21,8 @@ struct TasksWidget: Widget {
         }
         .configurationDisplayName("Tasks")
         .description("Today, upcoming, the inbox, a project or a label – check a task off right here.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+        // extra large: only on the iPad
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 

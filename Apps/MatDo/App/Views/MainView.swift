@@ -2,10 +2,13 @@ import MatKit
 import SwiftUI
 
 /// The tabs (Heute, Demnächst, Eingang, Projekte, Suche) of the list shown; the gear opens the settings, "+" the quick add with the defaults of the page,
-/// a tap on a task its page.
+/// a tap on a task its page. On a wide screen (an iPad) the sidebar of `DoSplitView` instead of the tabs, a task in a column at the right.
 struct MainView: View {
     @Environment(AppModel.self) private var model
+    @WideLayout private var wide
     @State private var tab = "today"
+    /// The page beside the sidebar on a wide screen (kept in step with `tab` when the window changes between narrow and wide).
+    @State private var widePage: DoPage = .today
     @State private var quickDefaults: QuickDefaults?
     @State private var openID: String?
     @State private var settings = false
@@ -19,32 +22,32 @@ struct MainView: View {
             // the numbers of MatDo's menu: due today and overdue, the open tasks of the inbox
             let dueCount = store.index.open.filter { $0.dueDate.map { $0 <= today } ?? false }.count
             let inboxCount = store.data.inbox.map { inbox in store.index.open.filter { $0.projectId == inbox.id }.count } ?? 0
-            TabView(selection: $tab) {
-                page { TodayView(store: store) }
-                    .tabItem { Label("Today", systemImage: "star") }
-                    .badge(dueCount)
-                    .tag("today")
-                page { UpcomingView(store: store) }
-                    .tabItem { Label("Upcoming", systemImage: "calendar") }
-                    .tag("upcoming")
-                page { InboxView(store: store) }
-                    .tabItem { Label("Inbox", systemImage: "tray") }
-                    .badge(inboxCount)
-                    .tag("inbox")
-                page(path: $projectsPath) {
-                    ProjectsView(store: store)
-                        .navigationDestination(for: ProjectsPage.self) { page in
-                            switch page {
-                            case .project(let id): ProjectTasksView(store: store, projectID: id)
-                            case .label(let id): LabelTasksView(store: store, labelID: id)
-                            }
-                        }
+            Group {
+                if wide {
+                    DoSplitView(store: store, page: $widePage, openID: $openID) { settings = true }
+                } else {
+                    tabs(store, dueCount: dueCount, inboxCount: inboxCount)
                 }
-                    .tabItem { Label("Projects", systemImage: "folder") }
-                    .tag("projects")
-                page { SearchView(store: store) }
-                    .tabItem { Label("Search", systemImage: "magnifyingglass") }
-                    .tag("search")
+            }
+            .background {
+                DoKeyboardShortcuts {
+                    quickDefaults = wide ? widePage.quickDefaults : (tab == "today" ? QuickDefaults(dueDate: LocalDate.today()) : QuickDefaults())
+                } show: { target in
+                    widePage = target
+                    tab = target.tab
+                }
+            }
+            .onChange(of: wide) { _, wide in
+                if wide {
+                    if widePage.tab != tab { widePage = DoPage(tab: tab) }
+                } else {
+                    tab = widePage.tab
+                    switch widePage {
+                    case .project(let id): projectsPath = NavigationPath([ProjectsPage.project(id)])
+                    case .label(let id): projectsPath = NavigationPath([ProjectsPage.label(id)])
+                    default: break
+                    }
+                }
             }
             .id(store.connection.id)
             .onChange(of: store.connection.id) { _, _ in projectsPath = NavigationPath() }
@@ -54,7 +57,8 @@ struct MainView: View {
             .sheet(item: Binding(get: { quickDefaults.map(DefaultsBox.init) }, set: { quickDefaults = $0?.defaults })) { box in
                 QuickAddView(store: store, defaults: box.defaults)
             }
-            .sheet(item: Binding(get: { openID.map(IDBox.init) }, set: { openID = $0?.id })) { box in
+            // a task: a sheet on the phone; on a wide screen the column at the right of DoSplitView
+            .sheet(item: Binding(get: { wide ? nil : openID.map(IDBox.init) }, set: { openID = $0?.id })) { box in
                 TaskDetailView(store: store, taskID: box.id)
                     .environment(\.openTask, OpenTaskAction { openID = $0 })
                     .environment(\.quickAdd, QuickAddAction { defaults in
@@ -101,6 +105,37 @@ struct MainView: View {
         }
     }
 
+    /// The tabs of the phone (and of a narrow window on the iPad).
+    private func tabs(_ store: ListStore, dueCount: Int, inboxCount: Int) -> some View {
+            TabView(selection: $tab) {
+                page { TodayView(store: store) }
+                    .tabItem { Label("Today", systemImage: "star") }
+                    .badge(dueCount)
+                    .tag("today")
+                page { UpcomingView(store: store) }
+                    .tabItem { Label("Upcoming", systemImage: "calendar") }
+                    .tag("upcoming")
+                page { InboxView(store: store) }
+                    .tabItem { Label("Inbox", systemImage: "tray") }
+                    .badge(inboxCount)
+                    .tag("inbox")
+                page(path: $projectsPath) {
+                    ProjectsView(store: store)
+                        .navigationDestination(for: ProjectsPage.self) { page in
+                            switch page {
+                            case .project(let id): ProjectTasksView(store: store, projectID: id)
+                            case .label(let id): LabelTasksView(store: store, labelID: id)
+                            }
+                        }
+                }
+                    .tabItem { Label("Projects", systemImage: "folder") }
+                    .tag("projects")
+                page { SearchView(store: store) }
+                    .tabItem { Label("Search", systemImage: "magnifyingglass") }
+                    .tag("search")
+            }
+    }
+
     /// Where a widget, a control or Siri sent the app: a tab, the quick add, a task (a sheet open is closed first).
     private func follow(_ route: AppModel.Route?) {
         guard let route else { return }
@@ -117,16 +152,19 @@ struct MainView: View {
             switch route {
             case .tab(let name):
                 tab = name
+                widePage = DoPage(tab: name)
             case .add:
-                quickDefaults = tab == "today" ? QuickDefaults(dueDate: LocalDate.today()) : QuickDefaults()
+                quickDefaults = wide ? widePage.quickDefaults : (tab == "today" ? QuickDefaults(dueDate: LocalDate.today()) : QuickDefaults())
             case .task(let id):
                 openID = id
             case .project(let id):
                 tab = "projects"
                 projectsPath = NavigationPath([ProjectsPage.project(id)])
+                widePage = .project(id)
             case .label(let id):
                 tab = "projects"
                 projectsPath = NavigationPath([ProjectsPage.label(id)])
+                widePage = .label(id)
             }
         }
     }

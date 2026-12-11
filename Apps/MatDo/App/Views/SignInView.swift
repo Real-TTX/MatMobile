@@ -64,6 +64,7 @@ struct WelcomeView: View {
                     Text("Your own MatDo – with teams, its quick add and its keywords.")
                 }
             }
+            .matReadableWidth()
             .sheet(item: $target) { target in
                 SignInView(target: target, server: nil) { self.target = nil }
             }
@@ -145,6 +146,7 @@ struct SignInView: View {
                     }
                 }
             }
+            .matReadableWidth()
             .navigationTitle(isCloud ? String(localized: "ThixCloud") : String(localized: "MatDo"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

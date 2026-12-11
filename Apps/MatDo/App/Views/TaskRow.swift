@@ -59,6 +59,8 @@ struct RowOptions {
 struct TaskRow: View {
     @Environment(\.openTask) private var openTask
     @Environment(\.taskActions) private var actions
+    /// A wide screen: the row is dragged onto a project, a label or Heute of the sidebar.
+    @WideLayout private var wide
     let store: ListStore
     let task: DoTask
     var options = RowOptions()
@@ -110,6 +112,7 @@ struct TaskRow: View {
         .onTapGesture {
             openTask(task.id)
         }
+        .modifier(TaskDragSource(id: task.id, enabled: wide && !task.isCompleted && store.canEdit(task.id)))
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: Text("Complete")) { toggle() }
         .accessibilityAction(named: Text("Schedule")) { actions.schedule(task.id) }
@@ -370,5 +373,60 @@ extension EnvironmentValues {
     var quickAdd: QuickAddAction {
         get { self[QuickAddKey.self] }
         set { self[QuickAddKey.self] = newValue }
+    }
+}
+
+/// A task dragged out of a list on a wide screen (its id: the sidebar takes it onto a project, a label or Heute). On a phone a row is not dragged –
+/// a long press is its menu, the swipes stay as they are.
+struct TaskDragSource: ViewModifier {
+    let id: String
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.draggable(id)
+        } else {
+            content
+        }
+    }
+}
+
+/// What a task dropped on the sidebar gets: another project (without its section and parent; its sub-tasks go along), a label more, today as its day
+/// (its time and repetition stay, `Schedule.moved`).
+enum SidebarDrop {
+    @MainActor
+    static func take(_ ids: [String], onto page: DoPage, in store: ListStore) -> Bool {
+        var done = false
+        for id in ids {
+            guard let task = store.data.tasks[id], store.canEdit(id), !task.isCompleted else { continue }
+            switch page {
+            case .project, .inbox:
+                guard let target = Self.project(of: page, in: store), task.projectId != target else { continue }
+                store.update(id, ["projectId": .string(target), "sectionId": .null, "parentId": .null])
+            case .label(let label):
+                guard !task.labels.contains(label) else { continue }
+                store.update(id, ["labels": .array((task.labels + [label]).map { .string($0) })])
+            case .today:
+                let today = LocalDate.today()
+                guard task.dueDate != today else { continue }
+                store.schedule(id, Schedule.moved(task, to: today))
+            default:
+                continue
+            }
+            done = true
+        }
+        if done {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        }
+        return done
+    }
+
+    @MainActor
+    private static func project(of page: DoPage, in store: ListStore) -> String? {
+        switch page {
+        case .project(let id): return id
+        case .inbox: return store.data.inbox?.id
+        default: return nil
+        }
     }
 }

@@ -127,6 +127,26 @@ right there), "Add task" in Control Center, and Siri: "Aufgabe zu MatDo hinzufü
 | Sign-in | none for a list on this iPhone; for its sync in the browser: ThixCloud app `do`; MatDo client `matdo-ios` |
 | Widgets | `info.schmoldt.matdo.widgets` (same app group) |
 
+**On the iPad** the tabs become a sidebar as in Reminders: Heute, Demnächst and Eingang with their numbers, Suche, the projects, labels and filters
+(each folds), Erledigt, the settings; the lists of the account at the top. A task opens in a column at the right, beside the list, a board or a
+calendar – which keep the whole width while none is open. A task dragged onto a project, a label, Heute or Eingang of the sidebar goes there. The
+calendar's month shows the titles of the tasks in its days with the chosen day beside it. A keyboard: ⌘N a new task (with the defaults of the page),
+⌘F the search, ⌘1–⌘5 Heute, Demnächst, Eingang, Projekte, Suche. The task widget also comes extra large.
+
+<p align="center">
+  <img src="docs/images/ipad/matdo-02-task-across-light.jpg" width="400" alt="iPad across: the sidebar, Heute and a task in the column at the right">
+  <img src="docs/images/ipad/matdo-08-calendar-across-light.jpg" width="400" alt="A project as a calendar: the titles in the month, the day beside it">
+</p>
+<p align="center">
+  <img src="docs/images/ipad/matdo-07-board-across-dark.jpg" width="400" alt="A project as a board, dark">
+  <img src="docs/images/ipad/matdo-05-quick-add-across-light.jpg" width="400" alt="⌘N: the quick add">
+</p>
+<p align="center">
+  <img src="docs/images/ipad/matdo-03-task-upright-dark.jpg" width="190" alt="Upright: the task over the list, dark">
+  <img src="docs/images/ipad/matdo-09-calendar-upright-light.jpg" width="190" alt="The calendar upright">
+  <img src="docs/images/ipad/matdo-30-narrow.jpg" width="190" alt="A narrow window: the tabs of the phone">
+</p>
+
 ## MatPaper for iOS
 
 <p align="center">

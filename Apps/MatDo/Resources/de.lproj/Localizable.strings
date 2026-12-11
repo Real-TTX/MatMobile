@@ -481,3 +481,6 @@
 "Add a task without a date" = "Aufgabe ohne Datum hinzufügen";
 "Every task has a date." = "Jede Aufgabe hat ein Datum.";
 "Repeats" = "Wiederholung";
+
+/* the iPad: the sidebar */
+"All projects" = "Alle Projekte";

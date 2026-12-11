@@ -270,6 +270,8 @@ struct ProjectCalendarView: View {
     let projectID: String
     @Environment(\.quickAdd) private var quickAdd
     @AppStorage("calendar.week") private var week = false
+    /// A wide screen: the month with the titles of the tasks in its days, the chosen day beside it.
+    @WideLayout private var wide
     @State private var anchor = LocalDate.today()
     @State private var selected = LocalDate.today()
     @State private var targeted: String?
@@ -287,6 +289,14 @@ struct ProjectCalendarView: View {
                 if week {
                     ForEach(days) { day in
                         weekDay(day, today: today)
+                    }
+                } else if wide {
+                    HStack(alignment: .top, spacing: 16) {
+                        monthGrid(days)
+                        if let day = days.first(where: { $0.date == selected }) {
+                            dayList(day)
+                                .frame(width: 320)
+                        }
                     }
                 } else {
                     monthGrid(days)
@@ -389,19 +399,43 @@ struct ProjectCalendarView: View {
                     .foregroundStyle(day.isToday ? Color.white : day.inPeriod ? Color.primary : Color.secondary)
                     .frame(width: 30, height: 30)
                     .background(Circle().fill(day.isToday ? MatTheme.doRed : .clear))
-                HStack(spacing: 3) {
-                    ForEach(day.items.prefix(3)) { item in
-                        Circle()
-                            .fill(PriorityColor.of(item.task.priority))
-                            .frame(width: 5, height: 5)
+                if wide {
+                    // room for the titles: the first three, then how many more
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(day.items.prefix(3)) { item in
+                            HStack(spacing: 4) {
+                                Circle()
+                                    .fill(PriorityColor.of(item.task.priority))
+                                    .frame(width: 5, height: 5)
+                                Text(item.task.content)
+                                    .lineLimit(1)
+                            }
+                            .opacity(item.occurrence ? 0.5 : 1)
+                        }
+                        if day.items.count > 3 {
+                            Text("+\(day.items.count - 3)")
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                    .font(.caption2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+                } else {
+                    HStack(spacing: 3) {
+                        ForEach(day.items.prefix(3)) { item in
+                            Circle()
+                                .fill(PriorityColor.of(item.task.priority))
+                                .frame(width: 5, height: 5)
+                        }
+                    }
+                    .frame(height: 5)
                 }
-                .frame(height: 5)
             }
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: wide ? 96 : 48, alignment: .top)
             .background(RoundedRectangle(cornerRadius: 10).fill(highlight(day.date.iso, chosen: chosen)))
         }
         .buttonStyle(.plain)
+        .hoverEffect(.highlight)
         .dropDestination(for: String.self) { ids, _ in
             drop(ids, on: day.date)
         } isTargeted: { inside in

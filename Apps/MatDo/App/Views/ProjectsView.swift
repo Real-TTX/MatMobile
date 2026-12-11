@@ -119,6 +119,7 @@ struct ProjectsView: View {
                 }
             }
         }
+        .matReadableWidth()
         .navigationTitle(String(localized: "Projects"))
         .refreshable { await store.sync() }
         .sheet(isPresented: $newProject) {
@@ -364,6 +365,7 @@ struct ProjectEditor: View {
                     ColorChoice(color: $color)
                 }
             }
+            .matReadableWidth()
             .navigationTitle(project == nil ? String(localized: "New project") : String(localized: "Edit project"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -479,6 +481,7 @@ struct LabelEditor: View {
                     ColorChoice(color: $color)
                 }
             }
+            .matReadableWidth()
             .navigationTitle(label == nil ? String(localized: "New label") : String(localized: "Edit label"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

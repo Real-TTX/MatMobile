@@ -93,6 +93,7 @@ struct KeywordsView: View {
                 }
             }
         }
+        .matReadableWidth()
         .navigationTitle(String(localized: "Keywords"))
         .onAppear { words = store.data.settings?.keywords ?? [:] }
     }

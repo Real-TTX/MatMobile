@@ -548,6 +548,7 @@ struct CompletedView: View {
                 }
             }
         }
+        .matReadableWidth()
         .overlay {
             if entries.isEmpty {
                 ContentUnavailableView("Nothing completed yet", systemImage: "checkmark.circle", description: Text("What you check off shows here."))

@@ -170,6 +170,7 @@ targets:
     platform: iOS
     sources:
       - path: Apps/MatPhoto/UITests
+      - path: UITestSupport
     dependencies:
       - target: MatPhoto
     settings:
@@ -279,6 +280,7 @@ targets:
     platform: iOS
     sources:
       - path: Apps/MatDo/UITests
+      - path: UITestSupport
     dependencies:
       - target: MatDo
     settings:
@@ -432,6 +434,7 @@ targets:
     platform: iOS
     sources:
       - path: Apps/MatPaper/UITests
+      - path: UITestSupport
     dependencies:
       - target: MatPaper
     settings:

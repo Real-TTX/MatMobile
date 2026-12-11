@@ -340,6 +340,9 @@ struct RootView: View {
         #if DEBUG
         if let page = ProcessInfo.processInfo.environment["MATDO_WIDGET_GALLERY"].flatMap(Int.init), !model.connections.isEmpty {
             WidgetGallery(page: page)
+        } else if ProcessInfo.processInfo.environment["MATDO_NARROW"] == "1" {
+            // the screenshots of a narrow window on the iPad (Slide Over, a third of the screen): XCUITest cannot make one
+            content.environment(\.horizontalSizeClass, .compact)
         } else {
             content
         }

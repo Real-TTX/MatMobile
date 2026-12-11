@@ -34,5 +34,277 @@
 			<string>%lld Änderungen warten auf diesem iPhone.</string>
 		</dict>
 	</dict>
+	<!-- device: begin -->
+	<key>A list on this iPhone needs no account; with the sync of ThixCloud it is the same as with ThixDo on your computers (one list per account). A MatDo list is the one of your server, with its teams.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Eine Liste auf diesem iPhone braucht kein Konto; mit dem Sync der ThixCloud ist sie dieselbe wie mit ThixDo auf deinen Computern (eine Liste pro Konto). Eine MatDo-Liste ist die deines Servers, mit seinen Teams.</string>
+			<key>ipad</key>
+			<string>Eine Liste auf diesem iPad braucht kein Konto; mit dem Sync der ThixCloud ist sie dieselbe wie mit ThixDo auf deinen Computern (eine Liste pro Konto). Eine MatDo-Liste ist die deines Servers, mit seinen Teams.</string>
+		</dict>
+	</dict>
+	<key>A list on this iPhone that syncs with ThixCloud: the same tasks as with ThixDo on your computers.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Eine Liste auf diesem iPhone, die mit der ThixCloud synchronisiert: dieselben Aufgaben wie mit ThixDo auf deinen Computern.</string>
+			<key>ipad</key>
+			<string>Eine Liste auf diesem iPad, die mit der ThixCloud synchronisiert: dieselben Aufgaben wie mit ThixDo auf deinen Computern.</string>
+		</dict>
+	</dict>
+	<key>Add a list on this iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Liste auf diesem iPhone hinzufügen</string>
+			<key>ipad</key>
+			<string>Liste auf diesem iPad hinzufügen</string>
+		</dict>
+	</dict>
+	<key>Deletes the list and its tasks from this iPhone. This cannot be undone.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Löscht die Liste und ihre Aufgaben von diesem iPhone. Das lässt sich nicht rückgängig machen.</string>
+			<key>ipad</key>
+			<string>Löscht die Liste und ihre Aufgaben von diesem iPad. Das lässt sich nicht rückgängig machen.</string>
+		</dict>
+	</dict>
+	<key>Deletes the list from this iPhone; in ThixCloud it stays.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Löscht die Liste von diesem iPhone; in der ThixCloud bleibt sie.</string>
+			<key>ipad</key>
+			<string>Löscht die Liste von diesem iPad; in der ThixCloud bleibt sie.</string>
+		</dict>
+	</dict>
+	<key>Its tasks stay on this iPhone; no account needed.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Ihre Aufgaben bleiben auf diesem iPhone; kein Konto nötig.</string>
+			<key>ipad</key>
+			<string>Ihre Aufgaben bleiben auf diesem iPad; kein Konto nötig.</string>
+		</dict>
+	</dict>
+	<key>MatDo no longer accepts this iPhone (it was disconnected under Connected apps). Please sign in again.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>MatDo nimmt dieses iPhone nicht mehr an (es wurde unter „Verbundene Apps“ getrennt). Bitte melde es neu an.</string>
+			<key>ipad</key>
+			<string>MatDo nimmt dieses iPad nicht mehr an (es wurde unter „Verbundene Apps“ getrennt). Bitte melde es neu an.</string>
+		</dict>
+	</dict>
+	<key>MatDo speaks German and English (for every other language of the iPhone). Change it in the settings of iOS.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>MatDo spricht Deutsch und Englisch (für jede andere Sprache des iPhones). Ändere sie in den Einstellungen von iOS.</string>
+			<key>ipad</key>
+			<string>MatDo spricht Deutsch und Englisch (für jede andere Sprache des iPads). Ändere sie in den Einstellungen von iOS.</string>
+		</dict>
+	</dict>
+	<key>My iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Mein iPhone</string>
+			<key>ipad</key>
+			<string>Mein iPad</string>
+		</dict>
+	</dict>
+	<key>New list on this iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Neue Liste auf diesem iPhone</string>
+			<key>ipad</key>
+			<string>Neue Liste auf diesem iPad</string>
+		</dict>
+	</dict>
+	<key>No account: your tasks stay on this iPhone. You can switch on the sync with ThixCloud later.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Ohne Konto: Deine Aufgaben bleiben auf diesem iPhone. Den Sync mit der ThixCloud kannst du später einschalten.</string>
+			<key>ipad</key>
+			<string>Ohne Konto: Deine Aufgaben bleiben auf diesem iPad. Den Sync mit der ThixCloud kannst du später einschalten.</string>
+		</dict>
+	</dict>
+	<key>On this iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Auf diesem iPhone</string>
+			<key>ipad</key>
+			<string>Auf diesem iPad</string>
+		</dict>
+	</dict>
+	<key>Open MatDo, check that it shows this code and allow the iPhone. The app goes on by itself.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Öffne MatDo, prüfe, dass dort dieser Code steht, und erlaube das iPhone. Die App macht dann von selbst weiter.</string>
+			<key>ipad</key>
+			<string>Öffne MatDo, prüfe, dass dort dieser Code steht, und erlaube das iPad. Die App macht dann von selbst weiter.</string>
+		</dict>
+	</dict>
+	<key>Remove from this iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Von diesem iPhone entfernen</string>
+			<key>ipad</key>
+			<string>Von diesem iPad entfernen</string>
+		</dict>
+	</dict>
+	<key>Remove “%@” from this iPhone?</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>„%@“ von diesem iPhone entfernen?</string>
+			<key>ipad</key>
+			<string>„%@“ von diesem iPad entfernen?</string>
+		</dict>
+	</dict>
+	<key>Sign in to the cloud, check that it shows this code and allow the iPhone. The app goes on by itself.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Melde dich bei der Cloud an, prüfe, dass dort dieser Code steht, und erlaube das iPhone. Die App macht dann von selbst weiter.</string>
+			<key>ipad</key>
+			<string>Melde dich bei der Cloud an, prüfe, dass dort dieser Code steht, und erlaube das iPad. Die App macht dann von selbst weiter.</string>
+		</dict>
+	</dict>
+	<key>Start on this iPhone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Auf diesem iPhone loslegen</string>
+			<key>ipad</key>
+			<string>Auf diesem iPad loslegen</string>
+		</dict>
+	</dict>
+	<key>The cloud no longer accepts this iPhone (it was removed from the devices of your account). Please sign in again.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Die Cloud nimmt dieses iPhone nicht mehr an (es wurde aus den Geräten deines Kontos entfernt). Bitte melde es neu an.</string>
+			<key>ipad</key>
+			<string>Die Cloud nimmt dieses iPad nicht mehr an (es wurde aus den Geräten deines Kontos entfernt). Bitte melde es neu an.</string>
+		</dict>
+	</dict>
+	<key>The list is kept on this iPhone (and in its backup) – with the sync also in ThixCloud.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Die Liste liegt auf diesem iPhone (und in seinem Backup) – mit dem Sync auch in der ThixCloud.</string>
+			<key>ipad</key>
+			<string>Die Liste liegt auf diesem iPad (und in seinem Backup) – mit dem Sync auch in der ThixCloud.</string>
+		</dict>
+	</dict>
+	<key>The list is the cloud list of this account – the same as with ThixDo on your computers. Switched off, it stays on this iPhone as it is.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Die Liste ist die Cloud-Liste dieses Kontos – dieselbe wie mit ThixDo auf deinen Computern. Ausgeschaltet bleibt sie so, wie sie ist, auf diesem iPhone.</string>
+			<key>ipad</key>
+			<string>Die Liste ist die Cloud-Liste dieses Kontos – dieselbe wie mit ThixDo auf deinen Computern. Ausgeschaltet bleibt sie so, wie sie ist, auf diesem iPad.</string>
+		</dict>
+	</dict>
+	<key>The list stays on this iPhone as it is; this iPhone is signed out of the cloud. The cloud list stays in ThixCloud.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Die Liste bleibt so, wie sie ist, auf diesem iPhone; das iPhone wird von der Cloud abgemeldet. Die Cloud-Liste bleibt in der ThixCloud.</string>
+			<key>ipad</key>
+			<string>Die Liste bleibt so, wie sie ist, auf diesem iPad; das iPad wird von der Cloud abgemeldet. Die Cloud-Liste bleibt in der ThixCloud.</string>
+		</dict>
+	</dict>
+	<key>The tasks stay on the server; the iPhone forgets the list and its changes that did not go up yet.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Die Aufgaben bleiben auf dem Server; das iPhone vergisst die Liste und ihre noch nicht gesendeten Änderungen.</string>
+			<key>ipad</key>
+			<string>Die Aufgaben bleiben auf dem Server; das iPad vergisst die Liste und ihre noch nicht gesendeten Änderungen.</string>
+		</dict>
+	</dict>
+	<key>This iPhone is under Settings › Connected apps in MatDo; “Disconnect” there signs it out.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Dieses iPhone steht in MatDo unter Einstellungen › Verbundene Apps; „Trennen“ dort meldet es ab.</string>
+			<key>ipad</key>
+			<string>Dieses iPad steht in MatDo unter Einstellungen › Verbundene Apps; „Trennen“ dort meldet es ab.</string>
+		</dict>
+	</dict>
+	<key>This list is not on this iPhone any more.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Diese Liste ist nicht mehr auf diesem iPhone.</string>
+			<key>ipad</key>
+			<string>Diese Liste ist nicht mehr auf diesem iPad.</string>
+		</dict>
+	</dict>
+	<key>You allow this iPhone in MatDo in the browser. The app never sees your password.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Du erlaubst dieses iPhone in MatDo im Browser. Die App sieht dein Passwort nie.</string>
+			<key>ipad</key>
+			<string>Du erlaubst dieses iPad in MatDo im Browser. Die App sieht dein Passwort nie.</string>
+		</dict>
+	</dict>
+	<key>You allow this iPhone in the cloud in the browser. The app never sees your password.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Du erlaubst dieses iPhone in der Cloud im Browser. Die App sieht dein Passwort nie.</string>
+			<key>ipad</key>
+			<string>Du erlaubst dieses iPad in der Cloud im Browser. Die App sieht dein Passwort nie.</string>
+		</dict>
+	</dict>
+	<key>Your tasks – on this iPhone, in ThixCloud or on your own MatDo.</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>Deine Aufgaben – auf diesem iPhone, in der ThixCloud oder auf deinem eigenen MatDo.</string>
+			<key>ipad</key>
+			<string>Deine Aufgaben – auf diesem iPad, in der ThixCloud oder auf deinem eigenen MatDo.</string>
+		</dict>
+	</dict>
+	<!-- device: end -->
 </dict>
 </plist>

@@ -48,6 +48,7 @@ struct TeamsView: View {
                 }
             }
         }
+        .matReadableWidth()
         .overlay {
             if loaded && teams.isEmpty && problem == nil {
                 ContentUnavailableView {
@@ -246,6 +247,7 @@ struct TeamView: View {
                 }
             }
         }
+        .matReadableWidth()
         .disabled(busy)
         .navigationTitle(team.name)
         .toolbar {
@@ -446,6 +448,7 @@ struct TeamEditor: View {
                     }
                 }
             }
+            .matReadableWidth()
             .disabled(busy)
             .navigationTitle(team == nil ? String(localized: "New team") : String(localized: "Edit team"))
             .navigationBarTitleDisplayMode(.inline)
@@ -573,6 +576,7 @@ struct PutzplanView: View {
                 }
             }
         }
+        .matReadableWidth()
         .overlay {
             if let plan, !plan.anyPlan {
                 ContentUnavailableView {
@@ -716,6 +720,7 @@ struct RotationPicker: View {
                 }
             }
         }
+        .matReadableWidth()
         .environment(\.editMode, .constant(.active))
         .navigationTitle(String(localized: "Takes turns"))
     }

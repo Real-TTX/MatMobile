@@ -7,6 +7,8 @@ import SwiftUI
 struct TaskDetailView: View {
     let store: ListStore
     let taskID: String
+    /// Closes the column of a wide screen (a sheet closes itself).
+    var onClose: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openTask) private var openTask
     @Environment(\.quickAdd) private var quickAdd
@@ -28,13 +30,26 @@ struct TaskDetailView: View {
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                // a column beside the list (a wide screen): both at its top right, never over the list
+                ToolbarItem(placement: onClose == nil ? .cancellationAction : .primaryAction) {
+                    if onClose == nil {
+                        Button("Cancel") { close() }
+                            .accessibilityIdentifier("cancelTask")
+                    } else {
+                        Button {
+                            close()
+                        } label: {
+                            Image(systemName: "xmark")
+                        }
+                        .accessibilityLabel(String(localized: "Cancel"))
+                        .accessibilityIdentifier("cancelTask")
+                        .keyboardShortcut(.cancelAction)
+                    }
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: onClose == nil ? .confirmationAction : .primaryAction) {
                     Button("Save") {
                         save()
-                        dismiss()
+                        close()
                     }
                     .fontWeight(.semibold)
                     .disabled(draft == nil || draft?.content.trimmingCharacters(in: .whitespaces).isEmpty == true || !store.canEdit(taskID))
@@ -69,6 +84,10 @@ struct TaskDetailView: View {
         .modifier(TaskActionsHost(store: store))
     }
 
+    private func close() {
+        if let onClose { onClose() } else { dismiss() }
+    }
+
     private func binding<T>(_ path: WritableKeyPath<DoTask, T>, _ fallback: T) -> Binding<T> {
         Binding(get: { draft?[keyPath: path] ?? fallback }, set: { draft?[keyPath: path] = $0 })
     }
@@ -87,7 +106,7 @@ struct TaskDetailView: View {
             Section {
                 HStack(alignment: .top, spacing: 12) {
                     Button {
-                        if live.isCompleted { store.reopen(taskID) } else { store.complete(taskID); dismiss() }
+                        if live.isCompleted { store.reopen(taskID) } else { store.complete(taskID); close() }
                     } label: {
                         CheckCircle(priority: task.priority, done: live.isCompleted)
                     }
@@ -319,7 +338,7 @@ struct TaskDetailView: View {
         .confirmationDialog(String(localized: "Delete “\(task.content)”?"), isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 store.delete(taskID)
-                dismiss()
+                close()
             }
         }
     }

@@ -289,6 +289,21 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
   a `PATCH`, queued offline). No multi-select yet. `TaskDetailView` edits a draft and sends only the fields that changed (the date with `ScheduleSheet` into
   the draft; deadline, priority, labels, project/section/parent, the assignee of a MatDo team project via `projects/{id}/members`, sub-tasks,
   comments – only one's own can be deleted (`authorId`) –, history, "Reihum": `RotationPicker`, the field `rotation`). MatDo's answer to a change queued before a delete never brings the task back (`waitsForDelete`). `CompletedView` (Erledigt) lists the check-offs; the newest one of a task can be taken back. Empty lists offer the first task.
+- **iPad** (`App/Views/DoSplitView.swift`): wide, `MainView` shows `DoSplitView` – `DoSidebar` (a `List(selection:)` of `DoPage`: Heute and Eingang with
+  their badges, Demnächst, Suche; the sections Projekte – every project, personal then by team, `ProjectRow` –, Labels, Filter – the presets and
+  Erledigt – folded by `Section(isExpanded:)`, kept in `sidebar.projects|labels|filters`; "Alle Projekte" = `ProjectsView` with teams and archive; the
+  settings as the sheet of the gear; `ListSwitcher` at the top with two lists or more; ids `sidebar.<page>`) beside the page in a `NavigationStack`
+  (`.id(page)`, its path reset when the page changes; the gear and the switcher of the phone's tabs are not on it). A task is the `.inspector` of that
+  stack (`TaskDetailView(onClose:)`: its × and Speichern at the column's top right, `cancelTask`; upright iPadOS lays it over the list and closes it
+  when the iPad is turned), the sheet only when narrow (`openID` drives both). `widePage` and `tab` follow each other when the window changes
+  (`DoPage(tab:)`, `.tab`; a project or label of the sidebar becomes the path of the tab Projekte); routes of widgets and Siri set both.
+  `DoKeyboardShortcuts` (also narrow, invisible): ⌘N the quick add with `DoPage.quickDefaults` (Heute: today, a project, a label), ⌘F Suche,
+  ⌘1–⌘5. Drag: `TaskRow` is `.draggable(task.id)` when wide (`TaskDragSource`; open tasks one may edit), the sidebar's Heute (`Schedule.moved`),
+  Eingang and projects (`projectId`, section and parent off) and labels (one more) take it (`SidebarDrop`). `ProjectCalendarView` wide: the month with
+  the first three titles per day (+n, later dates dimmed) beside the chosen day's list (320 pt); the board keeps its columns ≤ 340 pt and scrolls
+  across. Quick add: iOS's form sheet on the iPad (`presentationSizing(.fitted)` did not make it shorter – the content takes the height). Every
+  settings form and `ProjectsView`, `TeamsView`, `CompletedView` `.matReadableWidth()`; task lists, board and calendar the whole width. Widget
+  "Aufgaben" also `.systemExtraLarge`. Tour `IPadScreenshotTests` (demo list; `MATDO_NARROW=1`).
 - **Parity with MatDo's web** (`docs/MATDO-PARITY.md`, the table of every feature): the long-press menu says "Projekt" (as the web's field) with the
   sections of each project (`TaskMenu.move`); tab badges Heute (due and overdue) and Eingang; Demnächst has a "+" per day. **Projekte** (`ProjectsView`): favourites (projects
   and labels), my projects (sub-projects indented: `ProjectTree`, `parentId`), a section per team (MatDo), Zusammenarbeit › Teams (`managesTeams` = feature
@@ -502,7 +517,8 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   handle stays that long after scrolling – XCUITest takes longer than a finger to find it).
 - **iPad**: the simulator "MatMobile iPad Pro 11 (iPad-Layouts)" (`SIM_UDID=FC26D5EB-E0CE-4DC2-924F-838D232841B7`, iPad Pro 11" M5, iOS 27.2; for
   the tests and screenshots of the iPad of every app – not the person's) and "MatMobile iPhone 18 Pro Max (iPad-Layouts)" (`BB1688DE-58D0-4E35-9FE7-B7ACACFF4559`)
-  to check that the phone stayed as it was. `SCREENSHOT_CLASS=IPadScreenshotTests` (every app has one; skipped on an iPhone, the phone's tours do not
+  to check that the phone stayed as it was. `SCREENSHOT_CLASS=IPadScreenshotTests` (every app has one, on `UITestSupport/IPadScreenshotCase.swift` –
+  compiled into every UI-test target by project.yml –; skipped on an iPhone, the phone's tours do not
   run on an iPad – they tap the tab bar): across and upright (`XCUIDevice.orientation`), light and dark (`<APP>_APPEARANCE`), and a narrow window
   (`MATPHOTO_NARROW=1` / `MATDO_NARROW=1` / `MATPAPER_NARROW=1`, DEBUG: the horizontal size class compact – XCUITest cannot make Slide Over).
   XCUIScreen gives a device held across as the upright panel: `upright` turns the picture before it is written. `scripts/ipad-shots.sh <app> <folder>
