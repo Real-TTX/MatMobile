@@ -57,6 +57,15 @@ public enum NetworkTransport {
         (error as? ScreenError)?.tlsStatus != nil
     }
 
+    /// What a TLS 1.2 connection (`TLSSettings.maximumTLS12`) offers, in order: ECDHE (forward secrecy) first, then RSA key exchange for a
+    /// certificate that cannot sign (Windows' own RDP certificate) – the suites Windows 11 enables, AEAD before CBC.
+    static let tls12Suites: [tls_ciphersuite_t] = [
+        .ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, .ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, .ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
+        .ECDHE_RSA_WITH_AES_256_GCM_SHA384, .ECDHE_RSA_WITH_AES_128_GCM_SHA256, .ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+        .RSA_WITH_AES_256_GCM_SHA384, .RSA_WITH_AES_128_GCM_SHA256, .RSA_WITH_AES_256_CBC_SHA256, .RSA_WITH_AES_128_CBC_SHA256,
+        .RSA_WITH_AES_256_CBC_SHA, .RSA_WITH_AES_128_CBC_SHA,
+    ]
+
     /// TLS 1.0 (0x0301) without the deprecation warning of its name: only when `minimumTLS12` is off.
     static let tlsVersion10 = tls_protocol_version_t(rawValue: 0x0301)!
 
@@ -73,6 +82,13 @@ public enum NetworkTransport {
         sec_protocol_options_set_min_tls_protocol_version(security, settings.minimumTLS12 ? .TLSv12 : tlsVersion10)
         if settings.maximumTLS12 {
             sec_protocol_options_set_max_tls_protocol_version(security, .TLSv12)
+            // The suites named, not the system's default: Windows' own RDP certificate cannot sign ("digital signature" missing), so in TLS 1.2
+            // Windows picks RSA key exchange (TLS_RSA_WITH_AES_256_GCM_SHA384), which needs "key encipherment" only. The Mac and the simulator
+            // offer it by default; a device whose default list leaves it out would get an ECDHE suite signed with that key – refused again with
+            // -9830. ECDHE first: a server whose certificate can sign keeps forward secrecy.
+            for suite in NetworkTransport.tls12Suites {
+                sec_protocol_options_append_tls_ciphersuite(security, suite)
+            }
         }
         // Every connection shows its certificate: a session resumed from an earlier connection may skip the verify block – no decision
         // asked and no public key for CredSSP.

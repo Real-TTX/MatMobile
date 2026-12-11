@@ -110,7 +110,10 @@ SecureTransport fallback was never built). There is no C# to port here – Matga
   checked as always) and keeps `host:port` in `RdpClient.tls12Servers` for the app's lifetime (a reconnect goes with 1.2 at once). The first build
   (20261211.1406) tried again only on -9830 – the user still saw the error on the device (the Mac and the simulator got through), hence any code. The
   error names the code ("TLS failed: illegal parameter (-9830)") and, after the second try, "failed with TLS 1.2 too" – so a report says which build
-  and which try it was. A server whose certificate has the right key usage keeps TLS 1.3. Tests `RdpTLSFallbackTests`.
+  and which try it was. The TLS 1.2 try offers a list of its own (`NetworkTransport.tls12Suites`: ECDHE first, then RSA key exchange), not the
+  system's default – a device whose default leaves RSA key exchange out would get an ECDHE suite signed with that key and -9830 again. A server whose
+  certificate has the right key usage keeps TLS 1.3. Tests `RdpTLSFallbackTests`; end to end: `test7LiveRDP` with `MATGATE_LIVE_RDP_TLS` = such a
+  Windows PC and an invented account (a LOCAL connection of the library: the certificate sheet, then Windows refusing the sign-in).
 - **TLS options:** SNI = the host, at least TLS 1.2 (`minimumTLS12`, default on; at most 1.2 with `maximumTLS12`, see above), no session resumption and no tickets (a resumed session would skip
   the verify block: no certificate for the check, no public key for CredSSP), and a verify block that evaluates the SecTrust (→ `systemTrusted`),
   parses the leaf (`Certificate`: SHA-256, subject, issuer, the subjectPublicKey BIT STRING = `TLSPeer.publicKey`, what CredSSP binds) and asks
