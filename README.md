@@ -2,6 +2,12 @@
 
 # MatMobile
 
+> **Moved (11.12.2026):** every app now has a repository of its own, with its history –
+> [MatPhotoMobile](https://github.com/Real-TTX/MatPhotoMobile), [MatPaperMobile](https://github.com/Real-TTX/MatPaperMobile) and
+> [MatDoMobile](https://github.com/Real-TTX/MatDoMobile) (each `ios/` and `android/`), the shared package [MatKit](https://github.com/Real-TTX/MatKit).
+> Work on MatPhoto, MatPaper, MatDo and MatKit goes on there; what is below is the state of the move. MatGate (`feature/matgate`) stays here until it is
+> done and then moves to MatGateMobile; after that this repository is archived.
+
 The iOS apps of the Mat family – native SwiftUI, each one talking to its server of the family through the API for apps of that server. They share
 **MatKit**: the address of a server, the sign-in of a device (a code confirmed in the browser, no password in the app), the token in the keychain, the
 HTTP client with the errors of the Mat APIs, multipart bodies for uploads and the colours of MatUi.
@@ -191,6 +197,7 @@ The phone app of [MatPaper](https://github.com/Real-TTX/MatPaper), the self-host
 | **Offline** | The lists and every document opened stay on the iPhone. |
 | **Library on a NAS** | A library of ThixPaper in a folder of your NAS (SMB), no server: the documents with their `.matpaper.json`, the search also in the text ThixPaper recognised, its saved searches, ThixPaper's thumbnails; scans go into its `Eingang/` with their title, and ThixPaper takes them over; delete and block as in ThixPaper (its trash and blocklist). Filing stays with ThixPaper. |
 | **Widgets** | The inbox (how many wait, the newest), *Scan* on the home screen and in Control Center. |
+| **iPad** | A sidebar (Dokumente, Eingang, Scannen, Aufgaben, Einstellungen) and, for the documents and the inbox, three columns as in Mail: the list and the document beside it. A document waiting opens its review there; *Einzeln durchgehen* puts the sidebar and the list aside, so the file itself (a PDF to scroll and zoom) stands large beside MatPaper's suggestions and the decisions. Held upright the list and the document; the sidebar comes in by its button. The scanner follows the iPad's orientation (the camera's picture, the outline and the page are turned with it). Settings and tasks a page wide. A library on a NAS gets the sidebar too. |
 
 What changes anything needs a MatPaper whose `/me` lists `filing` (an older one is shown read-only) and a key that may write – the device key may.
 The screenshots come from the UI test against a test MatPaper with invented letters (`APP=MatPaper scripts/mac.sh screenshots`).
@@ -199,6 +206,22 @@ The screenshots come from the UI test against a test MatPaper with invented lett
 |---|---|
 | Bundle | `info.schmoldt.matpaper`, share extension `info.schmoldt.matpaper.share`, widgets `info.schmoldt.matpaper.widgets`, app group `group.info.schmoldt.matpaper` |
 | Sign-in | MatPaper's `/api/v1/device/start` + `poll`, client `matpaper-ios` |
+
+On the iPad (`IPadScreenshotTests` against the test MatPaper):
+
+<p align="center">
+  <img src="docs/images/ipad/matpaper-01-documents-across-light.jpg" width="400" alt="iPad across: the sidebar, the documents and the one chosen">
+  <img src="docs/images/ipad/matpaper-06-review-across-light.jpg" width="400" alt="The review one by one: the file large, the facts and decisions beside it">
+</p>
+<p align="center">
+  <img src="docs/images/ipad/matpaper-05-inbox-across-dark.jpg" width="400" alt="The inbox with its review beside the list, dark">
+  <img src="docs/images/ipad/matpaper-03-tasks-across-light.jpg" width="400" alt="MatPaper's tasks, a page wide">
+</p>
+<p align="center">
+  <img src="docs/images/ipad/matpaper-02-documents-upright-dark.jpg" width="190" alt="Upright: the list and the document, dark">
+  <img src="docs/images/ipad/matpaper-07-review-upright-light.jpg" width="190" alt="The review upright">
+  <img src="docs/images/ipad/matpaper-30-narrow.jpg" width="190" alt="A narrow window: the tabs of the phone">
+</p>
 
 ## MatGate for iOS
 

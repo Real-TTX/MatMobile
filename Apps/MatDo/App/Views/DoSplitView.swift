@@ -114,10 +114,10 @@ struct DoSidebar: View {
         let shared = store.teamsOfProjects.flatMap { team in ProjectTree.ordered(projects.filter { $0.teamId == team.id }) }
         List(selection: $page) {
             Section {
-                row("Today", "star", .today, "sidebar.today").badge(dueCount)
+                row("Today", "star", .today, "sidebar.today", badge: dueCount)
                     .dropDestination(for: String.self) { ids, _ in SidebarDrop.take(ids, onto: .today, in: store) }
                 row("Upcoming", "calendar", .upcoming, "sidebar.upcoming")
-                row("Inbox", "tray", .inbox, "sidebar.inbox").badge(inboxCount)
+                row("Inbox", "tray", .inbox, "sidebar.inbox", badge: inboxCount)
                     .dropDestination(for: String.self) { ids, _ in SidebarDrop.take(ids, onto: .inbox, in: store) }
                 row("Search", "magnifyingglass", .search, "sidebar.search")
             }
@@ -182,8 +182,10 @@ struct DoSidebar: View {
         }
     }
 
-    private func row(_ title: LocalizedStringKey, _ symbol: String, _ tag: DoPage, _ identifier: String) -> some View {
+    /// A row: the badge before the tag – a tag inside a badge is no longer the row's, and the row cannot be chosen.
+    private func row(_ title: LocalizedStringKey, _ symbol: String, _ tag: DoPage, _ identifier: String, badge: Int = 0) -> some View {
         Label(title, systemImage: symbol)
+            .badge(badge)
             .tag(tag)
             .accessibilityIdentifier(identifier)
     }
