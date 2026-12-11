@@ -36,6 +36,8 @@ struct SessionScreen: View {
     @Environment(\.supportsMultipleWindows) private var multipleWindows
     @State private var token = UUID()
     @State private var hideTask: Task<Void, Never>?
+    /// The display panel is open: the bar stays.
+    @State private var showDisplay = false
     @State private var visible = false
 
     /// The phone's full screen.
@@ -359,29 +361,11 @@ struct SessionScreen: View {
         }
     }
 
+    /// The display: a small panel (as the dialog of Matgate's page) – quality, resolution and, fitting the window, the scale in steps and on a
+    /// slider; "the whole picture". A panel, not a menu: the bar stays while it is open (hiding the bar closed a menu under the finger).
     private var displayMenu: some View {
-        Menu {
-            Picker(selection: Binding(get: { model.quality }, set: { model.setQuality($0) })) {
-                ForEach(Quality.allCases, id: \.self) { quality in
-                    Self.qualityName(quality).tag(quality)
-                }
-            } label: {
-                Label("Quality", systemImage: "speedometer")
-            }
-            .pickerStyle(.menu)
-            Picker(selection: Binding(get: { model.resolution }, set: { model.setResolution($0) })) {
-                ForEach(resolutions, id: \.self) { resolution in
-                    Self.resolutionName(resolution).tag(resolution)
-                }
-            } label: {
-                Label("Resolution", systemImage: "aspectratio")
-            }
-            .pickerStyle(.menu)
-            Button {
-                model.resetZoom()
-            } label: {
-                Label("Whole picture", systemImage: "arrow.down.right.and.arrow.up.left")
-            }
+        Button {
+            showDisplay = true
         } label: {
             Image(systemName: "slider.horizontal.3")
                 .frame(width: 36, height: 36)
@@ -389,6 +373,13 @@ struct SessionScreen: View {
         }
         .accessibilityLabel(Text("Display"))
         .accessibilityIdentifier("display")
+        .popover(isPresented: $showDisplay) {
+            DisplayPanel(model: model) { showDisplay = false }
+                .presentationCompactAdaptation(.popover)
+        }
+        .onChange(of: showDisplay) { _, open in
+            if !open { scheduleHide() }
+        }
     }
 
     private var resolutions: [String] {
@@ -440,9 +431,11 @@ struct SessionScreen: View {
         hideTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 5_000_000_000)
             guard !Task.isCancelled, model.phase == .live, model.credentialPrompt == nil, model.certificatePrompt == nil else { return }
+            if showDisplay { return }
             withAnimation { model.controlsShown = false }
         }
     }
+
 
     // MARK: - words
 
@@ -511,7 +504,7 @@ struct SessionScreen: View {
 
     static func resolutionName(_ resolution: String) -> Text {
         switch resolution {
-        case "auto": return Text("This screen")
+        case "auto": return Text("Fit to window")
         case "native": return Text("The computer's")
         default: return Text(verbatim: resolution.replacingOccurrences(of: "x", with: " × "))
         }
@@ -538,5 +531,102 @@ struct SessionCanvasView: UIViewRepresentable {
 
     static func dismantleUIView(_ view: SessionInputView, coordinator: ()) {
         view.releaseEverything()
+    }
+}
+
+/// The panel of the display: quality, resolution, the scale of "fit to window" (steps 50–200 %, a slider 25–300 %, as Matgate's page), the whole picture.
+struct DisplayPanel: View {
+    let model: SessionModel
+    let done: () -> Void
+    @State private var slider: Double = 100
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            LabeledContent {
+                Picker(selection: Binding(get: { model.quality }, set: { model.setQuality($0) })) {
+                    ForEach(Quality.allCases, id: \.self) { quality in
+                        SessionScreen.qualityName(quality).tag(quality)
+                    }
+                } label: {
+                    EmptyView()
+                }
+                .accessibilityIdentifier("quality")
+            } label: {
+                Label("Quality", systemImage: "speedometer")
+            }
+
+            LabeledContent {
+                Picker(selection: Binding(get: { model.resolution }, set: { model.setResolution($0) })) {
+                    ForEach(resolutions, id: \.self) { resolution in
+                        SessionScreen.resolutionName(resolution).tag(resolution)
+                    }
+                } label: {
+                    EmptyView()
+                }
+                .accessibilityIdentifier("resolution")
+            } label: {
+                Label("Resolution", systemImage: "aspectratio")
+            }
+
+            if model.resolution == "auto" {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Label("Scale", systemImage: "plus.magnifyingglass")
+                        Spacer()
+                        Text(verbatim: "\(Int(slider)) %")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("scaleValue")
+                    }
+                    HStack(spacing: 6) {
+                        ForEach(SessionModel.scales, id: \.self) { step in
+                            let chosen = model.scale == step
+                            Button {
+                                slider = Double(step)
+                                model.setScale(step)
+                            } label: {
+                                Text(verbatim: "\(step)")
+                                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                                    .lineLimit(1)
+                                    .fixedSize()
+                                    .frame(maxWidth: .infinity, minHeight: 34)
+                                    .foregroundStyle(chosen ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                                    .background(chosen ? AnyShapeStyle(MatTheme.gate) : AnyShapeStyle(.quaternary), in: Capsule())
+                                    .contentShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(Text(verbatim: "\(step) %"))
+                            .accessibilityAddTraits(model.scale == step ? .isSelected : [])
+                            .accessibilityIdentifier("scale-\(step)")
+                        }
+                    }
+                    Slider(value: $slider, in: 25...300, step: 5) { editing in
+                        if !editing { model.setScale(Int(slider)) }
+                    }
+                    .accessibilityIdentifier("scaleSlider")
+                    Text("100 % = one pixel of the computer per point of this screen; 50 % = a desktop twice as large, shown smaller.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Button {
+                model.resetZoom()
+                done()
+            } label: {
+                Label("Whole picture", systemImage: "arrow.down.right.and.arrow.up.left")
+            }
+            .accessibilityIdentifier("wholePicture")
+        }
+        .padding(20)
+        .frame(width: 340)
+        .onAppear { slider = Double(model.scale) }
+        .onChange(of: model.scale) { _, scale in slider = Double(scale) }
+    }
+
+    private var resolutions: [String] {
+        let all = ConnectionForm.resolutions
+        return all.contains(model.resolution) ? all : all + [model.resolution]
     }
 }

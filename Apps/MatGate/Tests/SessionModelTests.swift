@@ -198,7 +198,7 @@ final class SessionModelTests: XCTestCase {
         XCTAssertEqual(request.port, 3389, "the default port of RDP")
         XCTAssertEqual(request.userName, "anna")
         XCTAssertEqual(request.password, "geheim")
-        XCTAssertEqual(request.size, PixelSize(width: 1000, height: 400), "even, at least 640×400")
+        XCTAssertEqual(request.size, PixelSize(width: 2002, height: 600), "a phone: 50 % – twice the points, even")
         await eventually("the desktop's size") { model.desktopSize == PixelSize(width: 64, height: 48) }
         model.close()
         XCTAssertEqual(model.phase, .ended)
@@ -206,8 +206,38 @@ final class SessionModelTests: XCTestCase {
         XCTAssertTrue(s.made.backends[0].closed)
     }
 
+    /// Matgate's "fit to window" with a scale: 50 % on a phone, 100 % on a tablet, kept per connection; a change resizes the live desktop.
+    func testTheScaleOfFitToWindowSetsTheDesktopsSizeAndIsKeptPerConnection() async {
+        XCTAssertEqual(SessionModel.defaultScale(screenWidth: 430, screenHeight: 932), 50)
+        XCTAssertEqual(SessionModel.defaultScale(screenWidth: 1194, screenHeight: 834), 100)
+        XCTAssertEqual(SessionModel.scaled(CGSize(width: 400, height: 300), by: 50), CGSize(width: 800, height: 600))
+        XCTAssertEqual(SessionModel.scaled(CGSize(width: 1500, height: 900), by: 150), CGSize(width: 1000, height: 600))
+        XCTAssertEqual(SessionModel.clampScale(10), 25)
+        XCTAssertEqual(SessionModel.clampScale(900), 300)
+
+        let c = connection(.rdp)
+        let s = setup(connections: [c], vault: [Vault.account(c.id): "geheim"])
+        let model = SessionModel(target: target(c), context: s.context)
+        XCTAssertEqual(model.scale, 50, "the test's screen is a phone")
+        model.viewSizeChanged(CGSize(width: 1000, height: 700))
+        await eventually("live") { model.phase == .live }
+        XCTAssertEqual(s.made.backends[0].request.size, PixelSize(width: 2000, height: 1400))
+
+        model.setScale(100)
+        XCTAssertEqual(s.defaults.integer(forKey: SessionModel.scaleKey(target(c))), 100, "kept for this connection")
+        // the live desktop follows where the engine can resize (the fake one can't: a new connection with the new size)
+        await eventually("the new size") {
+            s.made.backends.last?.resized.last == PixelSize(width: 1000, height: 700) || s.made.backends.last?.request.size == PixelSize(width: 1000, height: 700)
+        }
+        model.close()
+
+        let again = SessionModel(target: target(c), context: s.context)
+        XCTAssertEqual(again.scale, 100, "the connection keeps its scale")
+    }
+
     func testTheSizeOfTheViewIsEvenAndClamped() {
-        XCTAssertEqual(SessionModel.fitSize(CGSize(width: 430, height: 932)), PixelSize(width: 640, height: 932))
+        XCTAssertEqual(SessionModel.fitSize(CGSize(width: 430, height: 932)), PixelSize(width: 430, height: 932))
+        XCTAssertEqual(SessionModel.fitSize(CGSize(width: 101, height: 99)), PixelSize(width: 320, height: 200))
         XCTAssertEqual(SessionModel.fitSize(CGSize(width: 1367, height: 1025)), PixelSize(width: 1366, height: 1024))
         XCTAssertEqual(SessionModel.fitSize(CGSize(width: 9000, height: 9000)), PixelSize(width: 4096, height: 2304))
         XCTAssertEqual(SessionModel.parseResolution("1920x1080"), PixelSize(width: 1920, height: 1080))
@@ -296,7 +326,7 @@ final class SessionModelTests: XCTestCase {
         XCTAssertEqual(request.kind, .matgate)
         XCTAssertEqual(request.token, "mgd_token")
         XCTAssertEqual(request.connection, item.uuidString.lowercased())
-        XCTAssertEqual(request.size, PixelSize(width: 1200, height: 800))
+        XCTAssertEqual(request.size, PixelSize(width: 2400, height: 1600), "a phone: 50 %")
         XCTAssertEqual(s.made.backends[0].asked?.remember, false, "Matgate's login is passed on, not kept")
         XCTAssertEqual(s.made.backends[0].asked?.password, "pw")
         model.close()
@@ -515,6 +545,7 @@ final class SessionModelTests: XCTestCase {
     func testAnAutoDesktopFollowsTheViewAfterItSettles() async {
         let c = connection()
         let s = setup(connections: [c])
+        s.defaults.set(100, forKey: SessionModel.scaleKey(target(c)))
         let model = SessionModel(target: target(c), context: s.context)
         model.viewSizeChanged(CGSize(width: 800, height: 600))
         await eventually("live") { model.phase == .live }

@@ -76,6 +76,10 @@ final class SessionModel: Identifiable, ScreenHost {
     /// The quality and resolution of this session (from the connection; changed in the toolbar).
     private(set) var quality: Quality
     private(set) var resolution: String
+    /// The scale of "fit to window" (`resolution` "auto"), as Matgate's page (`matgate.screen.scale.<id>`, 25–300 %): 100 = one pixel of the
+    /// computer per point of this screen, 50 = a desktop twice as large shown smaller, 150 = a smaller one shown larger. Kept per connection on this
+    /// device; the default 50 % on a phone, 100 % on a tablet (as Matgate's page).
+    private(set) var scale: Int
     var pointerMode: PointerMode {
         didSet {
             if pointerMode != oldValue { context.savePointerMode(target, pointerMode) }
@@ -137,6 +141,8 @@ final class SessionModel: Identifiable, ScreenHost {
         let screen = context.screenSize()
         self.quality = quality
         self.resolution = resolution
+        let saved = context.defaults.integer(forKey: Self.scaleKey(target))
+        self.scale = saved > 0 ? Self.clampScale(saved) : Self.defaultScale(screenWidth: screen.width, screenHeight: screen.height)
         self.pointerMode = mode ?? PointerMode.defaultMode(screenWidth: screen.width, screenHeight: screen.height)
     }
 
@@ -201,13 +207,32 @@ final class SessionModel: Identifiable, ScreenHost {
         }
     }
 
-    /// The view in desktop pixels as the engines want it: points, even, 640×400 … 4096×2304.
+    /// The steps of the menu (any 25–300 % a connection kept is offered too).
+    nonisolated static let scales = [50, 75, 100, 125, 150, 200]
+
+    nonisolated static func scaleKey(_ target: SessionTarget) -> String { "screen.scale." + target.id }
+
+    nonisolated static func clampScale(_ value: Int) -> Int { min(300, max(25, value)) }
+
+    /// Matgate's page: 50 % on a phone, 100 % on a tablet (the shorter side of the screen 640 points or more).
+    nonisolated static func defaultScale(screenWidth: Double, screenHeight: Double) -> Int {
+        min(screenWidth, screenHeight) < 640 ? 50 : 100
+    }
+
+    /// The view at a scale: 50 % = twice the points as desktop pixels.
+    nonisolated static func scaled(_ size: CGSize, by scale: Int) -> CGSize {
+        let factor = 100 / CGFloat(clampScale(scale))
+        return CGSize(width: size.width * factor, height: size.height * factor)
+    }
+
+    /// The view in desktop pixels as the engines want it: points, even, 320×200 … 4096×2304 (Matgate's `ScreenSession.WantedSize` since 0.21.1:
+    /// a phone upright at 100 % gets its own shape, not a desktop wider than the phone).
     nonisolated static func fitSize(_ size: CGSize) -> PixelSize {
         func even(_ value: CGFloat, _ low: Int, _ high: Int) -> Int {
             let whole = value.isFinite ? Int(value.rounded(.down)) : low
             return min(high, max(low, whole - whole % 2))
         }
-        return PixelSize(width: even(size.width, 640, 4096), height: even(size.height, 400, 2304))
+        return PixelSize(width: even(size.width, 320, 4096), height: even(size.height, 200, 2304))
     }
 
     /// "1920x1080" → its size; nil for "auto", "native" or anything else.
@@ -218,7 +243,7 @@ final class SessionModel: Identifiable, ScreenHost {
     }
 
     private var fit: PixelSize {
-        Self.fitSize(viewSize ?? context.screenSize())
+        Self.fitSize(Self.scaled(viewSize ?? context.screenSize(), by: scale))
     }
 
     func start() {
@@ -437,6 +462,22 @@ final class SessionModel: Identifiable, ScreenHost {
         guard let backend, phase == .live else { return }
         if backend.capabilities.contains(.liveQuality) {
             backend.setQuality(value)
+        } else {
+            restart()
+        }
+    }
+
+    /// Another scale of "fit to window": the desktop gets the size of the view at that scale (a new connection where the engine cannot resize).
+    func setScale(_ value: Int) {
+        let value = Self.clampScale(value)
+        guard value != scale else { return }
+        scale = value
+        context.defaults.set(value, forKey: Self.scaleKey(target))
+        resetZoom()
+        guard resolution == "auto", let backend, phase == .live else { return }
+        if backend.capabilities.contains(.canResize) {
+            askedSize = nil
+            applyAutoSize()
         } else {
             restart()
         }
