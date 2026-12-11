@@ -428,9 +428,6 @@ struct SessionScreen: View {
         hideTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 5_000_000_000)
             guard !Task.isCancelled, model.phase == .live, model.credentialPrompt == nil, model.certificatePrompt == nil else { return }
-            #if DEBUG
-            if ProcessInfo.processInfo.environment["MATGATE_KEEP_TOOLBAR"] == "1" { return }
-            #endif
             withAnimation { model.controlsShown = false }
         }
     }
