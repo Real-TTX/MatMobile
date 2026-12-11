@@ -331,7 +331,9 @@ final class LibraryTests: XCTestCase {
         c.host = "with space"
         XCTAssertEqual(LibraryRules.problem(c, in: data)?.field, "Host")
         c.host = "pc:3389"
-        XCTAssertNil(LibraryRules.problem(c, in: data), "an IPv6-like text is allowed as ThixGate's pattern does")
+        XCTAssertEqual(LibraryRules.problem(c, in: data)?.field, "Host", "no port in the address")
+        c.host = "fe80::1"
+        XCTAssertNil(LibraryRules.problem(c, in: data), "IPv6 without brackets")
         c.host = "pc.local"
         c.port = 70000
         XCTAssertEqual(LibraryRules.problem(c, in: data)?.field, "Port")
@@ -346,7 +348,7 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(LibraryRules.problem(c, in: data)?.field, "Notes")
         c.notes = ""
         XCTAssertNil(LibraryRules.problem(c, in: data))
-        XCTAssertTrue(LibraryRules.isHost("fe80::1%en0"))
+        XCTAssertTrue(LibraryRules.isHost("fe80::1%4"))
         XCTAssertTrue(LibraryRules.isHost("192.168.1.5"))
         XCTAssertFalse(LibraryRules.isHost("-bad"))
     }

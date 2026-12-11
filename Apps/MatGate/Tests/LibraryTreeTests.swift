@@ -89,7 +89,9 @@ final class LibraryTreeTests: XCTestCase {
         XCTAssertEqual(tree.contents(section.scope).folders.count, 3)
 
         let entry = linux.connections[0]
-        XCTAssertEqual(entry.id, "matgate:\(account.uuidString.lowercased()):\(matgateLibrary().connections[1].id.uuidString.lowercased())")
+        guard case .matgate(let owner, let item) = entry else { return XCTFail("a connection of the Matgate") }
+        XCTAssertEqual(owner, account)
+        XCTAssertEqual(entry.id, "matgate:\(account.uuidString.lowercased()):\(item.id.uuidString.lowercased())")
         XCTAssertEqual(SessionTarget(entry)?.kind, .matgate)
         XCTAssertNil(SessionTarget(section.folders.first { $0.name == "Server" }!.connections[1]), "SSH opens no session")
     }
