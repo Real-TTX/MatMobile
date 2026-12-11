@@ -509,7 +509,7 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
     parity), `TouchInterpreter`/`ViewTransform` (the touch and pan-and-zoom code of `AgentScreenPage.cs`), `ReconnectPolicy`, `DemoBackend` (no C#).
   - `MatRDP`: `Security/` (`Mat.Remote/Rdp/Security`: MD4, RC4, NTLMv2, TsRequest DER, CredSSP v6), `Graphics/` and `Orders/` (`Rdp/Graphics`,
     `Rdp/Orders`), `Channels/` (`Rdp/Channels` without drives: static/dynamic, cliprdr, DisplayControl, rdpsnd, rdpdr), `RdpBackend` (`RdpBackend.cs`
-    + `Rdp/RdpClient*.cs` – an interface stub until the RDP core lane lands: `RdpBackend.Target`, `init(target:initialSize:)`).
+    + `Rdp/RdpClient*.cs`: `RdpClient` with `+Connection` (X.224, STARTTLS, CredSSP, MCS/GCC, Client Info), `+Session` (licence, Demand/Confirm Active, fast-path, bitmaps and orders under the framebuffer lock per bitmap, pointers, error info), `+Input`; `RdpOptions`, `RdpErrorInfo`; a running read loop closes the channels when it ends, else `dispose`, else `deinit` – an open dynamic channel keeps its manager alive).
   - `MatVNC`: `Mat.Remote/Vnc/*` + `Mat.Remote/VncBackend.cs` (RFB 3.3–3.8, VNC auth, ARD, VeNCrypt – X509 only with the certificate checked, over a
     second connection –, Tight/ZRLE/Hextile/RRE/CopyRect/Raw, cursor, desktop size, fence, extended clipboard).
   - `MatgateScreen`: Matgate's screen socket `/app/api/screen/{id}` as ThixGate `ThixGate.Core/Business/MatgateScreen.cs` (`MatgateScreenBackend`,
