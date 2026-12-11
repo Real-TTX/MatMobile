@@ -188,7 +188,7 @@
 "Forget every trusted certificate?" = "Alle vertrauten Zertifikate vergessen?";
 "A forgotten certificate is shown and asked for again at the next connection." = "Ein vergessenes Zertifikat wird beim nächsten Verbinden wieder gezeigt und erfragt.";
 "The engines of MatGate (RDP and VNC) are Swift ports of Mat.Remote, the engine of Matgate (MIT licence, by the maker of MatGate). VNC's DES is Matgate's VncDes, written from the standard (FIPS 46-3)." = "Die Engines von MatGate (RDP und VNC) sind Swift-Portierungen von Mat.Remote, der Engine von Matgate (MIT-Lizenz, vom Hersteller von MatGate). Das DES von VNC ist Matgates VncDes, nach dem Standard geschrieben (FIPS 46-3).";
-"TLS, the network and the cryptography of the sign-ins are those of iOS. No code of others is bundled." = "TLS, das Netzwerk und die Kryptografie der Anmeldungen sind die von iOS. Code anderer ist nicht enthalten.";
+"TLS, the network and the cryptography of the sign-ins are those of iOS. The terminal (SSH) uses SwiftNIO SSH (Apache 2.0, its cryptography is CryptoKit of iOS) and SwiftTerm (MIT)." = "TLS, das Netzwerk und die Kryptografie der Anmeldungen sind die von iOS. Das Terminal (SSH) nutzt SwiftNIO SSH (Apache 2.0, seine Kryptografie ist CryptoKit von iOS) und SwiftTerm (MIT).";
 "Opens the session" = "Öffnet die Sitzung";
 
 /* the session */
@@ -250,3 +250,55 @@
 "Trust" = "Vertrauen";
 "Only this time" = "Nur diesmal";
 "Warning" = "Warnung";
+
+/* SSH: the terminal (docs/MATGATE.md › 16) */
+"Key" = "Schlüssel";
+"Imported" = "Importiert";
+"Remove key" = "Schlüssel entfernen";
+"Import key file" = "Schlüsseldatei importieren";
+"Import another key file" = "Andere Schlüsseldatei importieren";
+"ThixGate's key file is not on this device. Import it here (Ed25519 or ECDSA); until then MatGate signs in with the password." = "Die Schlüsseldatei von ThixGate liegt nicht auf diesem Gerät. Importiere sie hier (Ed25519 oder ECDSA); bis dahin meldet sich MatGate mit dem Passwort an.";
+"A private key (Ed25519 or ECDSA, OpenSSH or PEM; with a passphrase too) stays in the keychain of this device. The first time MatGate shows the server's host key and asks; a changed host key is a warning." = "Ein privater Schlüssel (Ed25519 oder ECDSA, OpenSSH oder PEM; auch mit Passphrase) bleibt im Schlüsselbund dieses Geräts. Beim ersten Mal zeigt MatGate den Hostschlüssel des Servers und fragt; ein geänderter Hostschlüssel ist eine Warnung.";
+"The file is no private key." = "Die Datei ist kein privater Schlüssel.";
+"This is a public key. MatGate needs the private key (the file without .pub)." = "Das ist ein öffentlicher Schlüssel. MatGate braucht den privaten Schlüssel (die Datei ohne .pub).";
+"%@ keys are not supported yet; use an Ed25519 or ECDSA key. MatGate signs in with the password meanwhile." = "%@-Schlüssel kann MatGate noch nicht; nimm einen Ed25519- oder ECDSA-Schlüssel. Bis dahin meldet sich MatGate mit dem Passwort an.";
+"The key cannot be read." = "Der Schlüssel lässt sich nicht lesen.";
+"Checking the host key…" = "Prüfe den Hostschlüssel…";
+"Connected as %@" = "Verbunden als %@";
+"The shell has ended." = "Die Shell wurde beendet.";
+"The shell has ended (exit code %@)." = "Die Shell wurde beendet (Exit-Code %@).";
+"The shell was ended by a signal (%@)." = "Die Shell wurde durch ein Signal beendet (%@).";
+"The server closed the connection." = "Der Server hat die Verbindung geschlossen.";
+"The host key was not trusted." = "Dem Hostschlüssel wurde nicht vertraut.";
+"Larger text" = "Größere Schrift";
+"Smaller text" = "Kleinere Schrift";
+"Text size %lld pt" = "Schriftgröße %lld pt";
+"Text size" = "Schriftgröße";
+"Control" = "Steuerung";
+"Left" = "Links";
+"Down" = "Runter";
+"Up" = "Hoch";
+"Right" = "Rechts";
+"Home" = "Pos1";
+"End" = "Ende";
+"PgUp" = "Bild↑";
+"Page up" = "Bild auf";
+"PgDn" = "Bild↓";
+"Page down" = "Bild ab";
+"Del" = "Entf";
+"Delete forward" = "Entfernen";
+"Passphrase" = "Passphrase";
+"The passphrase does not open the key." = "Die Passphrase öffnet den Schlüssel nicht.";
+"The key %@ is protected by a passphrase." = "Der Schlüssel %@ ist mit einer Passphrase geschützt.";
+"The key is protected by a passphrase." = "Der Schlüssel ist mit einer Passphrase geschützt.";
+"Save passphrase" = "Passphrase speichern";
+"Unlock key" = "Schlüssel entsperren";
+"Unlock" = "Entsperren";
+"The host key has changed" = "Der Hostschlüssel hat sich geändert";
+"Unknown host key" = "Unbekannter Hostschlüssel";
+"This server shows another host key than the one you trusted. Someone could be listening in between. Only go on if you know why it changed (a reinstalled server, new keys)." = "Dieser Server zeigt einen anderen Hostschlüssel als den, dem du vertraut hast. Jemand könnte dazwischen mithören. Mach nur weiter, wenn du weißt, warum er sich geändert hat (ein neu installierter Server, neue Schlüssel).";
+"You have not connected to this server before. Trust it if the fingerprint is the one of your server (ssh-keygen -lf on the server shows it)." = "Mit diesem Server warst du noch nicht verbunden. Vertraue ihm, wenn der Fingerabdruck der deines Servers ist (ssh-keygen -lf auf dem Server zeigt ihn).";
+"Host key" = "Hostschlüssel";
+"Type" = "Typ";
+"Fingerprint" = "Fingerabdruck";
+"Trust the new host key" = "Dem neuen Hostschlüssel vertrauen";

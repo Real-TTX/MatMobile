@@ -83,6 +83,8 @@ struct SessionContext {
     var screenSize: @MainActor () -> CGSize
     /// Whether the network costs (cellular, a hotspot): a session on Matgate then starts with the quality "low".
     var networkIsExpensive: @MainActor () -> Bool
+    /// How a terminal is made (SSH, the demo shell; the tests give a fake).
+    var makeTerminal: @MainActor (TerminalRequest) -> TerminalBackend = TerminalBackends.make
 
     /// The app's own: the library and accounts of `AppModel`, the keychain, the pasteboard.
     @MainActor

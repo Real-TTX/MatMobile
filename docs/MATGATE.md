@@ -24,6 +24,7 @@ sources (`gh api`, the web): ✔ checked, ⚠ still open.
 | `MatgateScreen` (step 6) | **built**: the screen socket, live against the throwaway ("Test RDP" picture and input, "Test RDP ohne Passwort" asks once) |
 | App (step 7) | **built**: library, tree, accounts, sign-in, views; the device sign-in **live** against the throwaway (`MatgateSignInTests`, `LiveMatgateAPITests`, 11.12.2026) |
 | Session (step 8) | **built**: `SessionModel` (credentials, trust on first use, reconnect, background), `RenderView` (Metal, CoreGraphics fallback), touch/keyboard/mouse input, the key bar, iPad tabs and windows; UI tests live against TigerVNC, xrdp and Matgate ("Test VNC", "Test RDP"). Not checked by a test or on a device yet: a hardware keyboard, mouse and trackpad, ⌘V, a session in a second window, the CoreGraphics path |
+| SSH (section 16) | **built** on `feature/matgate-ssh` (11.12.2026): `MatSSH` (SwiftNIO SSH: host key on first use, password, Ed25519/ECDSA keys with passphrases, PTY, resize) and the terminal (SwiftTerm, key bar, phone and iPad); live against the throwaway SSH server :14854. **SSH through Matgate not built**: Matgate's app API has no terminal for a device token – the smallest server change is proposed in section 16 |
 
 ---
 
@@ -370,7 +371,7 @@ Sticky modifiers drop after the next key or text. Layout: one scrolling row on i
 ## 10. Licences, App Store, security
 
 - **Notices** (Settings → Lizenzen): the engines are ported from Matgate's `Mat.Remote` (MIT, Matthix – the same owner); VNC's DES as Matgate's
-  `VncDes` (FIPS 46-3, written from the standard). No third-party code is bundled. A LICENSE for MatMobile stays the user's decision (D5).
+  `VncDes` (FIPS 46-3, written from the standard). The terminal bundles SwiftNIO SSH and its SwiftNIO packages (Apache 2.0) and SwiftTerm (MIT): their texts in `Resources/ThirdPartyNotices.txt`, shown under Lizenzen. A LICENSE for MatMobile stays the user's decision (D5).
 - **Export compliance.** `ITSAppUsesNonExemptEncryption = NO`: TLS is the system's; the app's own cryptography only authenticates (NTLM, CredSSP's
   key binding, VNC's challenge, ARD's key agreement for the login). No questionnaire per build.
 - **App Review 4.2.7.** A generic remote-desktop client is fine. External TestFlight and App Review need a demo path: a "Demo-Sitzung" (DemoBackend)
@@ -415,7 +416,7 @@ Lanes run in parallel, each with an adversarial review. Every check runs headles
 - **Clipboard and audio**: pictures and files; sound on by default (RDP rdpsnd, Matgate PCM) once tested live.
 - **iPad extras**: a scene for an external display, pointer lock, Bonjour discovery. **Input**: dictation (UITextInput diffing).
 - **Library**: Matgate write-back and "Übernehmen", ThixCloud `gate` sync, `.rdp` / `.thixgate.json` import. Touch settings and key bar from Matgate.
-- **Other protocols**: SSH, files. **Release**: CI build of MatGate, the App Review demo mode.
+- **Other protocols**: files. **SSH** (section 16): through Matgate (needs the server change proposed there), RSA keys, keyboard-interactive, SFTP, port forwarding. **Release**: CI build of MatGate, the App Review demo mode.
 
 ---
 
@@ -427,6 +428,8 @@ Lanes run in parallel, each with an adversarial review. Every check runs headles
 - **D4.** ~~Merging and deploying the Matgate branch `feature/app-device-signin`~~ – done 11.12.2026 (user: "Ja, mergen"): Matgate 0.74.0 live, MatGate signs in at any Matgate from 0.74.
 - **D5.** A LICENSE for MatMobile.
 - **D6.** A first test against a real Windows (pc-terminal with the real account, or a test VM).
+- **D7.** SSH through Matgate: the Matgate change of section 16 (`/app/api/ssh/{id}/terminal` for a device token) – build it or not.
+- **D8.** Export compliance with SSH: SSH encrypts the session itself (AES-GCM, key exchange), with CryptoKit of iOS through swift-crypto – encryption of the operating system, so `ITSAppUsesNonExemptEncryption = NO` was kept; App Store Connect's questionnaire is the user's to confirm.
 
 **Risks**
 1. **No real Windows target**, and our engine has no GFX/H.264: busy Windows desktops cost more bandwidth than with FreeRDP. Matgate's experience
@@ -495,3 +498,123 @@ it); nothing of the channels ran live yet (needs the RDP core).
   test allows the code on `/app/device` itself, `Tests/MatgateWebSignIn.swift`) – its screenshots show the address: never into the docs.
 
 Research: `C:/Users/Matthias/AppData/Local/Claude-Data/…/matgate-ios/understand.md` and `design.md` (the session's notes, not in the repo).
+
+---
+
+## 16. SSH (a terminal)
+
+The user asked on 11.12.2026: "Und baust du kurzfristig noch SSH ein?" Built on the branch `feature/matgate-ssh`: a terminal for an **own SSH
+connection** (stored on this device, no Matgate). **SSH through Matgate is not built**: Matgate's app API has nothing an app token can open for SSH
+(below, with the smallest server change).
+
+**Libraries** (checked 11.12.2026, licences in Settings › Lizenzen, `Resources/ThirdPartyNotices.txt`):
+- **SwiftNIO SSH 0.15.4** (Apache 2.0, `exact`) with SwiftNIO 2.x, **NIO Transport Services** 1.28 (Network.framework – the same transport as the
+  other engines, no BSD sockets) and their dependencies (swift-crypto, which on Apple platforms is CryptoKit; atomics, collections, system, asn1 –
+  all Apache 2.0). In `Packages/MatRemote` as its own product **`MatSSH`**, so only it pulls in SwiftNIO; `swift test` on the Mac as the other engines.
+- **SwiftTerm 1.10.1** (MIT, `exactVersion` in `project.yml`): the emulator (xterm-256color, colours, UTF-8, bracketed paste, OSC 52, mouse
+  reporting) and its iOS view with the hardware keyboard and selection. 1.10.1 (Feb 2026) is the last release without SwiftPM build plugins –
+  1.11 and later run a build-info plugin, which an XcodeGen project would have to trust on every build (`-skipPackagePluginValidation`).
+- Not taken: Citadel (MIT, builds on a personal fork of swift-nio-ssh 0.3), libssh2/NMSSH (C, OpenSSL to cross-build).
+
+**What SwiftNIO SSH can and cannot** (and so MatGate): key exchange curve25519/ECDH, AES-GCM, host keys Ed25519 and ECDSA (servers have one of
+them besides RSA); user keys **Ed25519 and ECDSA only** – SwiftNIO SSH has no RSA signatures and no API for other key types, so an RSA key is refused
+with a sentence and the password is asked instead; **no keyboard-interactive** (a server with only that, e.g. a PAM one-time code, cannot be
+signed in to – the session says so); no agent, no port forwarding, no SFTP. Deferred: RSA keys (a fork, or SwiftNIO SSH growing custom key
+types), keyboard-interactive, SFTP/upload (Matgate's terminal has a paste-a-file upload), port forwarding, mosh-like roaming.
+
+**The engine** (`Packages/MatRemote/Sources/MatSSH`, our own – no C# to port; Matgate's `EndpointMapping.Ssh.cs` is the reference of behaviour):
+- `SSHTerminal` (`connect(host:columns:rows:)`, `run() -> EndReason`, `send`, `resize`, `close`, `onOutput`): `NIOTSConnectionBootstrap`
+  (connect timeout 15 s, `waitForActivity` off, keep-alive 30/10/3 as the other sockets) → `NIOSSHHandler` → a session channel (half-closure on)
+  with a PTY request (`xterm-256color`, the view's columns and rows, no reply wanted) and a shell (reply wanted: `ChannelSuccessEvent` = live).
+  Window changes as `WindowChangeRequest` (only when the size changed). The end: `exit N` → `.remoteClosed("exit N")`, a signal →
+  `.remoteClosed("signal X")` (neither reconnects by itself), the connection lost → `.network`, `close()` → `.userClosed`.
+- **Sign-in** (`SignIn`, as Matgate's terminal and OpenSSH): no user name stored → asked first (with the password when nothing else is there);
+  the **key** first when there is one (its passphrase stored, else asked – three tries; `wrongPassphrase` asks again with `failed`); then the
+  **stored password** once, then the password asked, **three times** (each ask after a refusal with `failed: true`). Cancel = `.cancelled`;
+  out of tries = `.logonFailure`. When it gives up, MatGate closes the connection itself (SwiftNIO SSH would wait for the server's LoginGraceTime,
+  two minutes).
+- **Host key** (`HostKeyCheck`, `SSHHostKey`): the SHA-256 of the key blob, as hex for the known hosts and as OpenSSH writes it ("SHA256:…" – what
+  `ssh-keygen -lf` shows on the server; the tests compare with `ssh-keygen`). Asked through `SSHHost.trust` before the sign-in.
+- **Key files** (`SSHPrivateKey`): OpenSSH (`openssh-key-v1`, `ssh-keygen`'s default) without and with a passphrase – `bcrypt_pbkdf` ported from
+  OpenBSD (`BcryptPBKDF`, Blowfish's tables generated from π: `BlowfishConstants.swift`; the reference vector of Blowfish in the tests) and AES
+  128/192/256 CTR/CBC through CommonCrypto; PKCS#8 (`BEGIN PRIVATE KEY`, Ed25519 and ECDSA) and SEC1 (`BEGIN EC PRIVATE KEY`, parsed by hand); CRLF
+  and indentation are fine. RSA/DSA → `unsupportedType`, an encrypted PKCS#8 or PEM → `unsupportedCipher`.
+
+**The app** (`Apps/MatGate`):
+- `RemoteProtocol.ssh` (ThixGate's "Ssh", number 2; `isTerminal`); `LibraryRules.normalize` keeps `KeyFile` on an SSH connection (it is the NAME of
+  the key here – ThixGate keeps a path on the desktop); an SSH connection never runs "on Matgate".
+- **Secrets** (`Vault`): the private key's TEXT under `key:<uuid>`, its passphrase under `passphrase:<uuid>` (only with "Passphrase speichern"),
+  the password as before; a new key drops the old passphrase; "Im Schlüsselbund speichern" off forgets only the password (`forgetPassword`), deleting
+  the connection forgets all three. `AppModel.save(…, key: KeyChange)` (`.keep`/`.set(text)`/`.remove`).
+- **Known hosts**: the same `known-hosts.json`, an SSH host key under `ssh://host:port` (a key is no certificate; one server may have both);
+  Settings › Zertifikate shows it as "SHA256:…" (`KnownHosts.display(key:sha256:)`), the algorithm as the subject ("Ed25519").
+- **Form** (`ConnectionForm`): RDP | VNC | SSH; for SSH user, password + "Im Schlüsselbund speichern", the section **Schlüssel** – "Schlüsseldatei
+  importieren" (`fileImporter`, ≤ 64 KB), "Einfügen" (`PasteButton`: no question of iOS), "Schlüssel entfernen"; a public key, rubbish or an RSA key
+  is said at once (`keyProblem`); ThixGate's path of a key not on this device is shown with a hint. No quality/resolution for SSH.
+- **Session** (`Session/TerminalModel.swift`, `TerminalSessionView.swift`, `DemoTerminal.swift`; `SessionModel`/`SessionView` only got a branch):
+  `SessionManager` keeps a `TerminalModel` per SSH target beside the desktop models (`terminal(_:)`; the same `sessions`, soft caps, background).
+  The model OWNS SwiftTerm's view (`MatTerminalView`): screen and scrollback stay while views come and go; one view shows it at a time (`claim`),
+  a `TerminalContainer` re-parents it. Phases waiting/connecting/authenticating/hostKey/live/suspended/ended. Sheets: `CredentialSheet`
+  (reused), `PassphraseSheet`, `HostKeySheet` (unknown: Vertrauen/Nur diesmal/Abbrechen; changed: the blocking red warning with the key trusted
+  before). What was typed is used again by "Neu verbinden" (a new shell under a dim line "— Neue Verbindung —"; a broken connection is not reopened by
+  itself: a new connection is a new shell). Background: suspended when iOS's time is up, connected again on return. Output: `OutputPump` gathers
+  NIO's pieces into one main-thread hop per turn.
+- **Screen**: phone – a toolbar above the terminal (Zur Bibliothek, switch, the status or the shell's title, keyboard, text size 9–28 pt kept in
+  `terminal.fontSize`, Trennen), the terminal in what the keyboard leaves free; iPad – the tab strip (`SessionTabStrip`, desktops and terminals),
+  "In neuem Fenster öffnen", the same toolbar. The **size follows**: SwiftTerm's `sizeChanged` → `WindowChangeRequest` (turning, a window, the
+  keyboard, the text size); `syncSize` tells the engine again after every layout and before every key if the size it has differs (a belt to
+  SwiftTerm's callback). The keyboard is switched in the next turn, never inside `updateUIView` (a first-responder change there made SwiftUI
+  loop in an AttributeGraph cycle after "Trennen"); the cursor is steady (a blinking one is an endless animation). **Key bar** (`TerminalKeyBarView`, the `inputAccessoryView`): Esc, Tab, Ctrl and Alt (sticky – SwiftTerm's
+  `controlModifier`/`metaModifier`, the buttons follow its reset notifications), ← ↓ ↑ → (application cursor mode honoured), | ~ / -, page 2 Pos1,
+  Ende, Bild↑/↓, Entf, F1–F12 (an iPad shows all in one row), "Einfügen" (`UIPasteControl` → `paste(itemProviders:)`, bracketed when the shell
+  wants it), Tastatur ausblenden. Hardware keyboard: SwiftTerm's; **Option is left to the layout** (`optionAsMetaKey = false`: a German Mac
+  keyboard types @ | { } with it). OSC 52 → this device's clipboard (local unless Universal Clipboard is allowed), links open in Safari, the bell is
+  a light haptic.
+- DEBUG: `MATGATE_DEMO` opens "NAS-Konsole" as `DemoTerminal` (an invented host key asked first, a greeting, `ls`, `uptime`, `df`, `stty size`,
+  `exit`); `MATGATE_LIVE_SSH=host:port` (+ `_USER`, `_PASSWORD`) adds "Live SSH"; the terminal's `accessibilityValue` is
+  `phase=… size=CxR text=<the last lines>` (`MatTerminalView.probe`).
+
+**Tests** (11.12.2026, all green):
+- `MatSSHTests` (`MAC_PKG_DIR=Development/MatRemote-ssh scripts/mac-package.sh MatRemote test --filter MatSSHTests`): `SSHKeyTests` – keys made
+  by `ssh-keygen` of the Mac each run (Ed25519 with and without passphrase, the ciphers aes128-ctr/aes192-ctr/aes256-cbc, ECDSA 256/384/521,
+  PKCS#8 and SEC1 rewritten by `ssh-keygen -p -m`, Ed25519 PKCS#8 as OpenSSL writes it, RSA and rubbish refused, CRLF), fingerprints against
+  `ssh-keygen -l`, Blowfish's reference vector; `LiveSSHTests` (below): password, host key, shell, `stty size` 30×100 → resize → 40×132, UTF-8,
+  `exit 3`; a wrong password asked again, cancel; a stored wrong one + three refusals = logon failure (no two-minute wait); a refused host key ends
+  before the sign-in; no user name stored; keys Ed25519/P-256/P-521, Ed25519 and P-384 with a passphrase (a wrong one first), a stored passphrase,
+  an RSA key falling back to the password; port 1 = network.
+- App: `TerminalModelTests` (a fake backend: the request from the vault, the demo, typing and resize, the password sheet – saved only when asked,
+  reused by "Neu verbinden" with its line –, passphrase and password remembered, cancel, the host key unknown → trusted under `ssh://` → known,
+  changed → warning → cancel = `certificateRejected`, background, the manager, OSC 52, the end texts, a Matgate SSH entry not opened, `normalize`
+  and the vault, ThixGate's "Ssh"/2 round trip); `LibraryTests`/`LibraryTreeTests` changed (SSH opens now).
+- UI (`ScreenshotTests.test9Terminal`, `test10LiveSSH`; `IPadScreenshotTests.test4Terminal`): the demo shell's host key, `ls`, Ctrl+C from the bar,
+  page 2, the text size, across (the probe's `sent` = its size, `stty size` its columns – XCUITest types with hardware key events, so iOS hides
+  the on-screen keyboard while it types and the rows differ for that moment), exit and "Neu verbinden", the SSH form; live: host key "Nur diesmal", a command,
+  `stty size` upright and across, exit; iPad: a desktop and a terminal in two tabs, across and upright, light and dark.
+
+**The throwaway SSH server** (ve-docker-2 `~/matgate-ssh-test`, compose project `matgate-ssh-test`, `lscr.io/linuxserver/openssh-server`,
+`10.10.238.204:14854` → 2222): user `demo`, password `demo-ssh-pw`, password and key logins; `keys/authorized_keys` = the public halves of the Mac
+mini's throwaway test keys `~/matgate-ssh-test/keys` (id_ed25519, id_ed25519_pass, id_p256, id_p384_pass, id_p521, id_rsa; passphrase
+`test-passphrase` – throwaway keys for this server only). Variables: `MATGATE_LIVE_SSH=10.10.238.204:14854`, `MATGATE_LIVE_SSH_USER=demo`,
+`MATGATE_LIVE_SSH_PASSWORD=demo-ssh-pw`, `MATGATE_LIVE_SSH_KEYS='~/matgate-ssh-test/keys'` (the engine's key tests). To remove:
+`ssh ve-docker-2 'cd ~/matgate-ssh-test && docker compose down && cd && rm -rf matgate-ssh-test'`.
+
+**SSH through Matgate – not possible yet, a proposal.** What Matgate has (origin/main 0.74.0, read 11.12.2026): SSH runs in Matgate itself
+(SSH.NET, `EndpointMapping.Ssh.cs`) behind the browser page `/ssh/{id}/terminal` and the WebSocket `/api/ssh/{id}/terminal-socket` – both
+`.RequireAuthorization()` with the **cookie** of a signed-in browser (plus an Origin check), so a device token gets 401/403. The app API offers
+`/app/api/screen/{id}` only for RDP/VNC (`Protocol = vnc ? "vnc" : "rdp"`), and `/app/api/relay/{id}` refuses `matgate-ios` (`AppClients.MayRelay`:
+the credentials stay on Matgate). `/app/api/library` already lists SSH connections, so MatGate shows them – dimmed, "In MatGate noch nicht".
+The smallest addition, for the user to decide (Matgate is not changed on this branch):
+1. Matgate: `app.Map("/app/api/ssh/{id:guid}/terminal", AppSshTerminalAsync)` in `EndpointMapping.AppScreen.cs` – authenticated as
+   `AppScreenAsync` (`AppUserAsync`: Bearer device token; `AppLibrary.CanWatch` + `Protocol == Ssh`; `ResolveServerForUserAsync` for a tunnel;
+   no Origin check – no cookie), then the SAME code as `SshTerminalSocketAsync` from `var cols = …` on (move it into a shared
+   `ServeSshTerminalAsync(socket, user, server, query, context)`): `SshTerminal` with `WatchOnly`, `SshShells` (the shell kept and taken over
+   by `session` – a phone that comes back from the background gets its shell back, which a local SSH connection cannot), the same wire. Logged like
+   "App screen opened". About 40 lines plus a test in `Access.Tests` (a device token opens it; another user's connection = 404; read-only = no
+   input). Credentials stay on Matgate, as for the screen socket.
+2. MatGate: `MatgateTerminal: TerminalBackend` – a WebSocket (`NWProtocolWebSocket`, Bearer – `WebSocketChannel` needs text frames for the
+   control messages) speaking that wire: binary frames = the terminal's bytes both ways; text JSON from the app `{"type":"resize","cols","rows"}`,
+   `{"type":"kill"}` (Trennen); from Matgate `{"type":"ready","attached"}`, `{"type":"error","message"}`, `{"type":"exit","code"}`. Matgate asks
+   "login as:" / "password:" IN the terminal when it has no stored login (as in the browser) – no sheets. `?cols=&rows=&session=<id per device and
+   connection>`; on return from the background the same `session` reattaches (Matgate keeps the shell as its "keep session" setting says). Then
+   `ConnectionEntry.isSupported` lets Matgate's SSH entries open (for a Matgate ≥ the version that has it: `MatgateAccount.lastVersion`). About
+   150 lines and the tests against the throwaway Matgate.

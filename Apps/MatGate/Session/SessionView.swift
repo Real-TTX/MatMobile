@@ -14,7 +14,10 @@ struct SessionView: View {
     var inWindow = false
 
     var body: some View {
-        if let model = manager.model(session.id) {
+        if let terminal = manager.terminal(session.id) {
+            TerminalScreen(model: terminal, manager: manager, onLibrary: onLibrary, inWindow: inWindow)
+                .id(session.id)
+        } else if let model = manager.model(session.id) {
             SessionScreen(model: model, manager: manager, onLibrary: onLibrary, inWindow: inWindow)
                 .id(session.id)
         } else {

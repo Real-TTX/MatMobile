@@ -4,7 +4,7 @@ import MatKit
 
 /// The DEBUG hooks of the tests and screenshots (never in a Release build: `scripts/testflight.sh` looks for them in the binary):
 ///   MATGATE_RESET=1      a first start: nothing known, everything added kept in a folder thrown away and in memory
-///   MATGATE_DEMO=1       an invented library (folders, RDP and VNC connections, an SSH one shown as unsupported) and an invented Matgate
+///   MATGATE_DEMO=1       an invented library (folders, RDP, VNC and SSH connections – the SSH one opens the invented shell) and an invented Matgate
 ///                        "Matgate Büro" with its library – seeded anew every start, nothing kept
 ///   MATGATE_SERVER + MATGATE_TOKEN   the test Matgate (a token of a device sign-in of a TEST Matgate with admin@example.com) as the account
 ///                        `DebugHooks.testAccountID`; with MATGATE_KEEP=1 (`build.sh run`) the token goes into the keychain and the account is kept
@@ -29,6 +29,8 @@ enum DebugHooks {
         }
 
         if flag("DEMO") {
+            // the terminal's text size of an earlier run is not the demo's
+            UserDefaults.standard.removeObject(forKey: TerminalModel.fontSizeKey)
             let folder = throwaway()
             let secrets = MemorySecrets()
             let model = AppModel(folder: folder, accountSecrets: secrets, vaultSecrets: MemorySecrets(), temporary: true, started: true)
@@ -74,11 +76,12 @@ enum DebugHooks {
 
     static let liveVncID = UUID(uuidString: "6d617467-6174-4500-8000-0000000000f1")!
     static let liveRdpID = UUID(uuidString: "6d617467-6174-4500-8000-0000000000f2")!
+    static let liveSshID = UUID(uuidString: "6d617467-6174-4500-8000-0000000000f3")!
 
     /// The throwaway targets of the live UI tests as own connections (beside the invented library of `MATGATE_DEMO`), their passwords in the vault
     /// of this run: `MATGATE_LIVE_VNC=host:port` (+ `MATGATE_LIVE_VNC_PASSWORD`, default demo-pw1) = "Live VNC", `MATGATE_LIVE_RDP_TLS=host:port` (+
     /// `MATGATE_LIVE_RDP_USER`, `MATGATE_LIVE_RDP_PASSWORD`) = "Live RDP". The VNC one keeps the desktop's own size ("native"): the test desktop is
-    /// shared with the tests of the engines.
+    /// shared with the tests of the engines. `MATGATE_LIVE_SSH=host:port` (+ `MATGATE_LIVE_SSH_USER`, default demo, `MATGATE_LIVE_SSH_PASSWORD`) = "Live SSH".
     static func liveConnections() -> [(RemoteConnection, String)] {
         func split(_ address: String) -> (String, Int)? {
             guard let colon = address.lastIndex(of: ":"), let port = Int(address[address.index(after: colon)...]) else { return nil }
@@ -107,6 +110,16 @@ enum DebugHooks {
             c.ignoreCertificate = false
             result.append((c, environment["MATGATE_LIVE_RDP_PASSWORD"] ?? ""))
         }
+        if let address = environment["MATGATE_LIVE_SSH"], let (host, port) = split(address) {
+            var c = RemoteConnection()
+            c.id = liveSshID
+            c.name = "Live SSH"
+            c.protocolKind = .ssh
+            c.host = host
+            c.port = port
+            c.userName = environment["MATGATE_LIVE_SSH_USER"] ?? "demo"
+            result.append((c, environment["MATGATE_LIVE_SSH_PASSWORD"] ?? ""))
+        }
         return result
     }
 
@@ -115,7 +128,7 @@ enum DebugHooks {
     @MainActor
     static func opensDemo(_ target: SessionTarget) -> Bool {
         guard flag("DEMO") else { return false }
-        if let id = target.connectionID, id == liveVncID || id == liveRdpID { return false }
+        if let id = target.connectionID, id == liveVncID || id == liveRdpID || id == liveSshID { return false }
         if target.matgateAccountID == testAccountID { return false }
         return true
     }
@@ -166,7 +179,7 @@ enum DemoLibrary {
             connection("Raspberry Pi", .vnc, "raspberrypi.local", folder: lab, port: 5901),
             connection("3D-Drucker", .vnc, "192.168.1.77", folder: lab),
             connection("Laptop Ben", .rdp, "laptop-ben.local", folder: nil, user: "ben"),
-            connection("NAS-Konsole", .other("Ssh"), "nas.local", folder: nil, user: "admin"),
+            connection("NAS-Konsole", .ssh, "nas.local", folder: nil, user: "admin"),
         ]
         return data
     }

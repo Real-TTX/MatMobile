@@ -241,6 +241,12 @@ On the iPad (`IPadScreenshotTests` against the test MatPaper):
   <img src="docs/images/matgate/18-settings.png" width="190" alt="The settings: Matgate, touch, keyboard">
 </p>
 
+<p align="center">
+  <img src="docs/images/matgate/41-terminal.png" width="190" alt="An SSH terminal with the key bar: Esc, Tab, Ctrl, Alt, arrows">
+  <img src="docs/images/matgate/40-host-key.png" width="190" alt="An unknown SSH host key: its SHA-256 fingerprint, trust on first use">
+  <img src="docs/images/matgate/46-form-ssh.png" width="190" alt="An SSH connection: user, password, a key file in the keychain">
+</p>
+
 The remote desktop client of the gate family – what ThixGate is on Windows and macOS, and Matgate in the browser – for the iPhone and the iPad. RDP and
 VNC with our own engines (Swift ports of Matgate's engine, `Packages/MatRemote`), first **without any server**: the connections and their passwords stay
 on the device; a **Matgate** is an add-on – its connections beside your own, their sessions run on Matgate and its passwords stay there. The concept:
@@ -248,10 +254,11 @@ on the device; a **Matgate** is an add-on – its connections beside your own, t
 
 | | |
 |---|---|
-| **Library** | Folders and connections (RDP, VNC) on this device in ThixGate's `library.json` format – ThixGate's other protocols are kept and shown, not opened. Favourites, a search over everything, context menus and swipes. |
+| **Library** | Folders and connections (RDP, VNC, SSH) on this device in ThixGate's `library.json` format – ThixGate's other protocols are kept and shown, not opened. Favourites, a search over everything, context menus and swipes. |
 | **Matgate** | Sign in with a code you allow on Matgate's page (`/app/device`) – tried live against a test Matgate; its library (read again only when it changed, the address checked at `/health` first) as a section of its own, folders included. A Matgate that signs the device out drops its connections here. |
 | **Sessions** | One per connection, several at once; full screen on the iPhone, in the sidebar or in a window of its own on the iPad. The picture drawn with Metal, touch as a trackpad or a finger, the key bar with Ctrl/Alt/Win/Esc/F-keys, a hardware keyboard, mouse and trackpad on the iPad, the clipboard both ways; certificates trusted on first use; reconnects after a lost network or the background. |
 | **Engines** | `Packages/MatRemote`, Swift ports of Matgate's `Mat.Remote` with its unit tests: `MatRemoteCore` (the contract, the framebuffer, TCP with STARTTLS through Network.framework, keys, touch, reconnecting), `MatRDP` (NTLM/CredSSP, bitmaps, orders, channels, the RDP client), `MatVNC` (RFB 3.3–3.8, VeNCrypt, Tight/ZRLE …), `MatgateScreen` (a session on Matgate). Tested with `swift test` on the Mac, live against throwaway xrdp, FreeRDP (NLA), TigerVNC and Matgate. |
+| **Terminal (SSH)** | An SSH connection on this device opens a terminal (SwiftNIO SSH + SwiftTerm): password or key (Ed25519, ECDSA; OpenSSH files with a passphrase), the host key trusted on first use, the key bar with Esc/Tab/Ctrl/Alt/arrows, the size following the screen. Not yet through Matgate (its app API has no terminal for a device) and no RSA keys – docs/MATGATE.md › 16. |
 | **Settings** | Matgate accounts, touch, keyboard, clipboard, the certificates this device trusts (trust on first use), the licences. |
 
 **On the iPad** the tabs become a sidebar: the open sessions, favourites, the folders on this device and one section per Matgate. A session shows
@@ -265,6 +272,10 @@ keyboard work as on a computer (⌘ as Ctrl, chosen in the settings).
 <p align="center">
   <img src="docs/images/ipad/matgate-03-matgate-across-dark.jpg" width="400" alt="The connections of a Matgate, dark">
   <img src="docs/images/ipad/matgate-05-session-upright-dark.jpg" width="300" alt="A session upright, dark">
+</p>
+<p align="center">
+  <img src="docs/images/ipad/matgate-40-terminal-across-light.jpg" width="400" alt="iPad across: a desktop and an SSH terminal as tabs">
+  <img src="docs/images/ipad/matgate-41-terminal-upright-dark.jpg" width="300" alt="The terminal upright, dark">
 </p>
 
 The screenshots come from the UI tests with an invented library (`MATGATE_DEMO=1`, a drawn desktop); the sessions themselves are tested live against

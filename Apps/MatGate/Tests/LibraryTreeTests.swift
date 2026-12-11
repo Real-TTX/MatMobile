@@ -31,7 +31,7 @@ final class LibraryTreeTests: XCTestCase {
         var data = LibraryData(folders: [office, lab, archive])
         data.connections = [
             connection("Zeta", office), connection("alpha", office, favorite: true), connection("Pi", lab, .vnc),
-            connection("Laptop", nil), connection("Konsole", nil, .other("Ssh")),
+            connection("Laptop", nil), connection("Konsole", nil, .ssh),
         ]
         return data
     }
@@ -66,7 +66,7 @@ final class LibraryTreeTests: XCTestCase {
         XCTAssertNil(own.folders[0].children, "an empty folder has no chevron")
         XCTAssertEqual(tree.contents(.own(folder: office.folders[0].id)).connections.map(\.name), ["Pi"])
         XCTAssertEqual(tree.favorites.map(\.name), ["alpha"])
-        XCTAssertFalse(own.connections[0].isSupported, "SSH is shown, not opened")
+        XCTAssertTrue(own.connections[0].isSupported, "an own SSH connection opens a terminal")
     }
 
     func testAMatgateSectionWithTheFoldersOfItsLibraryAndOfItsConnections() throws {

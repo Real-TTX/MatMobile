@@ -85,7 +85,49 @@ struct Vault: Sendable {
         secrets.write(password, account: Self.account(connectionID))
     }
 
+    /// The private key of an SSH connection (the text of the file imported; ThixGate's `KeyFile` keeps only its name here), and its passphrase
+    /// (only with "Im Schlüsselbund speichern").
+    static func keyAccount(_ connectionID: UUID) -> String {
+        "key:" + connectionID.uuidString.lowercased()
+    }
+
+    static func passphraseAccount(_ connectionID: UUID) -> String {
+        "passphrase:" + connectionID.uuidString.lowercased()
+    }
+
+    func privateKey(for connectionID: UUID) -> String? {
+        secrets.read(Self.keyAccount(connectionID))
+    }
+
+    @discardableResult
+    func setPrivateKey(_ text: String?, for connectionID: UUID) -> Bool {
+        guard let text, !text.isEmpty else {
+            secrets.delete(Self.keyAccount(connectionID))
+            secrets.delete(Self.passphraseAccount(connectionID))
+            return true
+        }
+        // a new key: the passphrase of the old one is no longer of use
+        secrets.delete(Self.passphraseAccount(connectionID))
+        return secrets.write(text, account: Self.keyAccount(connectionID))
+    }
+
+    func passphrase(for connectionID: UUID) -> String? {
+        secrets.read(Self.passphraseAccount(connectionID))
+    }
+
+    @discardableResult
+    func setPassphrase(_ passphrase: String, for connectionID: UUID) -> Bool {
+        secrets.write(passphrase, account: Self.passphraseAccount(connectionID))
+    }
+
+    /// Only the password (the key stays).
+    func forgetPassword(_ connectionID: UUID) {
+        secrets.delete(Self.account(connectionID))
+    }
+
     func forget(_ connectionID: UUID) {
+        secrets.delete(Self.keyAccount(connectionID))
+        secrets.delete(Self.passphraseAccount(connectionID))
         secrets.delete(Self.account(connectionID))
     }
 }

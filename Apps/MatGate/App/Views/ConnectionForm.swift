@@ -1,5 +1,7 @@
 import MatKit
+import MatSSH
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A connection of this device, new or changed: what it IS (ThixGate's fields) and, only when asked for, its password in the keychain.
 struct ConnectionForm: View {
@@ -14,6 +16,11 @@ struct ConnectionForm: View {
     @State private var hasStoredPassword = false
     @State private var problem: LibraryError?
     @State private var saving = false
+    /// The SSH key: what saving does with it, whether the keychain has one, and the importer.
+    @State private var keyChange = KeyChange.keep
+    @State private var hasStoredKey = false
+    @State private var importingKey = false
+    @State private var keyProblem: String?
 
     /// The resolutions offered (ThixGate's "auto", "native" or "WxH").
     static let resolutions = ["auto", "native", "1280x800", "1366x768", "1600x900", "1920x1080", "2560x1440"]
@@ -40,6 +47,7 @@ struct ConnectionForm: View {
                         Picker("Protocol", selection: $draft.protocolKind) {
                             Text(verbatim: "RDP").tag(RemoteProtocol.rdp)
                             Text(verbatim: "VNC").tag(RemoteProtocol.vnc)
+                            Text(verbatim: "SSH").tag(RemoteProtocol.ssh)
                         }
                         .pickerStyle(.segmented)
                         .accessibilityIdentifier("connectionProtocol")
@@ -89,6 +97,10 @@ struct ConnectionForm: View {
                     Text("Without a saved password MatGate asks for it when it connects. A saved one stays on this device.")
                 }
 
+                if draft.protocolKind == .ssh {
+                    keySection
+                }
+
                 Section {
                     Picker("Folder", selection: $draft.folderId) {
                         Text("No folder").tag(UUID?.none)
@@ -98,7 +110,7 @@ struct ConnectionForm: View {
                     }
                 }
 
-                if draft.protocolKind.isSupported {
+                if draft.protocolKind.isSupported && !draft.protocolKind.isTerminal {
                     Section {
                         Picker("Quality", selection: $draft.quality) {
                             ForEach(SessionQuality.allCases, id: \.self) { quality in
@@ -171,9 +183,104 @@ struct ConnectionForm: View {
                 if let original {
                     hasStoredPassword = model.vault.hasPassword(original.id)
                     keepPassword = hasStoredPassword
+                    hasStoredKey = model.vault.privateKey(for: original.id) != nil
                 }
             }
+            .fileImporter(isPresented: $importingKey, allowedContentTypes: [.data, .text, .item]) { result in
+                if case .success(let url) = result { importKey(url) }
+            }
         }
+    }
+
+    // MARK: - the SSH key
+
+    /// Whether the connection has a key now (in the keychain, or chosen in this form).
+    private var hasKey: Bool {
+        switch keyChange {
+        case .set: return true
+        case .remove: return false
+        case .keep: return hasStoredKey
+        }
+    }
+
+    private var keySection: some View {
+        Section {
+            if hasKey {
+                LabeledContent("Key") {
+                    Text(verbatim: draft.keyFile.isEmpty ? String(localized: "Imported") : draft.keyFile)
+                        .accessibilityIdentifier("connectionKeyName")
+                }
+                Button("Remove key", role: .destructive) {
+                    keyChange = .remove
+                    draft.keyFile = ""
+                    keyProblem = nil
+                }
+                .accessibilityIdentifier("removeKey")
+            } else if !draft.keyFile.isEmpty {
+                // ThixGate's path of a key on a desktop: the file is not on this device
+                LabeledContent("Key") {
+                    Text(verbatim: (draft.keyFile as NSString).lastPathComponent)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Button {
+                importingKey = true
+            } label: {
+                Label(hasKey ? "Import another key file" : "Import key file", systemImage: "doc.badge.plus")
+            }
+            .accessibilityIdentifier("importKey")
+            PasteButton(payloadType: String.self) { texts in
+                let text = texts.joined(separator: "\n")
+                Task { @MainActor in takeKey(text, name: "") }
+            }
+            .accessibilityIdentifier("pasteKey")
+            if let keyProblem {
+                Label(keyProblem, systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+                    .font(.footnote)
+                    .accessibilityIdentifier("keyProblem")
+            }
+        } header: {
+            Text("Key")
+        } footer: {
+            if !hasKey && !draft.keyFile.isEmpty {
+                Text("ThixGate's key file is not on this device. Import it here (Ed25519 or ECDSA); until then MatGate signs in with the password.")
+            } else {
+                Text("A private key (Ed25519 or ECDSA, OpenSSH or PEM; with a passphrase too) stays in the keychain of this device. The first time MatGate shows the server's host key and asks; a changed host key is a warning.")
+            }
+        }
+    }
+
+    private func importKey(_ url: URL) {
+        let access = url.startAccessingSecurityScopedResource()
+        defer { if access { url.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: url), data.count < 64 * 1024, let text = String(data: data, encoding: .utf8) else {
+            keyProblem = String(localized: "The file is no private key.")
+            return
+        }
+        takeKey(text, name: url.lastPathComponent)
+    }
+
+    /// A key from a file or the clipboard: checked (a public key, an RSA key, rubbish are said), kept when saving.
+    private func takeKey(_ text: String, name: String) {
+        guard SSHPrivateKey.looksLikeKey(text) else {
+            keyProblem = text.hasPrefix("ssh-") ? String(localized: "This is a public key. MatGate needs the private key (the file without .pub).")
+                : String(localized: "The file is no private key.")
+            return
+        }
+        keyProblem = nil
+        if !SSHPrivateKey.isEncrypted(text) {
+            do {
+                _ = try SSHPrivateKey(text: text)
+            } catch SSHPrivateKey.ParseError.unsupportedType(let type) {
+                keyProblem = String(localized: "\(type) keys are not supported yet; use an Ed25519 or ECDSA key. MatGate signs in with the password meanwhile.")
+            } catch {
+                keyProblem = String(localized: "The key cannot be read.")
+                return
+            }
+        }
+        keyChange = .set(text)
+        draft.keyFile = name.isEmpty ? (draft.keyFile.isEmpty ? "id_key" : (draft.keyFile as NSString).lastPathComponent) : name
     }
 
     private struct FolderChoice {
@@ -230,7 +337,8 @@ struct ConnectionForm: View {
         Task {
             defer { saving = false }
             do {
-                try await model.save(draft, password: password, keepPassword: keepPassword)
+                try await model.save(draft, password: password, keepPassword: keepPassword,
+                                     key: draft.protocolKind == .ssh ? keyChange : (hasStoredKey ? .remove : .keep))
                 dismiss()
             } catch let error as LibraryError {
                 problem = error

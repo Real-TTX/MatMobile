@@ -36,6 +36,8 @@ final class SessionManager {
     @ObservationIgnored var softCap = UIDevice.current.userInterfaceIdiom == .pad ? SessionManager.softCapPad : SessionManager.softCapPhone
 
     private var models: [String: SessionModel] = [:]
+    /// The terminals (SSH): a model of their own, kept the same way.
+    private var terminals: [String: TerminalModel] = [:]
     @ObservationIgnored private var monitor: NWPathMonitor?
     @ObservationIgnored private var pathSignature: String?
     @ObservationIgnored private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
@@ -49,7 +51,9 @@ final class SessionManager {
     /// window it was opened from.
     @discardableResult
     func open(_ target: SessionTarget, present: Bool = true) -> String {
-        if models[target.id] == nil, let context {
+        if target.protocolKind.isTerminal {
+            openTerminal(target)
+        } else if models[target.id] == nil, let context {
             let model = SessionModel(target: target, context: context)
             models[target.id] = model
             sessions.append(Session(target: target, opened: model.opened))
@@ -77,9 +81,31 @@ final class SessionManager {
         models[id]
     }
 
+    /// The terminal of a session (an SSH connection).
+    func terminal(_ id: String) -> TerminalModel? {
+        terminals[id]
+    }
+
+    private func openTerminal(_ target: SessionTarget) {
+        if let terminal = terminals[target.id] {
+            if terminal.phase == .ended || terminal.phase == .suspended { terminal.reconnect() }
+            return
+        }
+        guard let context else { return }
+        let terminal = TerminalModel(target: target, context: context)
+        terminals[target.id] = terminal
+        sessions.append(Session(target: target, opened: terminal.opened))
+        if sessions.count > softCap {
+            capWarning = String(localized: "\(sessions.count) sessions are open. Each one costs memory, battery and data – end the ones you no longer need.")
+        }
+        terminal.startSoon()
+    }
+
     /// Ends a session ("Trennen").
     func close(_ id: String) {
         models[id]?.close()
+        terminals[id]?.close()
+        terminals[id] = nil
         models[id] = nil
         sessions.removeAll { $0.id == id }
         if presented == id {
@@ -99,7 +125,8 @@ final class SessionManager {
     func enterBackground() {
         guard !inBackground else { return }
         inBackground = true
-        guard !models.isEmpty else { return }
+        guard !models.isEmpty || !terminals.isEmpty else { return }
+        for terminal in terminals.values { terminal.enterBackground() }
         for model in models.values { model.enterBackground() }
         if backgroundTask == .invalid {
             backgroundTask = UIApplication.shared.beginBackgroundTask(withName: "MatGate sessions") { [weak self] in
@@ -115,11 +142,13 @@ final class SessionManager {
         inBackground = false
         endBackgroundTask()
         for model in models.values { model.enterForeground() }
+        for terminal in terminals.values { terminal.enterForeground() }
     }
 
     /// iOS's time is up.
     func backgroundExpired() {
         for model in models.values { model.backgroundExpired() }
+        for terminal in terminals.values { terminal.backgroundExpired() }
         endBackgroundTask()
     }
 
