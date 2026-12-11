@@ -107,3 +107,10 @@ for (const root of roots) {
   }
 }
 console.log(`${missing} without German (placeholders such as photo.example.com may be meant)`);
+// the texts that name the iPhone need their variant for the iPad (device-strings.mjs writes them)
+import { spawnSync } from 'node:child_process';
+const device = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'device-strings.mjs'), '--check'], { encoding: 'utf8' });
+if (device.status !== 0) {
+  console.log(device.stdout.trim());
+  console.log('the iPad variants of texts naming the iPhone are missing: node scripts/device-strings.mjs');
+}

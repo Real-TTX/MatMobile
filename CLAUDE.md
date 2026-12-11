@@ -9,6 +9,19 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
 (HTTP: get/post/put/call/delete, `MatAPIError` from `{ "message", "field" }` or the platform's `{ "errors": { "<field>": "<message>" } }`), `DeviceSignIn` (`device/start` + `device/poll`, RFC 8628 in short),
 `KeychainStore`, `MultipartBody` (+ streaming `Writer`), `MatAppHeader` (the head of the settings of every app, as the head of the menu of the PWAs: the logo – the app icon as the image set `Logo`, rounded like iOS –, the name, small lines below: version and the list/connection shown), `MatTheme` (`orchid` #b81f8a only as a FILL with white on it; `orchidText` for text, symbols and the tint – #7d0e5c light, #ff9ad8 dark: readable on the glass of iOS 26; the asset AccentColor the same, the launch screen `LaunchBackground` #b81f8a; the task family: `doRed` #d03d33 as a fill, `doRedText` #a8261e light / #ff8f85 dark; the paper family: `paperGreen` #268538 as a fill, `paperGreenText` #1b6b2d light / #7fd98f dark), `JSONValue` (any JSON kept as it came: unknown fields survive, whole numbers stay `Int64` – MatDo's revisions are ticks –, `null` is written, for a `PATCH`), `ISODate` (moments of .NET with seven digits of a second), and **`MatCloudClient`** – MatCloud's protocol for an app without a module of its own (MatCloud `src/MatCloud.Contract`, `docs/CONTRACT.md`): the sign-in in the browser for ONE app (`startLink` → `code` + `verificationUrl`, `waitForLink` polls `link/poll` until `Approved`/`Denied`/`Expired`), `account`, `logout`, the general sync (`changes`/`allChanges` – `latest` is the revision of the last item of a set –, `wait` (long poll ≤ 30 s), `push` cut into batches of ≤ 200 items and ≤ 24 MB, data over 2,000,000 characters left out), every request with `X-MatCloud-Protocol: 1` and the user agent `<App>/<version> (ios)`. MatKit has no UIKit and no localisation (the apps say its errors in their language).
 
+**iPhone and iPad** (user 11.12.2026: "dass die apps auch mobile und tablet funktionieren"): every screen is built for both. MatKit's `MatLayout`
+(`Sources/MatKit/MatLayout.swift`): `@WideLayout var wide` = horizontal AND vertical size class regular – an iPad in full screen, a large window, two
+thirds of a split; an iPhone held across is wide but low and stays the phone, so do Slide Over and a third of the iPad. Wide: a `NavigationSplitView`
+with a sidebar instead of the `TabView` (the pages are the tabs' views, each with its own `NavigationStack`; held upright iPadOS 26 keeps the sidebar
+beside the page too), forms and lists of settings no wider than a page (`.matReadableWidth()` after a `Form`/`List`: `MatLayout.readableWidth` 680
+centred by `safeAreaPadding` – NOT `contentMargins`: on iPadOS 26 the page reaches under the floating sidebar, whose safe area swallowed the leading
+margin; the width measured is `size.width`, which already leaves the sidebar out), grids more columns of the phone's tile size (`MatLayout.columns`:
+4 → 8 upright, 11 across). A narrow window keeps exactly the phone's layout. Sheets are form sheets on the iPad by themselves. **Texts that name the
+iPhone** say "iPad" there: `node scripts/device-strings.mjs` writes for every key of a German table whose English text names the iPhone a variant per
+device into the stringsdicts of en.lproj and de.lproj (`NSStringDeviceSpecificRuleType`, between `<!-- device: begin/end -->`; format specifiers
+work; the folder "iPhone" of a phone's backup is kept) – the code keeps its one key; `check-strings.mjs` says when they are stale. A page that loads in
+`.task` must take a cancelled load quietly: the split view makes a detail page anew when it is chosen (on the phone the `TabView` kept it).
+
 ### MatPhoto (`Apps/MatPhoto`)
 
 - Server contract: MatPhoto's `/api/apps/v1` (ThixPhoto `docs/MATPHOTO-API.md`, MatPhoto `docs/APP-API.md` with its section for MatMobile; implemented in
@@ -183,6 +196,16 @@ device sign-in; nothing here has its own backend. Shared code is the Swift packa
   screen and the tint only roughly. Strings in `Widgets/de.lproj` (+ stringsdicts) and, as the views are in the app too, in the app's; the header of
   the widget is "Photo backup" (Fotosicherung: "Backup" is the tab, Sichern).
 - `ShareExtension`: uploads in the foreground with progress (no background session) into a MatPhoto chosen among the connections; album remembered.
+- **iPad** (`App/Views/PhotoSplitView.swift`): `MainView` shows `PhotoSplitView` when wide – the sidebar `PhotoSidebar` (Photos, Albums, Lists – the
+  segment `albums.segment` of the phone's switch –, Explore, Backup, Settings, a section MatPhoto with two or more and Libraries with two or more: a tap
+  shows that one with its photos, a checkmark on the one shown; ids `sidebar.<tab>`), the detail the page of the tab (`tab` is kept when the window
+  changes between wide and narrow). `PhotoBrowser` measures its width: `MatLayout.columns(columns, width:)` when wide (Large/Medium/Small stay the
+  phone's sizes; the scrubber gets the same columns); tiles `.hoverEffect(.highlight)`; `PhotoDragSource` (wide, not while choosing): a tile dragged
+  out gives its original as a file (`NSItemProvider.registerFileRepresentation`, downloaded only when dropped, under its file name). `ViewerView`:
+  the info a sheet on the phone, when wide the `.inspector` beside the photo (`InfoSheet(onClose:)`; it stays open while swiping; upright iPadOS lays
+  it over the photo); keys ← → (`step`), ⌘I the info, Esc closes. Every `Form`/`List` page has `.matReadableWidth()`. Widgets "An diesem Tag" and
+  "Foto" also `.systemExtraLarge` (iPad only: the photo left, up to four beside it). The share extension is iOS's sheet: on the iPad a form sheet.
+  `ExploreView.load` ignores a cancelled load (it showed "Abgebrochen" on the iPad).
 - Views of the device backup (`DeviceBackupViews.swift`): `DeviceNameSection`, `WaitingRow` + `SortBackupSheet` (`backup/sort` → `ImportRunView`),
   `AlbumSelectionView` (albums and smart albums of Photos); the backup page shows "Waiting in MatPhoto" per MatPhoto target (`refreshDevices`).
 - Strings: English keys in the code, German in `Resources/de.lproj` (app) and `ShareExtension/de.lproj` (extension), "du" like MatPhoto. English is the
@@ -477,6 +500,13 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   `SCREENSHOT_ONLY=test3Scrubber` runs one test of `ScreenshotTests` (the scrubber, light and dark: it writes nothing). `SCREENSHOT_ONLY=test9Video SCREENSHOT_VIDEO=65` opens that video through the link of the widgets, plays it, shows the controls and drags the time bar (19-video …: writes nothing). `SCREENSHOT_ONLY=test4People SCREENSHOT_PEOPLE=1` (every `SCREENSHOT_*` goes to the tests) opens Explore → People with the connections the app has – the one way to look at the grid of people (the test MatPhoto finds no faces): it writes nothing, its screens are a person's own photos – delete them, never into the docs. DEBUG hooks of the screenshots:
   `MATPHOTO_APPEARANCE=dark|light` (whatever the simulator is set to; `XCUIDevice.appearance` did not change it), `-ScrubberLinger <seconds>` (the
   handle stays that long after scrolling – XCUITest takes longer than a finger to find it).
+- **iPad**: the simulator "MatMobile iPad Pro 11 (iPad-Layouts)" (`SIM_UDID=FC26D5EB-E0CE-4DC2-924F-838D232841B7`, iPad Pro 11" M5, iOS 27.2; for
+  the tests and screenshots of the iPad of every app – not the person's) and "MatMobile iPhone 18 Pro Max (iPad-Layouts)" (`BB1688DE-58D0-4E35-9FE7-B7ACACFF4559`)
+  to check that the phone stayed as it was. `SCREENSHOT_CLASS=IPadScreenshotTests` (every app has one; skipped on an iPhone, the phone's tours do not
+  run on an iPad – they tap the tab bar): across and upright (`XCUIDevice.orientation`), light and dark (`<APP>_APPEARANCE`), and a narrow window
+  (`MATPHOTO_NARROW=1` / `MATDO_NARROW=1` / `MATPAPER_NARROW=1`, DEBUG: the horizontal size class compact – XCUITest cannot make Slide Over).
+  XCUIScreen gives a device held across as the upright panel: `upright` turns the picture before it is written. `scripts/ipad-shots.sh <app> <folder>
+  <names…>` makes JPEGs (≤ 1400 px, sips on the Mac) in `docs/images/ipad/` – never one with the address of a server (no settings, no sign-in).
 - **Widgets** on the home screen: `SIM_UDID=D6F57B3A-2B8B-4939-8667-B0ACA7332BBA` ("MatPhoto Widgets iPhone 18 Pro Max", only for this: it is ERASED,
   set to German and its home screen changed) `MATPHOTO_SERVER=… MATPHOTO_TOKEN=… MATPHOTO_KEEP=1 MATPHOTO_BACKUP_LIBRARY=1 MATPHOTO_WIDGET_DAY=2026-12-24
   scripts/mac.sh widget-shots` (`WidgetScreenshotTests`): the app fills the feed, the test adds the widgets through the editing of the home screen

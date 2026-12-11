@@ -6,6 +6,10 @@ The iOS apps of the Mat family – native SwiftUI, each one talking to its serve
 **MatKit**: the address of a server, the sign-in of a device (a code confirmed in the browser, no password in the app), the token in the keychain, the
 HTTP client with the errors of the Mat APIs, multipart bodies for uploads and the colours of MatUi.
 
+Every app runs on the iPhone and the **iPad**. On the iPad (full screen, a large window, two thirds of a split) a **sidebar** takes the place of the tabs,
+as in Photos, Reminders and Files; grids get more columns, forms and settings stay the width of a page, the texts say "iPad". Slide Over, a third of the
+screen and an iPhone held across keep the layout of the phone.
+
 ## MatPhoto for iOS
 
 <p align="center">
@@ -51,6 +55,7 @@ The screenshots come from the UI test (`scripts/mac.sh screenshots`) against a t
 | **Backup** | The photos of the iPhone – all, or the albums you choose; videos and screenshots or not; from a date – to every **target** switched on: originals, Live Photos with their video under the names the camera gave them; what is there already counts as done. **MatPhoto** = its backup of devices: this iPhone (named in the app) backs up into the import folder of one library (`Imports/Backup <person> <device>`), where the photos **wait** until they are sorted into albums with the review of MatPhoto's import – here (*Sort into albums*), on the page Import in the web, or by MatPhoto itself (*Sort into albums by itself*). A **NAS** gets the same layout: `<folder>/Imports/Backup <device>/2026/2026.12`. MatPhoto through the upload session of iOS (many photos prepared while the app is open, uploaded after it was left; each upload wakes the app for the next ones); a NAS while the app runs, in the background time iOS gives and after *Back up now*, which goes on after the app was left (iOS 26: a continued task with its progress shown by iOS). Every run – why it started, when, what it did per target – is in the **history**; a message after a backup in the background if you like; warnings when Background App Refresh or Low Power Mode stop it. |
 | **Tasks** | For an administrator: MatPaper's import rules and groups, export tasks and backups – run now or stop, switch on and off, the dry run, start over, the history with the log of every run, what a rule brought in. Rules are set up in MatPaper's browser. |
 | **Share** | *MatPhoto* in the share sheet of every app: the photos and videos shared go into an album you name (of the MatPhoto you choose). |
+| **iPad** | The sidebar: Photos, Albums, Lists, Explore, Backup, Settings and – with two or more – the libraries and MatPhotos, one tap each. The grids keep the size of the phone's tiles and show more of them (Large, Medium, Small as on the phone). The info of a photo is a column beside it (the inspector) that stays open while you swipe on; a keyboard: ← → the photo before and after, ⌘I the info, Esc closes. A photo dragged out of a grid goes into another app beside MatPhoto (Mail, Notes, Files) as its original. *An diesem Tag* and *Foto* also come extra large. |
 | **Widgets** | *An diesem Tag*, *Foto* and *Sicherung* on the home screen (the first and the last on the lock screen too). *Foto* shows photos by chance, your favourites, or – *Personen, Alben und mehr* – the people, albums, keywords and lists you choose, several of each (only those with all the people together if you like; only favourites; any of them or the newest), a new one every 15 minutes up to once a day: hold the widget, *Widget bearbeiten*. A tap opens the photo. |
 
 Changing anything (marks, albums, lists, the import, the trash) needs the account to be an Editor of the library; the heart and the names of people need
@@ -62,6 +67,19 @@ Languages: German and English (for every other language of the iPhone), chosen i
   <img src="docs/images/20-widget-edit-1.jpg" width="190" alt="Editing the photo widget: People, albums and more">
   <img src="docs/images/20-widget-edit-2.jpg" width="190" alt="Only favourites, which photos, a new photo every 15 minutes">
   <img src="docs/images/20-widget-selection.jpg" width="190" alt="The widget with an album and a keyword">
+</p>
+
+On the iPad (`IPadScreenshotTests`, iPad Pro 11"):
+
+<p align="center">
+  <img src="docs/images/ipad/matphoto-01-photos-across-light.jpg" width="400" alt="iPad across: the sidebar beside the photos">
+  <img src="docs/images/ipad/matphoto-06-viewer-info-across-dark.jpg" width="400" alt="The viewer with the info beside the photo, dark">
+</p>
+<p align="center">
+  <img src="docs/images/ipad/matphoto-08-photos-upright-light.jpg" width="190" alt="iPad upright">
+  <img src="docs/images/ipad/matphoto-07-viewer-info-upright-light.jpg" width="190" alt="The info upright">
+  <img src="docs/images/ipad/matphoto-11-backup-upright-dark.jpg" width="190" alt="The backup, a page wide, dark">
+  <img src="docs/images/ipad/matphoto-30-narrow.jpg" width="190" alt="A narrow window: the tabs of the phone">
 </p>
 
 ## MatDo for iOS
