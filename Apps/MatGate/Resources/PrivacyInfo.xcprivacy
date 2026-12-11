@@ -6,6 +6,8 @@
   The reasons of the APIs it uses:
     UserDefaults  CA92.1  the app's own settings (touch, keyboard, clipboard)
                   1C8F.1  the defaults of the app group (the first start is over)
+    SystemBootTime 35F9.1 the time between events of a session (the touch gestures' timers, the waits of reconnecting: systemUptime,
+                          CACurrentMediaTime) – never sent anywhere
   A new use of such an API (https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api) goes in here –
   docs/MATGATE.md › 10: FileTimestamp C617.1, SystemBootTime 35F9.1 once a session uses them.
 -->
@@ -26,6 +28,14 @@
 			<array>
 				<string>CA92.1</string>
 				<string>1C8F.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
 			</array>
 		</dict>
 	</array>

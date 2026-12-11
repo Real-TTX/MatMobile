@@ -114,8 +114,14 @@ struct CertificateSheet: View {
                 Section {
                     VStack(alignment: .leading, spacing: 10) {
                         Label {
-                            Text(changed ? "The certificate has changed" : "Unknown certificate")
-                                .font(.headline)
+                            Group {
+                                if changed {
+                                    Text("The certificate has changed")
+                                } else {
+                                    Text("Unknown certificate")
+                                }
+                            }
+                            .font(.headline)
                         } icon: {
                             Image(systemName: changed ? "exclamationmark.octagon.fill" : "lock.trianglebadge.exclamationmark")
                                 .foregroundStyle(changed ? .red : .orange)

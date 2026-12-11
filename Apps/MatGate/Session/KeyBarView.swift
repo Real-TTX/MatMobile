@@ -41,6 +41,12 @@ final class KeyBarView: UIInputView {
         autoresizingMask = .flexibleHeight
         accessibilityIdentifier = "keyBar"
 
+        // a bar of its own over the remote picture (alone with a hardware keyboard)
+        let background = UIVisualEffectView(effect: UIBlurEffect(style: .systemChromeMaterial))
+        background.frame = bounds
+        background.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(background)
+
         rows.axis = .vertical
         rows.spacing = 2
         rows.translatesAutoresizingMaskIntoConstraints = false
@@ -65,17 +71,21 @@ final class KeyBarView: UIInputView {
         rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
         keyButtons = []
 
-        let tools = UIStackView(arrangedSubviews: toolButtons())
-        tools.spacing = 2
+        var tools = toolButtons()
+        let hide = tools.removeLast()
         if wide {
-            rows.addArrangedSubview(row(keys: Self.mainKeys, stack: firstRow, trailing: tools))
-            rows.addArrangedSubview(row(keys: Self.moreKeys, stack: secondRow, trailing: nil))
+            let trailing = UIStackView(arrangedSubviews: tools + [hide])
+            trailing.spacing = 2
+            rows.addArrangedSubview(row(keys: Self.mainKeys, stack: firstRow, extra: [], trailing: trailing))
+            rows.addArrangedSubview(row(keys: Self.moreKeys, stack: secondRow, extra: [], trailing: nil))
         } else {
+            // a phone: the page switch, one scrolling row (the keys, then paste, pointer mode, zoom), hiding the keyboard
             configure(pageButton, symbol: "ellipsis.circle", label: String(localized: "More keys"))
             pageButton.accessibilityIdentifier = "key.page"
             pageButton.addAction(UIAction { [weak self] _ in self?.switchPage() }, for: .primaryActionTriggered)
+            pageButton.setContentHuggingPriority(.required, for: .horizontal)
             let keys = page == 0 ? Self.mainKeys : Self.moreKeys
-            let line = row(keys: keys, stack: firstRow, trailing: tools)
+            let line = row(keys: keys, stack: firstRow, extra: tools, trailing: hide)
             let all = UIStackView(arrangedSubviews: [pageButton, line])
             all.spacing = 2
             rows.addArrangedSubview(all)
@@ -83,28 +93,41 @@ final class KeyBarView: UIInputView {
         refresh()
     }
 
-    private func row(keys: [KeyBar.ScreenButton], stack: UIStackView, trailing: UIView?) -> UIView {
+    static func keyConfiguration(_ label: String, on: Bool = false) -> UIButton.Configuration {
+        var configuration = on ? UIButton.Configuration.filled() : UIButton.Configuration.gray()
+        configuration.title = label
+        configuration.buttonSize = .small
+        configuration.cornerStyle = .medium
+        configuration.contentInsets = NSDirectionalEdgeInsets(top: 5, leading: 9, bottom: 5, trailing: 9)
+        configuration.baseForegroundColor = on ? .white : .label
+        configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+            var attributes = attributes
+            attributes.font = UIFont.systemFont(ofSize: 15, weight: on ? .semibold : .medium)
+            return attributes
+        }
+        return configuration
+    }
+
+    private func row(keys: [KeyBar.ScreenButton], stack: UIStackView, extra: [UIView], trailing: UIView?) -> UIView {
         stack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         stack.axis = .horizontal
         stack.spacing = 5
+        stack.alignment = .center
+        stack.distribution = .fill
         stack.translatesAutoresizingMaskIntoConstraints = false
         for key in keys {
-            let button = UIButton(configuration: .gray())
-            var configuration = button.configuration!
-            configuration.title = key.label
-            configuration.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
-            configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-                var attributes = attributes
-                attributes.font = UIFont.systemFont(ofSize: 15, weight: .medium)
-                return attributes
-            }
-            configuration.baseForegroundColor = .label
-            button.configuration = configuration
+            let button = UIButton(configuration: Self.keyConfiguration(key.label))
+            button.setContentHuggingPriority(.required, for: .horizontal)
+            button.widthAnchor.constraint(greaterThanOrEqualToConstant: 38).isActive = true
             button.accessibilityLabel = key.title
             button.accessibilityIdentifier = "key." + key.id
             button.addAction(UIAction { [weak self] _ in self?.canvas?.perform(key) }, for: .primaryActionTriggered)
             stack.addArrangedSubview(button)
             keyButtons.append((button, key))
+        }
+        for view in extra {
+            view.setContentHuggingPriority(.required, for: .horizontal)
+            stack.addArrangedSubview(view)
         }
 
         let scroll = UIScrollView()
@@ -185,16 +208,7 @@ final class KeyBarView: UIInputView {
         let sticky = canvas?.sticky ?? []
         for (button, key) in keyButtons where key.sticky {
             let on = !key.mods.isEmpty && key.mods.allSatisfy(sticky.contains)
-            var configuration = on ? UIButton.Configuration.filled() : UIButton.Configuration.gray()
-            configuration.title = key.label
-            configuration.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10)
-            configuration.baseForegroundColor = on ? .white : .label
-            configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
-                var attributes = attributes
-                attributes.font = UIFont.systemFont(ofSize: 15, weight: .semibold)
-                return attributes
-            }
-            button.configuration = configuration
+            button.configuration = Self.keyConfiguration(key.label, on: on)
             button.isSelected = on
             button.accessibilityTraits = on ? [.button, .selected] : [.button]
         }
