@@ -161,7 +161,8 @@ final class RdpTLSFallbackTests: XCTestCase {
             try await client.openTransport()
             XCTFail("connected to a name nobody has")
         } catch let error as RdpError {
-            XCTAssertEqual(error.message, "The host name could not be resolved (also tried matgate-no-such-host-4711.local).")
+            XCTAssertTrue(error.message.hasPrefix("The host name could not be resolved (also tried: "), error.message)
+            XCTAssertTrue(error.message.hasSuffix("; matgate-no-such-host-4711.local)."), error.message)
             XCTAssertEqual(error.kind, .network)
         }
         await client.dispose()

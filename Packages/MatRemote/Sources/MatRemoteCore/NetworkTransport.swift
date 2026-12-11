@@ -11,15 +11,20 @@ public enum NetworkTransport {
     /// `timeout` (not counting the time `TLSSettings.check` takes – a person may be deciding).
     public static func connect(host: String, port: Int, timeout: Duration = .seconds(10), tls: TLSSettings? = nil) async throws -> StartTLSStream {
         do {
+            if !systemLookup && !isAddress(host) { throw ScreenError(.network, unknownName) }
             return try await open(host: host, name: host, port: port, timeout: timeout, tls: tls)
-        } catch let error as ScreenError where error.message == unknownName || (error.message == noAnswer && localName(for: host) != nil) {
-            // (also when the system's lookup of a bare name just hangs until the timeout – a search domain whose DNS never answers – rather than
-            // saying "no such name")
-            // A bare computer name ("pc-terminal") the system could not resolve: once more as "<name>.local" – the computer answers it
-            // itself (Windows 10/11 and macOS by multicast DNS), as Microsoft's RDP client finds it. Needed on iOS when the network's search
-            // domain ends in .local (a router's "Schmoldt.local"): iOS asks every *.local name only by multicast, never the network's DNS server,
-            // so "pc-terminal.schmoldt.local" is never answered there (the Mac asks the server and gets it). The certificate, the known hosts and
-            // SNI keep the name given.
+        } catch let error as ScreenError where error.message == unknownName || (error.message == noAnswer && asksFurther(host)) {
+            // A name the system could not resolve (or whose lookup only hung until the timeout). iOS asks every *.local name only by multicast
+            // DNS, never the network's DNS server: with a router's search domain "Schmoldt.local", "pc-terminal" becomes
+            // "pc-terminal.schmoldt.local", which no one answers by multicast, while the router's DNS server knows it (the Mac asks the server
+            // and gets it). So, as Microsoft's RDP client finds it:
+            // 1. the network's DNS servers asked directly (`UnicastDNS`), with the search domains – an answer in milliseconds;
+            // 2. a bare name once more as "<name>.local" – the computer answers it itself (Windows 10/11 and macOS by multicast DNS).
+            // The certificate, the known hosts and SNI keep the name given.
+            if let address = await UnicastDNS.ipv4(for: host).address {
+                // found: what this connection then says (refused, no answer, TLS) is the answer
+                return try await open(host: host, name: address, port: port, timeout: timeout, tls: tls)
+            }
             guard let local = localName(for: host) else { throw error }
             do {
                 return try await open(host: host, name: local, port: port, timeout: timeout, tls: tls)
@@ -33,6 +38,19 @@ public enum NetworkTransport {
     /// The message of a name the system could not resolve (`NWError.dns`).
     static let unknownName = "The host's name is not known."
     static let noAnswer = "The host did not answer in time."
+
+    /// Tests only: false = the system's resolver "does not know" any name (as an iPhone with a .local search domain), so the fallbacks run.
+    nonisolated(unsafe) static var systemLookup = true
+
+    /// An IPv4 or IPv6 address as typed – never looked up.
+    static func isAddress(_ host: String) -> Bool {
+        IPv4Address(host) != nil || IPv6Address(host) != nil
+    }
+
+    /// A hanging lookup is worth the fallbacks only for a bare name or a name under .local (the cases iOS sends to multicast DNS).
+    static func asksFurther(_ host: String) -> Bool {
+        localName(for: host) != nil || host.lowercased().hasSuffix(".local")
+    }
 
     /// "<name>.local" for a bare computer name – no dot, no colon (IPv6), not only digits; nil for anything else. Public: an engine names it in
     /// its message when neither name was found, so a report says this build asked for it.

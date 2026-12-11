@@ -519,6 +519,8 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   table of origins and deviations is `docs/MATGATE.md` › 14):
   - `MatRemoteCore`: the contract `ScreenBackend.swift` (Matgate `Mat.Remote/ScreenBackend.cs`), `Framebuffer` (BGRX top-down, 64-byte aligned,
     `stride == width*4`, dirty rects ≤ 16 taken by the renderer), `Wire`, `ByteStream`, `Zlib` (`Inflater` over the system's libz, `CZlib`);
+    `UnicastDNS` (`CResolv` over libresolv: the network's DNS servers asked directly when the system's resolver – iOS sends *.local only by
+    multicast – does not find a name; then `<name>.local`; MATGATE.md › 2);
     `NetworkTransport` + `StartTLSFramer` + `Certificate` (our own – Matgate uses `SslStream`: TCP, a framer below TLS for the plaintext part, then
     `startTLS()` on the same connection; the certificate to `TLSSettings.check`, `TLSPeer.publicKey` for CredSSP; no resumption; MATGATE.md › 2 has its
     design and limits); `KeyTables`/`KeyBar` (Matgate `Agent/AgentScreenPage.cs` tables, `Matgate/Models/KeyBar.cs`; ThixGate `Sessions/KeyMap.cs` as

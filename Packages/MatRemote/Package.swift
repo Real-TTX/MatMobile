@@ -16,7 +16,9 @@ let package = Package(
     ],
     targets: [
         .target(name: "CZlib", linkerSettings: [.linkedLibrary("z")]),
-        .target(name: "MatRemoteCore", dependencies: ["CZlib"]),
+        // the network's DNS servers asked directly (libresolv), for names the system's resolver does not find (NetworkTransport)
+        .target(name: "CResolv", linkerSettings: [.linkedLibrary("resolv")]),
+        .target(name: "MatRemoteCore", dependencies: ["CZlib", "CResolv"]),
         .target(name: "MatRDP", dependencies: ["MatRemoteCore"]),
         .target(name: "MatVNC", dependencies: ["MatRemoteCore", "CZlib"]),
         .target(name: "MatgateScreen", dependencies: ["MatRemoteCore"]),

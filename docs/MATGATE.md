@@ -121,8 +121,15 @@ SecureTransport fallback was never built). There is no C# to port here – Matga
   `localName(for:)`) that the system could not resolve once more as `<name>.local`; the certificate, the known hosts and SNI keep the name
   given. Nobody answering that either (multicast DNS waits, it never says "no such name") ends as "The host's name is not known." – after the
   connect timeout. RDP and VNC alike. Tests `LocalNameTests`; checked against a name only multicast DNS knew (`dns-sd -P` on the Mac mini).
+  On the user's iPhone neither "pc-terminal" nor "PC-Terminal.local" was found (11.12.2026, build 20261211.1925; the IP worked, Microsoft's RDP
+  client found the name): the WLAN does not carry multicast DNS to the wired PC. So FIRST the network's DNS servers are asked directly
+  (`UnicastDNS`, the C target `CResolv` over libresolv: `res_ninit` reads the system's servers and search domains, `res_nsearch` sends plain UDP to
+  them – the router answers "pc-terminal.schmoldt.local", which iOS itself only asks by multicast), THEN "<name>.local". No entitlement needed.
+  `NetworkTransport.systemLookup = false` (tests only) stands for the iPhone: `UnicastDNSTests` (live with `MATGATE_UNICAST_DNS_NAME`), checked on
+  macOS and in the iOS 27.2 simulator (its libresolv: server 10.10.0.1 found, RDP to "pc-terminal" up to Windows' sign-in). Not known: whether
+  `res_ninit` on a device returns the servers – the message says "no DNS server known" then.
   `.local` is also tried when the lookup of a bare name only hangs until the timeout. RDP's message then names it: "The host name could not be
-  resolved (also tried pc-terminal.local)." – a report says which build it was (`RdpTLSFallbackTests.testAnUnknownBareNameSaysWhatWasTried`). What
+  resolved (also tried: DNS server 10.10.0.1; pc-terminal.local)." – a report says which build it was (`RdpTLSFallbackTests.testAnUnknownBareNameSaysWhatWasTried`). What
   the simulator cannot show: it resolves with the Mac's resolver (`pc-terminal` via the search domain), so only a name DNS does not know imitates a
   device. The PC answers NetBIOS too (first with its Hyper-V/WSL addresses 172.x) and LLMNR – a query of our own for them would need Apple's multicast
   entitlement (`com.apple.developer.networking.multicast`, granted on request): not done.
