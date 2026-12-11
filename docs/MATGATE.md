@@ -18,7 +18,7 @@ sources (`gh api`, the web): ✔ checked, ⚠ still open.
 |---|---|
 | Matgate device sign-in (`/app/api/device/start`, `/poll`, page `/app/device`) | built on Matgate branch `feature/app-device-signin` (0.74.0, tests green), not merged, not live |
 | Throwaway targets | ve-docker-2 `~/matgate-mobile-test`: Matgate `10.10.238.204:14850` (admin@example.com), xrdp `:14851`, FreeRDP shadow with NLA `:14852`, TigerVNC `:14853` (Matgate's own test desktop) |
-| App, engines | this document; built after it is agreed |
+| Engines | our own (Swift ports of Matgate's `Mat.Remote`), decided by the user 11.12.2026; `Packages/MatRemote` started |
 
 ---
 
@@ -26,28 +26,25 @@ sources (`gh api`, the web): ✔ checked, ⚠ still open.
 
 | Area | Choice | Why | Rejected alternatives |
 |---|---|---|---|
-| Local RDP | **FreeRDP 3.34.2** (Apache-2.0), static `MatFreeRDP.xcframework` with slices ios-arm64, ios-arm64-simulator and **macos-arm64** (for host tests), plus a clean-room C shim `mg_rdp` compiled into it | Brings NLA/CredSSP, licensing, ARC reconnect, DisplayControl, GFX with **H.264 through VideoToolbox**. ✔ `h264_videotoolbox.m` exists at 3.34.2 and not at 3.33.0. `WITH_APPLE_VIDEOTOOLBOX` defaults ON for iOS ≥8 and macOS ≥10.10, and it switches on `WITH_GFX_H264` (CMakeLists.txt:477). | Mat.Remote via NativeAOT: iOS NativeAOT is "experimental", needs the .NET SDK on the Mac, unknown with Xcode 27, SecureTransport only. Swift port: 7–15k lines of new protocol code, no GFX or licensing, never run against Windows. iFreeRDP as the app. |
-| OpenSSL | **3.5.10 LTS** (✔ released 2026-12-01; ✔ `ios64-xcrun` and `iossimulator-arm64-xcrun` are in 3.5's `15-ios.conf`) | LTS support to 2030 means fewer forced bumps. FreeRDP 3.x supports OpenSSL 3. | 4.0.4, which upstream's iOS superbuild tracks: shorter support. Kept as fallback. |
-| Local VNC | **RoyalVNCKit fork** vendored in `Packages/RoyalVNCKit` (MIT; ✔ archived, last push 2026-09-21) with 4 patches | Production-tested (Royal TS). Tight **with JPEG** (✔ `JPEGQualityLevelEncoding.swift`), ARD, UltraVNC MS-Logon II, IOSurface/custom framebuffer allocator | Swift port of Mat.Remote/Vnc: the reserve plan, and the round-2 route to VeNCrypt. LibVNCClient (GPL). |
+| Local RDP | **Our own engine: a Swift port of Matgate's `Mat.Remote/Rdp`** (MIT, the same owner) in `Packages/MatRemote` (`MatRDP`) – decided by the user 11.12.2026 ("rdp selbst implementieren ist die bessere wahl – als wir das bei matgate gemacht haben – seitdem ist die verbindung viel schneller und stabiler") | The same engine as Matgate and ThixGate: what is fixed in one is fixed the same way in the others; proven faster and steadier than Guacamole/FreeRDP in Matgate; no C toolchain, no OpenSSL, nothing to cross-compile; Matgate's unit tests are the test vectors | FreeRDP 3.34 xcframework (the panel's first choice: NLA, GFX/H.264, licensing – but a C dependency with its own CVE cadence and a cross-built OpenSSL); .NET NativeAOT of Mat.Remote (experimental on iOS) |
+| TLS | **Network.framework**: TCP with `NWProtocolTLS` above a small **STARTTLS framer** (`NWProtocolFramer` below TLS: the plaintext part – RDP's X.224, VNC's VeNCrypt choice – goes through the framer, then it marks itself ready and TLS starts on the same connection); the certificate from `sec_protocol_options_set_verify_block` (SHA-256, trust on first use, the public key for CredSSP) | The system's TLS (1.2/1.3): no TLS library in the app; works the same on macOS for `swift test` | SecureTransport over our own stream (deprecated, TLS 1.2 only – the fallback if the framer fails the first gate); swift-nio-ssl (BoringSSL in the app) |
+| Local VNC | **Our own engine too: a Swift port of `Mat.Remote/Vnc`** (`MatVNC`): RFB 3.3–3.8, None, VNC auth, Apple Remote Desktop, **VeNCrypt** (Plain, X509None/Vnc/Plain – only with the certificate checked), Tight, ZRLE, Hextile, RRE, CopyRect, Raw, cursor, DesktopSize/ExtendedDesktopSize/SetDesktopSize, continuous updates, fence, extended clipboard | One family as for RDP (the user's reasoning applies the same); VeNCrypt like Matgate's browser; no archived dependency | RoyalVNCKit fork (MIT, archived, no VeNCrypt, polls the pasteboard); LibVNCClient (GPL) |
 | Via Matgate | **Screen socket `/app/api/screen/{id}` only** | Credentials stay on Matgate. Works for ReadOnly and through tunnels. `screen.auth` covers connections with no stored login. | Relay this round: it puts the login on the device and is not needed for done. Deferred behind seams. |
 | WebSocket transport | **Network.framework `NWProtocolWebSocket`** with `setAdditionalHeaders` (Bearer) and `maximumMessageSize = 64 MiB` | Header is under our control, not subject to ATS, runs on macOS for host tests | `URLSessionWebSocketTask`: Authorization is a header URLSession reserves (⚠ works in practice, not guaranteed) |
 | Sign-in | Device flow added to Matgate: `/app/api/device/start` and `/device/poll`; MatKit `DeviceSignIn` unchanged | Same pattern as the other Mat apps; iOS cannot receive loopback PKCE callbacks | PKCE plus an in-app NWListener (fragile) |
 | Rendering | One BGRX `Framebuffer` per session, Metal `CAMetalLayer`, dirty-rect `replace(region:)`, CG fallback in DEBUG | Proven path, headless-testable | IOSurface zero-copy texture: optional later optimisation |
-| Engine/test packaging | SPM package `Packages/MatRemote` (engines, wire, input, touch, transform) | `swift test` on the Mac host against ve-docker-2 live targets, no simulator needed | Everything in the app target |
+| Engine/test packaging | SPM package `Packages/MatRemote` (`MatRemoteCore`, `MatRDP`, `MatVNC`, `MatgateScreen`; no UIKit) | `swift test` on the Mac host (`scripts/mac-package.sh`) with Matgate's unit tests ported as vectors and live tests against the ve-docker-2 targets – no simulator needed | Everything in the app target |
 | Certificates | Verification on by default: TOFU with SHA-256 per host:port, **blocking** warning when it changes | TLS-only RDP sends the password inside TLS | Display-only fingerprint (one-engine), always-accept (ship-and-layer) |
-| Export compliance | `ITSAppUsesNonExemptEncryption = YES` | OpenSSL is bundled and protects session content | `false` (wrong whenever a non-OS TLS library is bundled) |
-| Mac mini | One user-local **CMake 4.5.1** in `~/opt` (✔ Kitware universal tarball plus SHA-256 file; PyPI wheel needs Python ≥3.8, and the Mac has 3.9.6). No .NET, no Homebrew. | Only extra tool FreeRDP needs. pkg-config is only needed for optional dependencies that are switched off. | .NET SDK; Homebrew |
+| Export compliance | `ITSAppUsesNonExemptEncryption = NO` | TLS is the operating system's; the app's own cryptography (NTLM's MD4/RC4/HMAC-MD5, VNC's DES challenge, ARD's Diffie-Hellman/AES) serves authentication only, which the exemptions cover | `YES` (needed with a bundled TLS library – there is none now) |
+| Mac mini | Nothing new: Xcode's Swift only | – | CMake for FreeRDP |
 
-**Corrections applied to the proposals.**
-- **Licence of the iOS glue.** ✔ `client/iOS/FreeRDP/ios_freerdp.m` is **MPL-2.0** (Thincast 2013), not Apache. The shim is written clean-room and only consults upstream. Any file that is copied keeps its MPL header and is listed in the notices.
-- **Dictation.** It is not offered with plain `UIKeyInput`, so this round does not promise it.
-- **Cmd+Tab, Cmd+Space, Globe.** These can never be captured.
-- **Keychain access group.** It is the plain `group.info.schmoldt.matgate` (✔ MatDo passes its plain group id). No Team-ID prefix.
-- **iOS NativeAOT.** It is experimental, not "supported".
-- **ITSAppUsesNonExemptEncryption.** Must be YES when a TLS library is bundled.
-- **VideoToolbox H.264 in 3.34.2.** Present (judge 2's doubt is refuted by the source tree).
-- **RoyalVNC clipboard.** ✔ RoyalVNC polls `UIPasteboard.general` on a timer (`VNCClipboard.Monitor`). That would trigger the paste prompt and leak the clipboard, so it is patched out.
-- **"74 commits".** That count is Matgate-wide, not Mat.Remote.
+**Notes on the decisions.**
+- The panel ranked FreeRDP first for compatibility with real Windows (GFX/H.264, licensing). The user chose our own engine from Matgate's experience;
+  the gaps that follow from it are known and listed under Deferred (RDPGFX/H.264, licence exchange with RDS, RD Gateway, Kerberos, bulk compression).
+  Matgate's engine is tested against xrdp, a FreeRDP server with NLA and TigerVNC – not yet against a real Windows: the first Windows test is a
+  decision of the user (D6).
+- Dictation is not offered with plain `UIKeyInput`; Cmd+Tab, Cmd+Space and Globe stay with the system.
+- The keychain access group is the plain `group.info.schmoldt.matgate` (as MatDo's), no Team-ID prefix.
 
 ---
 
@@ -55,203 +52,79 @@ sources (`gh api`, the web): ✔ checked, ⚠ still open.
 
 ```
 Packages/
-  MatKit/                       (+ KeychainStore(accessible:), MatTheme.gate/gateText)
-  RoyalVNCKit/                  fork + PATCHES.md
-  MatRemote/
-    Package.swift               iOS 17, macOS 14
-    Engine/MatFreeRDP.xcframework   (gitignored; copied by scripts/freerdp/link.sh)
-    Native/mg_rdp.h, mg_rdp.c, module.modulemap   (compiled INTO the xcframework)
-    Sources/MatRemoteCore/      ScreenBackend, Framebuffer, RemoteInput(+JSON), KeyTables(+keys.json),
-                                TouchInterpreter, ViewTransform, ReconnectPolicy, DemoBackend
-    Sources/RDPEngine/          FreeRDPBackend.swift (binaryTarget MatFreeRDP; links VideoToolbox,
-                                CoreMedia, CoreVideo, AudioToolbox, Security, libz, libc++)
-    Sources/VNCEngine/          RoyalVNCBackend.swift
-    Sources/MatgateScreen/      ScreenWire, WebSocketChannel (NWConnection), TileDecoder, MatgateScreenBackend
-    Sources/CZlib/              (linkedLibrary "z")
-    Tests/…                     unit + env-gated Live* tests (run with swift test on the host)
+  MatKit/                       (+ MatTheme.gate/gateText)
+  MatRemote/                    Package.swift: iOS 17, macOS 14; no UIKit
+    Sources/CZlib/              the system's zlib (libz)
+    Sources/MatRemoteCore/      ScreenBackend.swift (the contract), Framebuffer, Wire (WireReader/WireWriter), ByteStream, Zlib (Inflater),
+                                NetworkTransport + StartTLSFramer, KeyTables(+HID), TouchInterpreter, ViewTransform, ReconnectPolicy, DemoBackend
+    Sources/MatRDP/             port of Mat.Remote/Rdp: Security/ (NTLM, MD4, RC4, CredSSP, TSRequest DER), RdpClient (+Connection, +Session,
+                                +Input), Graphics/, Orders/, Channels/ (static + dynamic, cliprdr, DisplayControl, rdpsnd, rdpdr), RdpBackend
+    Sources/MatVNC/             port of Mat.Remote/Vnc: VncClient (+Handshake, +Messages, +Input), VncSecurity, VncDes, ARD (Diffie-Hellman with
+                                a small big-integer modpow), Decoders/, VncClipboard, VncBackend
+    Sources/MatgateScreen/      ScreenWire, WebSocketChannel (NWConnection + NWProtocolWebSocket), TileDecoder, MatgateScreenBackend
+    Tests/…                     Matgate's unit tests ported (Security, Graphics, Orders, Channels, Vnc) + env-gated Live* tests
 Apps/MatGate/
   App/      MatGateApp, scenes, Views/{Welcome,Library,Sidebar,ConnectionForm,Settings,SignIn,Licences}
-  Session/  SessionManager, SessionModel, SessionScreen, RenderView/Renderer/Shaders.metal,
-            SessionInputView, KeyBarView, CertificateSheet, CredentialSheet
+  Session/  SessionManager, SessionModel, SessionScreen, RenderView/Renderer/Shaders.metal, SessionInputView, KeyBarView, CertificateSheet,
+            CredentialSheet
   Shared/   Library, LibraryStore, LibraryTree, MatgateAccount, MatgateAPI, KnownHosts, KeyboardLayoutId
   Resources/, Tests/, UITests/
-project.matgate.yml             XcodeGen include (enable: ${MATGATE_ENABLE})
-scripts/freerdp/{versions.env,build.sh,link.sh}, scripts/matgate-test-token.mjs
+scripts/mac-package.sh          swift build/test of a package on the Mac (MAC_PKG_DIR per lane, MATGATE_* go along)
 ```
 
-- **Keeping other apps' builds working.** ✔ XcodeGen supports `include: - path: project.matgate.yml, enable: ${MATGATE_ENABLE}`. `build.sh` sets `MATGATE_ENABLE=true` only when the xcframework exists. Without that, CI and MatPhoto builds would fail to resolve a missing binaryTarget.
-- **Updating the shim.** `scripts/freerdp/build.sh shim` recompiles only `mg_rdp.c` and re-runs libtool, in seconds. Swift sees only `mg_rdp.h`; FreeRDP headers stay private.
+**The contract** is `Packages/MatRemote/Sources/MatRemoteCore/ScreenBackend.swift` (Matgate's `IScreenHost`/`IScreenBackend` in Swift):
+`ScreenBackend` (`connect(host:)`, `run() -> EndReason`, `send(RemoteInput)`, `resize(to:)`, `setClipboard(_:paste:)`, `secureAttention()`,
+`requestFullUpdate()`, `setQuality(_:)`, `close()`, a `Framebuffer`), `ScreenHost` (`credentials(_:)`, `trust(_:)`, `event(_:)`), `RemoteInput` (the
+browser's `t` = m/b/w/k/u/r: pointer in desktop pixels, one button event, wheel in Windows units, key = set-1 scancode + E0 + X11 keysym + AltGr,
+text, release all), `BackendEvent`, `EndReason`, `ScreenError`. The `Framebuffer` is BGRX top-down; engines write under its lock and mark dirty
+rectangles (≤ 16, else one around them); the renderer takes them.
 
-**Core protocol (exact):**
-
-```swift
-public struct PixelSize: Hashable, Sendable { public var width: Int; public var height: Int }
-public struct PixelRect: Hashable, Sendable { public var x, y, width, height: Int }
-public enum MouseButton: Int, Sendable { case left = 0, middle, right, back, forward }
-
-public enum RemoteInput: Sendable, Equatable {
-    case move(x: Int, y: Int)
-    case button(MouseButton, down: Bool)
-    case wheel(dy: Int, dx: Int)                 // 120 per notch, dy > 0 = up
-    case key(scancode: UInt16, extended: Bool, keysym: UInt32, down: Bool, altGr: Bool)
-    case text(String)
-    case releaseAll
-}
-
-public enum Quality: String, Sendable, Codable { case auto, medium, low, fast }
-public enum EndReason: Sendable, Equatable {
-    case userClosed, remoteClosed(String?), taken, authFailed(String?), certificateRejected,
-         network(String), signedOut, backgroundExpired, error(String)
-}
-public enum SessionPhase: Sendable, Equatable {
-    case connecting, authenticating, checkingCertificate, live, reconnecting(attempt: Int), ended(EndReason)
-}
-public struct BackendCapabilities: OptionSet, Sendable {
-    public let rawValue: Int
-    public static let canResize = Self(rawValue: 1), clipboardText = Self(rawValue: 2),
-                       sound = Self(rawValue: 4), liveQuality = Self(rawValue: 8),
-                       watchOnly = Self(rawValue: 16)
-}
-public enum BackendEvent: Sendable {
-    case phase(SessionPhase)
-    case resized(PixelSize)
-    case cursor(CursorImage?)                    // nil = default arrow
-    case cursorHidden(Bool)
-    case pointerMoved(x: Int, y: Int)            // server-driven pointer
-    case clipboardText(String)
-    case capabilities(BackendCapabilities)
-    case status(String, message: String?)
-    case stats(SessionStats)
-}
-public struct CredentialRequest: Sendable { public var need: Set<CredentialField>; public var userName, domain: String; public var failed: Bool }
-public struct Credentials: Sendable { public var userName, password, domain: String; public var remember: Bool }
-public struct CertificateInfo: Sendable { public var host: String; public var port: Int; public var sha256: String
-                                          public var subject, issuer: String; public var changedFrom: String? }
-public enum TrustDecision: Sendable { case trustAndRemember, trustOnce, reject }
-
-public protocol ScreenHost: AnyObject, Sendable {
-    func credentials(for request: CredentialRequest) async -> Credentials?   // nil = cancel
-    func trust(_ certificate: CertificateInfo) async -> TrustDecision
-}
-
-public protocol ScreenBackend: AnyObject, Sendable {
-    var framebuffer: Framebuffer { get }
-    var events: AsyncStream<BackendEvent> { get }
-    func run(host: ScreenHost, initialSize: PixelSize) async -> EndReason   // connect + session
-    func send(_ input: RemoteInput)                // non-blocking, any thread
-    func resize(to size: PixelSize)
-    func setClipboard(_ text: String, paste: Bool)
-    func secureAttention()
-    func requestFullUpdate()
-    func setQuality(_ quality: Quality)
-    func close()
-}
-
-public final class Framebuffer: @unchecked Sendable {   // BGRX, top-down, stride 64-aligned
-    public var size: PixelSize { get }; public var stride: Int { get }; public var generation: UInt64 { get }
-    public func withLockedPixels<R>(_ body: (UnsafeMutableRawPointer, Int, PixelSize) throws -> R) rethrows -> R
-    public func markDirty(_ rect: PixelRect)
-    public func takeDirty() -> [PixelRect]          // ≤16 rects, else one bounding box
-    func reallocate(_ size: PixelSize) -> UnsafeMutableRawPointer   // generation += 1
-}
-
-public enum SessionTarget: Sendable { case rdp(RDPTarget), vnc(VNCTarget), matgate(MatgateScreenTarget), demo }
-public enum BackendFactory { public static func make(_ target: SessionTarget) -> ScreenBackend }
-```
-
-**Transports:**
-- RDP: FreeRDP's own TCP socket, with OpenSSL TLS on top.
-- VNC: RoyalVNC's `NWConnection`.
-- Matgate screen: `NWConnection` with `NWProtocolWebSocket`; for https, `NWProtocolTLS` with system trust.
-- REST: MatKit `MatClient` over URLSession.
-- Relay seams (deferred):
-  - FreeRDP `rdp_transport_io.TCPConnect` / `ConnectLayer` (✔ `transport_io.h`, since 3.9).
-  - RoyalVNC transport injection (a patch held for round 2).
+**Transports.** `NetworkTransport.connect(host:port:timeout:tls:)` → a `StartTLSStream`: TCP through `NWConnection`; with `tls:` the stack is
+TLS above `StartTLSFramer` – reads and writes go through the framer in plaintext until `startTLS()` marks it ready, then TLS runs on the same
+connection (the system's TLS 1.2+, SNI = the host, the certificate to `TLSSettings.check`, the peer's SubjectPublicKey for CredSSP). VNC opens a
+plain connection; when VeNCrypt with TLS is chosen it connects again with `tls:` and the framer replays the VeNCrypt prelude. Matgate: `NWConnection`
+with `NWProtocolWebSocket` (`setAdditionalHeaders` Bearer, `maximumMessageSize` 64 MiB). REST: MatKit `MatClient`. Relay later: an RDP/VNC
+`ByteStream` over the relay WebSocket (deferred).
 
 ---
 
 ## 3. Local RDP engine
 
-**Build** (`scripts/freerdp/build.sh`, pinned in `versions.env`, tarball SHA-256s checked, ~3 GB temporary, deleted afterwards):
+A faithful port of `Mat.Remote/Rdp` (Matgate origin/main, v0.73.1; ~10k lines C# without drive redirection), file by file, keeping its names,
+comments and behaviour; its unit tests (`tests/unit/Security.Tests`, `Graphics.Tests`, `Orders.Tests`, `Channels.Tests`, `Rdp.Tests`) ported as the
+test vectors. What it is (from Matgate's engine):
+- **X.224** with `Cookie: mstshash=`, RDP_NEG_REQ SSL|HYBRID|HYBRID_EX when credentials are given (else SSL); standard RDP security is refused.
+- **TLS** on the same connection (the STARTTLS framer), certificate checked by the person (below); **NLA**: CredSSP v6 (server ≥ 5), NTLMv2 with its
+  own MD4 and RC4 and CryptoKit's HMAC-MD5/MD5, the public key bound by SHA-256; HYBRID_EX's early user authorisation result.
+- **MCS/GCC** (core, security, network, cluster; monitors not this round), licensing as Matgate (STATUS_VALID_CLIENT), the capabilities as Matgate
+  (fast-path, bitmaps 32/16 bpp, the few orders, bitmap cache rev2, pointer cache, scancode + Unicode input, horizontal wheel), fast-path in/out.
+- **Pictures**: interleaved RLE, planar, uncompressed bitmaps; orders DstBlt, PatBlt/OpaqueRect, ScrBlt, MemBlt, Mem3Blt, MultiOpaqueRect, glyphs;
+  pointers (colour, large, cached) → `BackendEvent.cursor`.
+- **Channels**: cliprdr (text both ways; pictures and files later), drdynvc with **DisplayControl** (live resize when the device turns or a window
+  changes), rdpsnd (16-bit PCM; off by default this round), rdpdr (the empty device list so Windows sends sound; drives not on iOS).
+- `RdpBackend`: Matgate's `RdpBackend.cs` – input (`t` m/b/w/k/u/r → mouse, wheel in steps of ±255, scancodes, Unicode or layout scancodes while
+  Ctrl/Alt/Win are held), resize through DisplayControl (one request at a time, again after 3 s), Ctrl+Alt+Del, paste = clipboard + Ctrl+V, the
+  logon failure asks for the credentials again, the quality "fast" asks for 16 bits.
+- **Certificate** (trust on first use): `KnownHosts` (`known-hosts.json` in the app group: host:port → SHA-256). Unknown: a sheet with fingerprint,
+  subject, issuer – "Vertrauen" / "Nur diesmal" / "Abbrechen"; changed: a blocking red warning, "Abbrechen" first. Connections imported with
+  `ignoreCertificate` show the badge "Zertifikat nicht geprüft".
 
-1. **OpenSSL 3.5.10.**
-   - Configure targets per slice: `ios64-xcrun`, `iossimulator-arm64-xcrun`, `darwin64-arm64-cc`.
-   - Flags: `no-shared no-tests no-apps no-docs no-dso no-engine`, plus `-miphoneos-version-min=17.0` or `-mmacosx-version-min=14.0`.
-   - Then `make build_sw install_sw`.
-2. **FreeRDP 3.34.2 per slice.**
-   - iOS slices: `-DCMAKE_TOOLCHAIN_FILE=cmake/ios.toolchain.cmake -DPLATFORM=OS64|SIMULATORARM64 -DDEPLOYMENT_TARGET=17.0`.
-   - macOS slice: `-DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=14.0`.
-   - Generator: Unix Makefiles.
-   - On: `BUILD_SHARED_LIBS=OFF BUILTIN_CHANNELS=ON WITH_CLIENT_COMMON=ON WITH_CLIENT_CHANNELS=ON WITH_OPENSSL=ON OPENSSL_USE_STATIC_LIBS=ON WITH_INTERNAL_RC4=ON WITH_INTERNAL_MD4=ON WITH_INTERNAL_MD5=ON WITH_APPLE_VIDEOTOOLBOX=ON`.
-   - Off: `WITH_CLIENT WITH_SERVER WITH_SAMPLE WITH_PROXY WITH_SHADOW WITH_WINPR_TOOLS WITH_MANPAGES BUILD_TESTING WITH_FFMPEG WITH_VIDEO_FFMPEG WITH_DSP_FFMPEG WITH_SWSCALE WITH_OPENH264 WITH_OPUS WITH_FAAD2 WITH_FAAC WITH_SOXR WITH_KRB5 WITH_PCSC WITH_FUSE WITH_CUPS WITH_CAIRO WITH_X11 WITH_WAYLAND WITH_URIPARSER WITH_JPEG WINPR_UTILS_IMAGE_{PNG,WEBP,JPEG} CHANNEL_URBDRC CHANNEL_RDPECAM`, plus `WITH_JSON_DISABLED=ON`.
-   - The script **fails** if CMake prints "Manually-specified variables were not used", or if `CMakeCache.txt` shows `WITH_GFX_H264` ≠ ON.
-3. **Package.**
-   - Compile `mg_rdp.c` against the slice headers.
-   - `libtool -static -o libMatFreeRDP.a` over the shim, `libfreerdp3`, `libfreerdp-client3`, `libwinpr3`, the channel client libraries, `libssl` and `libcrypto`.
-   - Headers: `mg_rdp.h` plus `module.modulemap`.
-   - `xcodebuild -create-xcframework`.
-   - Output to `~/Development/_deps/freerdp/3.34.2-ossl3.5.10/` with `BUILDINFO.json` (versions, flags, hashes, sizes) and `LICENSES/`.
-4. **Checks.** `lipo -info`, `vtool -show-build` (minos 17.0 / 14.0), `nm -gU | grep mg_rdp_new`, and a host `LinkTests` assertion that `mg_rdp_version()` returns "3.34.2".
-
-**Shim** (`mg_rdp.h`, clean-room, about 1.5k lines of C). Each instance runs on its own thread: `WaitForMultipleObjects` over the event handles plus our input event, then `freerdp_check_event_handles`.
-- Lifecycle: `mg_rdp* mg_rdp_new(const mg_rdp_config*, const mg_rdp_callbacks*, void* ctx)`, `int mg_rdp_run(mg_rdp*)` (blocking, returns the last error), `mg_rdp_stop`, `mg_rdp_free`, `mg_rdp_reconnect`.
-- Input goes through a locked ring and is executed on the RDP thread: `mg_rdp_mouse(x,y,flags)`, `mg_rdp_button(b,down,x,y)`, `mg_rdp_wheel(delta,horizontal)` (split into ±255 steps), `mg_rdp_key(scan,ext,down)` (`freerdp_input_send_keyboard_event_ex`), `mg_rdp_unicode(utf16,down)`, `mg_rdp_sync_locks`, `mg_rdp_sas`, `mg_rdp_resize(w,h,desktopScale,deviceScale)` (disp channel), `mg_rdp_set_clipboard(utf8)`, `mg_rdp_refresh`.
-- Framebuffer: `gdi_init_ex(instance, PIXEL_FORMAT_BGRX32, stride, buffer, NULL)` (✔ signature) with **our** `Framebuffer` memory. On DesktopResize: `on_resize`, Swift reallocates, then `gdi_resize_ex`. `BeginPaint`/`EndPaint` take and release the framebuffer lock; EndPaint reports the invalid region through `on_dirty`.
-- Other callbacks: `on_pointer(hotX,hotY,w,h,rgba)` / `on_pointer_hidden` / `on_pointer_default` / `on_pointer_position`, `on_clipboard_text`, `on_state`, `on_authenticate` (AuthenticateEx; blocks on a semaphore until Swift answers), `on_verify_certificate` (VerifyCertificateEx / VerifyChangedCertificateEx).
-
-**Settings.**
-- NLA, TLS and RDP security all on; negotiation picks.
-- `TlsSecLevel` and `TLSMinVersion` are left at the defaults (TLS 1.2+).
-- `IgnoreCertificate = FALSE` always; `CertificateCallbackPreferPEM = TRUE`.
-- `SupportGraphicsPipeline`, `GfxH264`, `GfxAVC444v2`, `GfxProgressive`, `RemoteFxCodec` on. GFX/H.264 has a per-connection off switch ("Video-Codec aus").
-- `SupportDisplayControl`, `DynamicResolutionUpdate`, `AutoReconnectionEnabled` (`AutoReconnectMaxRetries = 5`), `RedirectClipboard`.
-- `KeyboardLayout` = the connection's KLID; `ClientHostname` = `MatGate`.
-- `AudioPlayback` follows the connection's setting, **default off this round** (rdpsnd iOS backend is ✔ present but unverified here).
-- Logging: `WLog_SetLogLevel(root, WLOG_ERROR)` in Release and nothing that formats settings. ⚠ Check that no credential appears at DEBUG in our own logs.
-
-**TLS / CredSSP.**
-- Handled entirely inside FreeRDP: OpenSSL STARTTLS after X.224, winpr NTLM through SPNEGO, CredSSP public-key binding.
-- No Kerberos (krb5 off). NTLM-only domains work; Kerberos-only fails.
-- Certificate (TOFU):
-  - The shim computes SHA-256 of the DER from the PEM and calls `ScreenHost.trust`.
-  - `KnownHosts` (`known-hosts.json` in the app group) maps host:port to sha256.
-  - Unknown fingerprint: a sheet with fingerprint, subject and issuer, and the choices "Vertrauen" / "Nur diesmal" / "Abbrechen".
-  - Changed fingerprint: a blocking red warning, default "Abbrechen".
-  - The shim always returns "accept for this session" (2) to FreeRDP, so FreeRDP never persists anything and our store stays authoritative.
-  - Connections imported from ThixGate with `ignoreCertificate=true` auto-accept once and show the badge "Zertifikat nicht geprüft".
-
-**Codecs:** GFX (AVC420/AVC444 via VideoToolbox, Progressive, RemoteFX, ClearCodec, planar), plus the legacy bitmaps and orders.
-
-**Channels:** cliprdr (text), disp, drdynvc, rdpgfx; rdpsnd behind the setting.
-
-**Deferred:** RD Gateway UI, Kerberos/Entra, smartcard, drives, microphone, multi-monitor, image/file clipboard, relay transport.
+Deferred (what Matgate's engine does not do either): RDPGFX/H.264/RemoteFX, the licence exchange of an RDS farm, server redirection/brokers, RD
+Gateway, Kerberos, bulk compression, auto-reconnect cookie, multi-monitor, drives, microphone.
 
 ---
 
 ## 4. Local VNC engine
 
-RoyalVNCKit fork, Swift 5 language mode. Patches (each with a test, listed in `PATCHES.md`):
+A port of `Mat.Remote/Vnc` (2.7k lines C#, tests `tests/unit/Vnc.Tests` with its scripted server as vectors): RFB 3.3/3.7/3.8; security None, VNC
+auth (DES, Matgate's `VncDes`), Apple Remote Desktop (Diffie-Hellman with a small big-integer `modpow`, MD5 → AES-128-ECB via CommonCrypto),
+VeNCrypt 0.2 (Plain, X509None, X509Vnc, X509Plain) – the X509 ones only with the certificate checked as for RDP; the ranking as Matgate; at most three
+logins. SetPixelFormat BGRX; encodings Tight (no JPEG, as Matgate), ZRLE, CopyRect, Hextile, RRE, Raw, cursor, DesktopSize, ExtendedDesktopSize,
+LastRect, ContinuousUpdates, Fence, ExtendedClipboard; SetDesktopSize. `VncBackend` as Matgate's: keysyms, AltGr release, Ctrl+Alt+Del
+(0xFFE3+0xFFE9+0xFFFF), paste = cut text + Ctrl+V, wheel as buttons 4–7 (at most 10 a step) – and one keysym per Unicode **scalar** (Matgate's
+surrogate bug not ported). Unencrypted VNC (no VeNCrypt) shows the badge "unverschlüsselt" and the form says "nur im LAN/VPN".
 
-1. **Build hygiene.**
-   - Static library product; drop `-enable-library-evolution`.
-   - Remove the demo executable and the `Cstb` dependency (used only on Linux, Windows and Android).
-   - Pin the CryptoSwift dependency to a **revision**: today it points at the `royalapplications/CryptoSwift` branch `foundationessentials`. Vendor it if that fork disappears.
-2. **Client SetDesktopSize (251).** About 80 lines, ported from Matgate `VncClient.Input.cs:78-111` (MIT, same owner). It reuses the screen id and flags from ExtendedDesktopSize and sends at most once every 300 ms.
-3. **Clipboard.** Remove the pasteboard monitor and the `UIPasteboard` access. Incoming ServerCutText goes to a delegate callback; outgoing text goes through a public `sendClipboard(_:)` only.
-4. **Framebuffer allocator.** A `VNCFramebufferAllocator` backed by our `Framebuffer` storage and locks, so there is no copy. If RoyalVNC's local pixel layout is not 32-bit BGRX/BGRA (⚠ check `VNCFramebuffer.Properties` at the first build), copy and convert the dirty rects instead.
-
-Supported this round: security types None, VncAuth, ARD and MS-Logon II. Encodings Tight+JPEG, ZRLE, Zlib, Hextile, CoRRE, RRE, CopyRect, with cursor, DesktopSize/ExtendedDesktopSize, LastRect and ContinuousUpdates.
-
-Our layer (`RoyalVNCBackend`) adds:
-- wheel deltas accumulated to multiples of 120, at most 10 notches per event;
-- one keysym per **Unicode scalar** (`cp < 0x100 ? cp : 0x01000000|cp`), which fixes Matgate's surrogate bug;
-- the AltGr release sequence (`ag`: release 0xFFE3, 0xFFEA, 0xFE03 first);
-- Ctrl+Alt+Del as 0xFFE3 + 0xFFE9 + 0xFFFF;
-- paste as cut text, then Ctrl+V.
-
-JPEG quality follows the connection's quality setting: auto/fast = 8, medium = 6, low = 4.
-
-Not supported: VeNCrypt/TLS. TLS-only TigerVNC servers are refused with a clear message. Direct VNC connections carry the badge "unverschlüsselt", and the form explains "nur im LAN/VPN". **Never add X509Plain/X509Vnc without certificate verification or pinning.** Round 2 adds VeNCrypt either through an `NWProtocolFramer` STARTTLS stack in the fork (forum-confirmed pattern) or by switching to a Swift port of Mat.Remote/Vnc.
+Deferred: Tight JPEG/quality levels, TightPNG, QEMU extended key events, UltraVNC MS-Logon.
 
 ---
 
@@ -455,81 +328,75 @@ Sticky modifiers drop after the next key or text. Layout: one scrolling row on i
 
 ## 10. Licences, App Store, security
 
-- **Notices** (`THIRD_PARTY_NOTICES.md` plus Settings → Lizenzen):
-  - FreeRDP (Apache-2.0 plus NOTICE if present);
-  - OpenSSL 3.5 (Apache-2.0);
-  - RoyalVNCKit (MIT);
-  - CryptoSwift (its own licence, which requires attribution);
-  - d3des (Outerbridge, public domain);
-  - code ported from Mat.Remote (MIT);
-  - any copied iFreeRDP file (MPL-2.0; the source is public in the repo).
-  - **MatMobile needs a LICENSE before the first upload** (user decision; MIT suggested).
-- **Codecs.** No OpenH264, no FFmpeg, no runtime code download (2.5.2). VideoToolbox only.
-- **Export compliance.** `ITSAppUsesNonExemptEncryption = YES`. The user answers the App Store Connect questionnaire once: standard algorithms, Cat. 5 Part 2 mass market, and the France question. Builds show "Missing Compliance" until it is answered. ⚠ Whether an `ITSEncryptionExportComplianceCode` can then be added to Info.plist to automate later builds is to be checked after the first answer.
-- **App Review 4.2.7.** A generic remote-desktop client is fine. External TestFlight and App Review need a demo path: a Release-visible "Demo-Sitzung" (DemoBackend) is planned for round 2.
-- **Security baseline.** TOFU with a blocking warning on change, ThisDeviceOnly keychain, screen-socket-only Matgate access, no relay right for `matgate-ios` tokens, device-flow anti-phishing, engine logging pinned, and FreeRDP/OpenSSL bumps checked monthly with the live tests as the gate.
-- **Info.plist:** `NSLocalNetworkUsageDescription`, `NSAppTransportSecurity.NSAllowsLocalNetworking` (⚠ ATS for IP literals is documented as exempt, but forum reports conflict; test early, and note that NW sockets bypass ATS), `UIApplicationSupportsIndirectInputEvents`, `UIApplicationSupportsMultipleScenes`, both orientation lists, `TARGETED_DEVICE_FAMILY 1,2`.
-- **`PrivacyInfo.xcprivacy`:** UserDefaults CA92.1, FileTimestamp C617.1, SystemBootTime 35F9.1. Audit the static libraries with `nm -u` (`stat*`, `mach_absolute_time`, `statfs`) and add DiskSpace E174.1 if needed.
+- **Notices** (Settings → Lizenzen): the engines are ported from Matgate's `Mat.Remote` (MIT, Matthix – the same owner); VNC's DES as Matgate's
+  `VncDes` (FIPS 46-3, written from the standard). No third-party code is bundled. A LICENSE for MatMobile stays the user's decision (D5).
+- **Export compliance.** `ITSAppUsesNonExemptEncryption = NO`: TLS is the system's; the app's own cryptography only authenticates (NTLM, CredSSP's
+  key binding, VNC's challenge, ARD's key agreement for the login). No questionnaire per build.
+- **App Review 4.2.7.** A generic remote-desktop client is fine. External TestFlight and App Review need a demo path: a "Demo-Sitzung" (DemoBackend)
+  is planned for round 2.
+- **Security baseline.** TOFU with a blocking warning on change; tokens and passwords in the keychain (`afterFirstUnlockThisDeviceOnly`, app group),
+  never in JSON, defaults, logs or screenshots; Matgate only through the screen socket (no relay right for `matgate-ios` tokens); the device sign-in's
+  anti-phishing page; the engines log no secrets; VeNCrypt's X509 types only with the certificate checked.
+- **Info.plist:** `NSLocalNetworkUsageDescription`, `NSAppTransportSecurity.NSAllowsLocalNetworking` (Network.framework sockets are not under ATS;
+  the REST calls to a Matgate on a LAN address are), `UIApplicationSupportsIndirectInputEvents`, `UIApplicationSupportsMultipleScenes`, both orientation
+  lists, `TARGETED_DEVICE_FAMILY 1,2`.
+- **`PrivacyInfo.xcprivacy`:** UserDefaults CA92.1, FileTimestamp C617.1, SystemBootTime 35F9.1 (if `ProcessInfo.systemUptime` is used).
 
 ---
 
 ## 11. Build steps, in order, with verification
 
-Lanes run in parallel and each has an adversarial reviewer. Every check runs headless over `ssh mac-mini` (`MAC_DIR=Development/MatMobile-matgate`).
+Lanes run in parallel, each with an adversarial review. Every check runs headless over `ssh mac-mini`: the engines with `swift test` on the Mac
+(`scripts/mac-package.sh`, a folder per lane), the app with `APP=MatGate MAC_DIR=Development/MatMobile-matgate scripts/mac.sh`.
 
 | # | Step | Verification |
 |---|---|---|
-| 0 | Commit the `MatRemoteCore` protocol and the `DemoBackend` first, so the lanes can work against it | `swift test` green on the host |
-| 1 | **Infra.** `~/matgate-mobile-test/docker-compose.yml` on ve-docker-2 with `desktop` (built from Matgate `tests/desktop`; `/dev/fuse`, SYS_ADMIN, apparmor unconfined, mem_limit 900m) and `matgate` (branch image; `MATGATE_GUACAMOLE=off`, admin admin@example.com/Start12345, mem_limit 512m). Ports on 10.10.238.204: 14850 Matgate, 14851 xrdp, 14852 shadow-NLA, 14853 TigerVNC. Create the "MatGate iPhone 18 Pro Max" and "MatGate iPad Pro 13 (M5)" simulators and record their UDIDs in CLAUDE.md. | `nc -z` 14850–14853 from the Mac; `curl :14850/health` gives `app:"matgate"` |
-| 2 | **Gate G1, engine binary.** CMake 4.5.1 into `~/opt` (SHA-256 checked), `scripts/freerdp/build.sh` for 3 slices | Script exit 0; `lipo` / `vtool` minos / `nm`; cache shows `WITH_GFX_H264=ON`; host `LinkTests` returns "3.34.2"; size recorded in BUILDINFO; build tree deleted. **If this fails, stop and report** (fallback: the Swift RDP port from ship-and-layer behind the same `ScreenBackend`). |
-| 3 | **Matgate PR** (section 5) | `dotnet test` and CI green; branch image published; throwaway switched to it; `curl` start → poll gives 428; `scripts/matgate-test-token.mjs` (cookie login → `/app/device` allow → poll) prints a token |
-| 4 | **RoyalVNC fork and VNC backend** | `swift test` (host): SetDesktopSize encoding, no pasteboard access (grep test). Live against :14853 (`MATGATE_LIVE_VNC`, pw demo-pw1): auth, non-uniform frame, key and pointer, SetDesktopSize 1280×800 confirmed, cut text both ways. |
-| 5 | **RDP shim and backend** | Live on the host against :14851 (TLS) and :14852 (NLA), user demo/demo-only-pw: certificate callback with a fingerprint; first frame >5 % non-background within 15 s; input survives 10 s; disp resize to 1024×768 gives `resized`; a wrong password calls `credentials`; negotiated codec logged; clean close. |
-| 6 | **Matgate screen backend and REST** | Host unit tests: wire round-trip, pre-ready tiles, ack per tile, TileDecoder against .NET `ZLibStream` fixtures, library decode, ETag 304 / 401. Live: library lists the seeded items; one RDP and one VNC session via `screen.auth`; acks flow 10 s without a 3 s reset; `screen.config` gives `screen.monitor`. |
-| 7 | **App scaffold.** `project.matgate.yml`, `build.sh` / `mac.sh` (`MATGATE_`) / `testflight.sh` (hooks `MATGATE_(RESET\|KEEP\|SERVER\|TOKEN\|NO_BROWSER\|APPEARANCE\|NARROW\|RENDER\|DEMO\|LIVE_[A-Z_]+)`), check-strings folder `Session`, resources (AppIcon from Matgate's mark, Logo, MatTheme `gate`), model, stores, tree, sign-in, views | `APP=MatGate SIM_UDID=… scripts/mac.sh test`: LibraryTests (ThixGate fixture round-trip), TreeTests (folder-id hash), KeychainTests, MatgateAPITests (URLProtocol stub for the device flow). Plus `node scripts/check-strings.mjs Apps/MatGate`. |
-| 8 | **Session UI.** Renderer, input layer, key bar, SessionManager, scenes, reconnect | Host: TouchInterpreter vectors from `touch-pointer.js` / `pan-and-zoom.js`; key-table parity; ViewTransform; reconnect policy with a fake clock. UI tests: Demo session `frames>0 nonblank=1`; live local RDP, local VNC and Matgate sessions in the simulator (`MATGATE_LIVE_*`); typing changes frames; rotation triggers a resize; home then reactivate gives reconnect then live. |
-| 9 | **Tours** | `ScreenshotTests` (welcome, library with `MATGATE_DEMO` invented hosts, form, Demo session with key bar, Matgate library stub, settings) and `IPadScreenshotTests` (sidebar + session, second window, across/upright, light/dark, narrow). No addresses visible. `ipad-shots.sh matgate`, `docs/images/matgate/*`. |
-| 10 | **Docs and release** | CLAUDE.md MatGate section (UDIDs, hooks, engine build), README, RELEASE.md, notices. `APP=MatGate scripts/build.sh archive`: hooks absent, PrivacyInfo present, CFBundleVersion consistent, encryption key YES, size recorded. Then `pgrep -fl testflight` empty, then TestFlight upload. |
+| 0 | `MatRemoteCore`: the contract, `Framebuffer`, `Wire`, `ByteStream`, zlib | `swift test` green on the Mac – **done** |
+| 1 | Infra: `~/matgate-mobile-test` on ve-docker-2 (Matgate's test desktop + a throwaway Matgate); simulators "MatGate iPhone 18 Pro Max" and "MatGate iPad Pro 13 (M5)" | `nc -z` 14850–14853 from the Mac; `/health` – **targets done** |
+| 2 | **Gate: transport.** `NetworkTransport` + `StartTLSFramer` | Live: X.224 to xrdp :14851 in plaintext, then TLS on the same connection – certificate with SHA-256 and public key; a plain VNC handshake to :14853 |
+| 3 | Matgate device sign-in (section 5) | tests green – **done**; the throwaway switched to the branch image; `scripts/matgate-test-token.mjs` prints a token |
+| 4 | **RDP port** (Security, core, Graphics, Orders, Channels, backend) | Matgate's test vectors green; live against :14851 (TLS) and :14852 (NLA), demo/demo-only-pw: a picture (> 5 % not background) within 15 s, keys and pointer, DisplayControl resize to 1024×768 → `resized`, a wrong password asks again, clean close |
+| 5 | **VNC port** | Matgate's Vnc tests (scripted server) green; live :14853 (VNC auth demo-pw1): picture, keys, SetDesktopSize 1280×800, cut text both ways |
+| 6 | Matgate screen backend and REST | wire round-trip, tiles before `screen.ready`, an ack per tile, TileDecoder against .NET `ZLibStream` fixtures, library decode, ETag 304 / 401; live: the library of the throwaway, one RDP and one VNC session via `screen.auth` |
+| 7 | App scaffold: `project.yml` targets, `build.sh`/`mac.sh` (`MATGATE_`)/`testflight.sh` (hooks), check-strings folders, resources (AppIcon from Matgate's mark, Logo, `MatTheme.gate`), model, stores, tree, sign-in, views | `APP=MatGate scripts/mac.sh test`: library (ThixGate fixture round-trip), tree, keychain, Matgate API (stub); `check-strings` |
+| 8 | Session UI: renderer, input, key bar, SessionManager, scenes, reconnect | TouchInterpreter vectors from Matgate's `touch-pointer.js`/`pan-and-zoom.js`, key-table parity, ViewTransform, reconnect with a fake clock; UI tests: demo session, live local RDP/VNC and a Matgate session in the simulator |
+| 9 | Tours | `ScreenshotTests` + `IPadScreenshotTests` (across/upright, light/dark, narrow), no address visible; `docs/images/matgate/`, `docs/images/ipad/matgate-*` |
+| 10 | Docs and release | CLAUDE.md, README, RELEASE.md; `APP=MatGate scripts/mac.sh archive` (hooks absent, PrivacyInfo, build number); one `testflight` at a time (`pgrep -fl testflight`), upload (the user said yes, 11.12.2026) |
 
 ---
 
 ## 12. Deferred
 
-- **Matgate relay.** Needs `TCPConnect` / `ConnectLayer` and the RoyalVNC transport patch, lifting the relay refusal, and device-held credentials.
-- **Matgate app-session resume** on the server.
-- **VNC security.** VeNCrypt/X509 with verification, or a switch to a Swift port of Mat.Remote/Vnc.
-- **RDP enterprise.** RD Gateway UI, Kerberos/Entra, smartcard, drives, microphone, multi-monitor.
-- **Clipboard and audio.** Image/file clipboard; audio (RDP rdpsnd and Matgate PCM) default-on with live tests.
-- **iPad extras.** External-display scene, pointer lock, Bonjour discovery.
-- **Input.** Dictation through UITextInput diffing.
-- **Library features.** Matgate write-back and "Übernehmen", ThixCloud `gate` sync, `.rdp` / `.thixgate.json` import.
-- **Server-synced settings.** Touch settings and key bar from Matgate.
-- **Other protocols.** SSH and file protocols.
-- **Release plumbing.** CI build of MatGate (xcframework as a release asset, which needs the user's OK); the App Review demo mode.
+- **Matgate relay** (own engine over `/app/api/relay`, credentials on the device) – and lifting the relay refusal for `matgate-ios`.
+- **Matgate app-session resume** on the server (today a new socket = a new sign-in of the session).
+- **RDP**: RDPGFX/H.264/RemoteFX, RDS licensing, brokers, RD Gateway, Kerberos/Entra, bulk compression, auto-reconnect cookie, multi-monitor, drives,
+  microphone, smartcard. **VNC**: Tight JPEG, QEMU key events, UltraVNC logins.
+- **Clipboard and audio**: pictures and files; sound on by default (RDP rdpsnd, Matgate PCM) once tested live.
+- **iPad extras**: a scene for an external display, pointer lock, Bonjour discovery. **Input**: dictation (UITextInput diffing).
+- **Library**: Matgate write-back and "Übernehmen", ThixCloud `gate` sync, `.rdp` / `.thixgate.json` import. Touch settings and key bar from Matgate.
+- **Other protocols**: SSH, files. **Release**: CI build of MatGate, the App Review demo mode.
 
 ---
 
 ## 13. Risks and open decisions
 
 **Decisions for the user**
-- **D1.** User-local CMake in `~/opt` on the shared Mac mini, plus about 3 GB of temporary build space (33 GB free).
-- **D2.** Apple prerequisites: App ID `info.schmoldt.matgate`, app group, the App Store Connect record, and the export-compliance answer (YES).
-- **D3.** The `/app/api/device/*` prefix needs an exception note in APPS.md.
-- **D4.** Merging and deploying the Matgate branch. Until then, testers can only sign in against the throwaway or branch image.
+- **D2.** Apple: App ID `info.schmoldt.matgate`, the app group and the App Store Connect app exist (10.12.2026).
+- **D3.** The `/app/api/device/*` prefix differs from APPS.md's `/api/app/v1` rule – Matgate's app API lives under `/app/api` already.
+- **D4.** Merging and deploying the Matgate branch `feature/app-device-signin`. Until then MatGate signs in only at the throwaway (or a branch image).
 - **D5.** A LICENSE for MatMobile.
-- **D6.** One NLA smoke test against pc-terminal (real account) before external testing.
+- **D6.** A first test against a real Windows (pc-terminal with the real account, or a test VM).
 
 **Risks**
-1. **No real Windows target.** xrdp and shadow prove TLS/NLA, not licensing or AVC444. FreeRDP minimises this risk.
-2. **New VideoToolbox decoder** (3.34.0, Nov 2026). Mitigation: the per-connection off switch. The test targets may not negotiate H.264 (⚠), so the H.264 path may stay unexercised this round.
-3. **FreeRDP/OpenSSL CVE cadence.** Monthly bump routine.
-4. **Build-script drift** in CMake options. Guarded by the unused-variable and cache checks.
-5. **RoyalVNC is archived.** We own the fork, and the CryptoSwift pin is needed. Fallback: a Swift port of Mat.Remote/Vnc.
-6. **Behaviour drift from Matgate's engine** (different VNC security ranking, no VeNCrypt). Accepted for this round.
-7. **Headless simulator.** Metal capture and the ATS rules for IP literals (⚠). Covered by FrameProbe, the CG fallback and NW-based sockets.
-8. **Memory with several sessions** (FreeRDP GDI and GFX surfaces). Covered by the caps; to be measured.
-9. **Shared infrastructure.** ve-docker-2 has about 2.2 GB of free RAM; the Mac mini is shared (one TestFlight at a time); production on ve-docker-1 and Docker Desktop on pc-terminal are not touched.
-10. **Device-code phishing.** Mitigated by the wording, start IP and time on the page, full sign-in with TOTP, single use, 10-minute lifetime and revocable devices.
-11. **Matgate screen bandwidth on cellular.** `quality=low` on expensive paths; H.264 for apps is a Matgate stage-5 item.
+1. **No real Windows target**, and our engine has no GFX/H.264: busy Windows desktops cost more bandwidth than with FreeRDP. Matgate's experience
+   (faster and steadier than before) is the basis of the decision; the engine is the same in all three, so an improvement helps all three.
+2. **The STARTTLS framer** (TLS below which a framer does the plaintext part) is the gate of step 2; fallback: SecureTransport over our own stream.
+3. **Port fidelity**: 12k lines of C# become Swift; Matgate's tests as vectors and the live tests catch what differs.
+4. **Headless simulator**: Metal in screenshots – a probe of the framebuffer (`frames`, `varietyShare`) and a CoreGraphics fallback for the tours.
+5. **Memory with several sessions**: one framebuffer each (4 MB at 1280×800, 33 MB at 4096×2048); caps of 4 (iPhone) / 8 (iPad) sessions.
+6. **Shared infrastructure**: ve-docker-2 has about 2 GB free; the Mac mini is shared (one TestFlight at a time); production on ve-docker-1 and Docker
+   Desktop on pc-terminal are not touched.
+7. **Device-code phishing**: the wording, time and address on the page, full sign-in with TOTP, single use, 10 minutes, devices revocable.
+8. **Matgate's tiles on cellular**: `quality=low` on expensive paths; H.264 for apps is a later Matgate stage.
 
-Key verified sources: `gh api` on FreeRDP@3.34.2 (`libfreerdp/codec/h264_videotoolbox.m`, `cmake/ConfigOptionsVideoToolbox.cmake`, CMakeLists.txt:477, `client/iOS/FreeRDP/ios_freerdp.m` MPL header, `include/freerdp/transport_io.h`, `gdi.h`); openssl releases plus `15-ios.conf`@3.5.10; royalapplications/royalvnc (archived, MIT, `Package.swift`, `VNCClipboard.Monitor.swift`, allocator API); XcodeGen ProjectSpec `include.enable`; PyPI and Kitware CMake 4.5.1; MatMobile `Apps/MatDo/Shared/Account.swift:11`. ATS forum threads: https://developer.apple.com/forums/thread/66417, https://developer.apple.com/forums/thread/747421. Research report: C:/Users/Matthias/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_fde223a7-22e3-4837-b024-dc0754a70d77/matgate-ios/understand.md
+Research: `C:/Users/Matthias/AppData/Local/Claude-Data/…/matgate-ios/understand.md` and `design.md` (the session's notes, not in the repo).
