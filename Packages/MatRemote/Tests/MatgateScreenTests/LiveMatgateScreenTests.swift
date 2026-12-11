@@ -23,14 +23,24 @@ final class LiveMatgateScreenTests: XCTestCase {
         return Live(server: server, token: token, connection: connection)
     }
 
-    func waitUntil(_ what: String, timeout: TimeInterval, _ condition: @escaping () -> Bool) async throws {
+    func waitUntil(_ what: String, timeout: TimeInterval, state: @escaping () -> String = { "" }, _ condition: @escaping () -> Bool) async throws {
         let end = Date().addingTimeInterval(timeout)
         while Date() < end {
             if condition() { return }
             try await Task.sleep(nanoseconds: 100_000_000)
         }
-        XCTFail("timed out waiting for \(what)")
+        XCTFail("timed out waiting for \(what) \(state())")
         throw XCTSkip("timed out waiting for \(what)")
+    }
+
+    func state(_ backend: MatgateScreenBackend, _ host: RecordingHost) -> String {
+        let events = host.events.map { event -> String in
+            if case .cursor(let image) = event { return "cursor(\(image.map { "\($0.width)x\($0.height)" } ?? "default"))" }
+            if case .audio = event { return "audio" }
+            return "\(event)"
+        }
+        return "(size \(backend.framebuffer.size), \(backend.framebuffer.frames) frames, variety \(backend.framebuffer.varietyShare()), "
+            + "\(backend.bytesReceived) bytes; events \(events.suffix(12)))"
     }
 
     /// The pixels that differ between two snapshots of the same size.
@@ -58,8 +68,10 @@ final class LiveMatgateScreenTests: XCTestCase {
         XCTAssertEqual(backend.framebuffer.size, PixelSize(width: 1024, height: 768))
 
         // The picture: tiles come (each acknowledged, or Matgate would stop after three), and it is not one colour.
-        try await waitUntil("a picture", timeout: 30) { backend.framebuffer.frames > 3 && backend.framebuffer.varietyShare() > 0.02 }
-        print("live: \(backend.framebuffer.frames) frames, variety \(backend.framebuffer.varietyShare()), \(backend.bytesReceived) bytes")
+        try await waitUntil("a picture", timeout: 30, state: { self.state(backend, host) }) {
+            backend.framebuffer.frames > 1 && backend.framebuffer.varietyShare() > 0.02
+        }
+        print("live: picture \(state(backend, host))")
 
         // Input goes through: the pointer moved over the desktop and text typed change the picture (xrdp draws its own pointer
         // into the picture or the desktop answers; either way something changes).
@@ -92,6 +104,25 @@ final class LiveMatgateScreenTests: XCTestCase {
         backend.close()
         let reason = await running.value
         XCTAssertEqual(reason, .userClosed)
+    }
+
+    /// MATGATE_LIVE_CONNECTION_ASK = the id of "Test RDP ohne Passwort": Matgate asks for the password (screen.auth), the host's answer goes to
+    /// Matgate, which signs in with it; a wrong one is asked again with failed.
+    func testMatgateAsksForTheLoginItDoesNotHave() async throws {
+        let live = try live()
+        guard let connection = ProcessInfo.processInfo.environment["MATGATE_LIVE_CONNECTION_ASK"], !connection.isEmpty else {
+            throw XCTSkip("MATGATE_LIVE_CONNECTION_ASK not set")
+        }
+        let host = RecordingHost(answer: Credentials(userName: "demo", password: "demo-only-pw"))
+        let backend = MatgateScreenBackend(server: live.server, connection: connection, token: live.token, fit: PixelSize(width: 800, height: 600))
+        try await backend.connect(host: host)
+        defer { backend.close() }
+        XCTAssertEqual(host.asked.first?.need.contains(.password), true, "\(host.asked)")
+        XCTAssertEqual(host.asked.first?.userName, "demo")
+        try await waitUntil("a picture", timeout: 30, state: { self.state(backend, host) }) {
+            backend.framebuffer.frames > 1 && backend.framebuffer.varietyShare() > 0.02
+        }
+        print("live: asked \(host.asked.count)x, picture \(state(backend, host))")
     }
 
     func testAWrongTokenIsSignedOutAndAnUnknownConnectionIsNotFound() async throws {

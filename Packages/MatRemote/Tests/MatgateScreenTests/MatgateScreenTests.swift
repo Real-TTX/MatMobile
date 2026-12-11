@@ -286,12 +286,15 @@ final class MatgateScreenTests: XCTestCase {
         // The upgrade was refused.
         let refused = FakeChannel()
         refused.openError = WebSocketChannel.statusError(401)
+        let signedOut = MatgateScreenBackend(url: URL(string: "ws://matgate.test/x")!, channel: refused)
         do {
-            try await MatgateScreenBackend(url: URL(string: "ws://matgate.test/x")!, channel: refused).connect(host: RecordingHost())
+            try await signedOut.connect(host: RecordingHost())
             XCTFail("connected")
         } catch let error as ScreenError {
             XCTAssertEqual(error.kind, .signedOut)
         }
+        let reason = await signedOut.run()
+        XCTAssertEqual(reason, .signedOut)
     }
 
     func testTakenEndsWithoutReconnectingAndASocketThatBreaksMayReconnect() async throws {

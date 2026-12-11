@@ -94,7 +94,14 @@ public final class MatgateScreenBackend: ScreenBackend, @unchecked Sendable {
     public func connect(host: ScreenHost) async throws {
         lock.withLock { self.host = host }
         try await withTaskCancellationHandler {
-            try await channel.open()
+            do {
+                try await channel.open()
+            } catch {
+                // Refused before the session began (401, 404, 429, 502, no network): a `run` returns the same.
+                let failure = error as? ScreenError ?? ScreenError(.network, "\(error)")
+                finish(Self.endReason(for: failure), failure)
+                throw failure
+            }
             let task = Task { [weak self] in
                 guard let self else { return }
                 await self.read()
@@ -111,6 +118,17 @@ public final class MatgateScreenBackend: ScreenBackend, @unchecked Sendable {
             }
         } onCancel: {
             self.close()
+        }
+    }
+
+    static func endReason(for error: ScreenError) -> EndReason {
+        switch error.kind {
+        case .signedOut: return .signedOut
+        case .cancelled: return .userClosed
+        case .network: return .network(error.message)
+        case .certificate: return .certificateRejected
+        case .logonFailure: return .authFailed(error.message)
+        case .protocolError, .other: return .error(error.message)
         }
     }
 
