@@ -202,6 +202,22 @@ The screenshots come from the UI test against a test MatPaper with invented lett
 
 ## MatGate for iOS
 
+<p align="center">
+  <img src="docs/images/matgate/10-library.png" width="190" alt="The connections: favourites, on this device, a Matgate">
+  <img src="docs/images/matgate/30-session.png" width="190" alt="A session: the remote desktop with the toolbar">
+  <img src="docs/images/matgate/31-keyboard.png" width="190" alt="The keyboard with the key bar: Esc, Tab, Strg, Alt, Windows">
+  <img src="docs/images/matgate/34-session-across.png" width="190" alt="A session held across">
+</p>
+
+<p align="center">
+  <img src="docs/images/matgate/01-welcome.png" width="190" alt="The first start: start on this device or sign in with Matgate">
+  <img src="docs/images/matgate/11-library-matgate.png" width="190" alt="The connections of a Matgate">
+  <img src="docs/images/matgate/14-form.png" width="190" alt="A connection: RDP or VNC, host, user, password in the keychain">
+  <img src="docs/images/matgate/33-display.png" width="190" alt="Quality and resolution of a session">
+  <img src="docs/images/matgate/17-sessions.png" width="190" alt="The open sessions">
+  <img src="docs/images/matgate/18-settings.png" width="190" alt="The settings: Matgate, touch, keyboard">
+</p>
+
 The remote desktop client of the gate family – what ThixGate is on Windows and macOS, and Matgate in the browser – for the iPhone and the iPad. RDP and
 VNC with our own engines (Swift ports of Matgate's engine, `Packages/MatRemote`), first **without any server**: the connections and their passwords stay
 on the device; a **Matgate** is an add-on – its connections beside your own, their sessions run on Matgate and its passwords stay there. The concept:
@@ -214,6 +230,22 @@ on the device; a **Matgate** is an add-on – its connections beside your own, t
 | **Sessions** | One per connection, several at once; full screen on the iPhone, in the sidebar or in a window of its own on the iPad. The picture drawn with Metal, touch as a trackpad or a finger, the key bar with Ctrl/Alt/Win/Esc/F-keys, a hardware keyboard, mouse and trackpad on the iPad, the clipboard both ways; certificates trusted on first use; reconnects after a lost network or the background. |
 | **Engines** | `Packages/MatRemote`, Swift ports of Matgate's `Mat.Remote` with its unit tests: `MatRemoteCore` (the contract, the framebuffer, TCP with STARTTLS through Network.framework, keys, touch, reconnecting), `MatRDP` (NTLM/CredSSP, bitmaps, orders, channels, the RDP client), `MatVNC` (RFB 3.3–3.8, VeNCrypt, Tight/ZRLE …), `MatgateScreen` (a session on Matgate). Tested with `swift test` on the Mac, live against throwaway xrdp, FreeRDP (NLA), TigerVNC and Matgate. |
 | **Settings** | Matgate accounts, touch, keyboard, clipboard, the certificates this device trusts (trust on first use), the licences. |
+
+**On the iPad** the tabs become a sidebar: the open sessions, favourites, the folders on this device and one section per Matgate. A session shows
+beside the sidebar with its sessions as tabs above it, or in a window of its own (Stage Manager, an external display); a mouse, trackpad and hardware
+keyboard work as on a computer (⌘ as Ctrl, chosen in the settings).
+
+<p align="center">
+  <img src="docs/images/ipad/matgate-04c-tabs-light.jpg" width="400" alt="iPad across: the sidebar and two sessions as tabs">
+  <img src="docs/images/ipad/matgate-01-library-across-light.jpg" width="400" alt="The connections in the sidebar and a folder">
+</p>
+<p align="center">
+  <img src="docs/images/ipad/matgate-03-matgate-across-dark.jpg" width="400" alt="The connections of a Matgate, dark">
+  <img src="docs/images/ipad/matgate-05-session-upright-dark.jpg" width="300" alt="A session upright, dark">
+</p>
+
+The screenshots come from the UI tests with an invented library (`MATGATE_DEMO=1`, a drawn desktop); the sessions themselves are tested live against
+xrdp, a FreeRDP server with NLA, TigerVNC and a test Matgate.
 
 | | |
 |---|---|
