@@ -21,8 +21,8 @@ tar --exclude=./.git --exclude=./build --exclude='*.xcodeproj' --exclude=.DS_Sto
   | ssh "$host" "mkdir -p $dir && cd $dir && rm -rf Apps Packages scripts project.yml && tar -xzf -"
 
 env_vars=""
-# every MATPHOTO_* (the test MatPhoto, the test NAS, …), the simulator and the language of the screenshots
-for name in $(compgen -v | grep -E '^(MATPHOTO_|MATDO_|MATPAPER_|SCREENSHOT_|SIM_UDID$|SIM_KEEP$|LAUNCH_ARGS$|APP$|TEST_ONLY$|WIDGET_TESTS$)'); do
+# every MATPHOTO_* (the test MatPhoto, the test NAS, …), MATDO_*, MATPAPER_*, MATGATE_*, the simulator and the language of the screenshots
+for name in $(compgen -v | grep -E '^(MATPHOTO_|MATDO_|MATPAPER_|MATGATE_|SCREENSHOT_|SIM_UDID$|SIM_KEEP$|LAUNCH_ARGS$|APP$|TEST_ONLY$|WIDGET_TESTS$)'); do
   if [ -n "${!name:-}" ]; then
     env_vars+="$name=$(printf '%q' "${!name}") "
   fi

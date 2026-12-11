@@ -18,6 +18,9 @@ settings:
 packages:
   MatKit:
     path: Packages/MatKit
+  # MatGate's engines (RDP, VNC, a session on Matgate): Swift ports of Matgate's Mat.Remote, tested on the Mac with swift test (scripts/mac-package.sh)
+  MatRemote:
+    path: Packages/MatRemote
   # SMB2 in Swift (MIT): the backup onto a NAS without a server ("Light")
   SMBClient:
     url: https://github.com/kishikawakatsumi/SMBClient
@@ -443,6 +446,82 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.matpaper.uitests
         TEST_TARGET_NAME: MatPaper
 
+  # MatGate: the remote desktop client of the gate family (RDP and VNC with our own engines, Matgate as an add-on; docs/MATGATE.md)
+  MatGate:
+    type: application
+    platform: iOS
+    sources:
+      - path: Apps/MatGate/App
+        excludes: ["Info.plist", "*.entitlements"]
+      - path: Apps/MatGate/Session
+      - path: Apps/MatGate/Shared
+      - path: Apps/MatGate/Resources
+    dependencies:
+      - package: MatKit
+      - package: MatRemote
+        product: MatRemote
+    info:
+      path: Apps/MatGate/App/Info.plist
+      properties:
+        CFBundleDisplayName: MatGate
+        NSHumanReadableCopyright: © Matthias Schmoldt
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDevelopmentRegion: en
+        CFBundleAllowMixedLocalizations: true
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        # a mouse and a trackpad on the iPad as pointer events (the session's hover, buttons and scrolling)
+        UIApplicationSupportsIndirectInputEvents: true
+        # sessions in windows of their own (Stage Manager, Split View)
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSLocalNetworkUsageDescription: MatGate connects to your computers and your Matgate in the local network.
+        # the sockets of the engines (Network.framework) are not under ATS; the REST calls to a Matgate on a LAN address are
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        # TLS is the system's; the app's own cryptography (NTLM, VNC's challenge, ARD's key agreement) only authenticates (docs/MATGATE.md › 10)
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: Apps/MatGate/App/MatGate.entitlements
+      properties:
+        com.apple.security.application-groups: [group.info.schmoldt.matgate]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.matgate
+        PRODUCT_NAME: MatGate
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1,2"
+
+  MatGateTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Apps/MatGate/Tests
+    dependencies:
+      - target: MatGate
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.matgate.tests
+
+  MatGateUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: Apps/MatGate/UITests
+      - path: UITestSupport
+    dependencies:
+      - target: MatGate
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: info.schmoldt.matgate.uitests
+        TEST_TARGET_NAME: MatGate
+
 schemes:
   MatPhoto:
     build:
@@ -509,3 +588,23 @@ schemes:
       config: Debug
       targets:
         - MatPaperUITests
+  MatGate:
+    build:
+      targets:
+        MatGate: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - MatGateTests
+    archive:
+      config: Release
+  MatGateScreenshots:
+    build:
+      targets:
+        MatGate: all
+    test:
+      config: Debug
+      targets:
+        - MatGateUITests
