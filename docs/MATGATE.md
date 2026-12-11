@@ -16,7 +16,7 @@ sources (`gh api`, the web): ✔ checked, ⚠ still open.
 
 | Piece | State |
 |---|---|
-| Matgate device sign-in (`/app/api/device/start`, `/poll`, page `/app/device`) | built on Matgate branch `feature/app-device-signin` (0.74.0, tests green), not merged, not live in production; the throwaway Matgate runs the branch image (`0.74.0-ci.714`) |
+| Matgate device sign-in (`/app/api/device/start`, `/poll`, page `/app/device`) | **live**: Matgate 0.74.0 (PR Real-TTX/MatGate#21, tag `v0.74.0`), rolled out on matgate.schmoldt.it 11.12.2026 (user: "Ja, mergen"); the throwaway Matgate runs the branch image (`0.74.0-ci.714`) |
 | Throwaway targets | ve-docker-2 `~/matgate-mobile-test`: Matgate `10.10.238.204:14850` (admin@example.com / Start12345; connections "Test RDP", "Test RDP NLA", "Test VNC", "Test RDP ohne Passwort" in the folder "Labor", made by `node scripts/matgate-test-token.mjs <server> --seed`), xrdp `:14851` (TLS, no NLA), FreeRDP shadow with NLA `:14852` (demo / demo-only-pw), TigerVNC `:14853` (password demo-pw1; it locks an address out after 5 wrong logins) – Matgate's own test desktop |
 | `MatRemoteCore` (step 0, 2) | **built**: the contract, `Framebuffer`, `Wire`, `ByteStream`, zlib; the transport (`NetworkTransport` + `StartTLSFramer`, the gate of step 2 passed live against xrdp and the NLA server – section 2); `KeyTables`, `KeyBar`, `TouchInterpreter`, `ViewTransform`, `ReconnectPolicy`, `DemoBackend` |
 | `MatRDP` (step 4) | **ported, tests green**: Security (NTLM, CredSSP, live NLA sign-in against :14852), Graphics, Orders, Channels; the core (`RdpClient` + `+Connection`/`+Session`/`+Input`, `RdpOptions`, `RdpErrorInfo`, `RdpBackend`) **built**, live against xrdp :14851 and the NLA server :14852 (picture, pointer, a right click opens the menu, keys and text typed, DisplayControl resize, clipboard both ways, a wrong password asked again, a refused certificate, quality "fast" at 16 bits; `LiveRdpTests`, `RdpSessionEndTests`). Open: the FreeRDP shadow server's 32-bit planar picture comes out in vertical stripes – Matgate's C# engine shows the same, cause not found; sound, server redirection, several monitors not tried live; the ARC reconnect cookie not used (a reconnect is a full sign-in) |
@@ -158,8 +158,7 @@ Deferred: Tight JPEG/quality levels, TightPNG, QEMU extended key events, UltraVN
 
 ## 5. Matgate
 
-**Changes to Matgate** (built: branch `feature/app-device-signin` from origin/main, 0.74.0, CI image `ghcr.io/real-ttx/matgate:feature-app-device-signin`;
-merge and production rollout are the user's call; documented in Matgate `docs/thixgate-plan.md`, section "MatGate für iPhone und iPad"):
+**Changes to Matgate** (Matgate 0.74.0: branch `feature/app-device-signin`, merged by PR #21 and live since 11.12.2026; documented in Matgate `docs/thixgate-plan.md`, section "MatGate für iPhone und iPad"):
 
 1. **`Matgate/Services/MatgateDesk.cs`:** `AppClients.Allowed["matgate-ios"] = "MatGate"`, `AppClients.DeviceSignIn = {matgate-ios}`.
    - `/app/authorize` refuses `matgate-ios` (it signs in with a code only).
@@ -425,7 +424,7 @@ Lanes run in parallel, each with an adversarial review. Every check runs headles
 **Decisions for the user**
 - **D2.** Apple: App ID `info.schmoldt.matgate`, the app group and the App Store Connect app exist (10.12.2026).
 - **D3.** The `/app/api/device/*` prefix differs from APPS.md's `/api/app/v1` rule – Matgate's app API lives under `/app/api` already.
-- **D4.** Merging and deploying the Matgate branch `feature/app-device-signin`. Until then MatGate signs in only at the throwaway (or a branch image).
+- **D4.** ~~Merging and deploying the Matgate branch `feature/app-device-signin`~~ – done 11.12.2026 (user: "Ja, mergen"): Matgate 0.74.0 live, MatGate signs in at any Matgate from 0.74.
 - **D5.** A LICENSE for MatMobile.
 - **D6.** A first test against a real Windows (pc-terminal with the real account, or a test VM).
 
