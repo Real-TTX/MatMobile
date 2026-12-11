@@ -16,9 +16,13 @@ sources (`gh api`, the web): ✔ checked, ⚠ still open.
 
 | Piece | State |
 |---|---|
-| Matgate device sign-in (`/app/api/device/start`, `/poll`, page `/app/device`) | built on Matgate branch `feature/app-device-signin` (0.74.0, tests green), not merged, not live |
-| Throwaway targets | ve-docker-2 `~/matgate-mobile-test`: Matgate `10.10.238.204:14850` (admin@example.com), xrdp `:14851`, FreeRDP shadow with NLA `:14852`, TigerVNC `:14853` (Matgate's own test desktop) |
-| Engines | our own (Swift ports of Matgate's `Mat.Remote`), decided by the user 11.12.2026; `Packages/MatRemote` started |
+| Matgate device sign-in (`/app/api/device/start`, `/poll`, page `/app/device`) | built on Matgate branch `feature/app-device-signin` (0.74.0, tests green), not merged, not live in production; the throwaway Matgate runs the branch image (`0.74.0-ci.714`) |
+| Throwaway targets | ve-docker-2 `~/matgate-mobile-test`: Matgate `10.10.238.204:14850` (admin@example.com / Start12345; connections "Test RDP", "Test RDP NLA", "Test VNC", "Test RDP ohne Passwort" in the folder "Labor", made by `node scripts/matgate-test-token.mjs <server> --seed`), xrdp `:14851` (TLS, no NLA), FreeRDP shadow with NLA `:14852` (demo / demo-only-pw), TigerVNC `:14853` (password demo-pw1; it locks an address out after 5 wrong logins) – Matgate's own test desktop |
+| `MatRemoteCore` (step 0, 2) | **built**: the contract, `Framebuffer`, `Wire`, `ByteStream`, zlib; the transport (`NetworkTransport` + `StartTLSFramer`, the gate of step 2 passed live against xrdp and the NLA server – section 2); `KeyTables`, `KeyBar`, `TouchInterpreter`, `ViewTransform`, `ReconnectPolicy`, `DemoBackend` |
+| `MatRDP` (step 4) | **ported, tests green**: Security (NTLM, CredSSP, live NLA sign-in against :14852), Graphics, Orders, Channels; the core (`RdpClient` + `RdpBackend`) is an interface stub (`RdpBackend.Target`, `init(target:initialSize:)`) while its lane ports it |
+| `MatVNC` (step 5) | **built**: the whole of `Mat.Remote/Vnc` + `VncBackend`, live against :14853 (picture, keys, clipboard both ways, SetDesktopSize) |
+| `MatgateScreen` (step 6) | **built**: the screen socket, live against the throwaway ("Test RDP" picture and input, "Test RDP ohne Passwort" asks once) |
+| App (step 7) | **built**: library, tree, accounts, sign-in, views; the device sign-in **live** against the throwaway (`MatgateSignInTests`, `LiveMatgateAPITests`, 11.12.2026). The session (step 8) is a stub its lane fills |
 
 ---
 
@@ -85,6 +89,29 @@ connection (the system's TLS 1.2+, SNI = the host, the certificate to `TLSSettin
 plain connection; when VeNCrypt with TLS is chosen it connects again with `tls:` and the framer replays the VeNCrypt prelude. Matgate: `NWConnection`
 with `NWProtocolWebSocket` (`setAdditionalHeaders` Bearer, `maximumMessageSize` 64 MiB). REST: MatKit `MatClient`. Relay later: an RDP/VNC
 `ByteStream` over the relay WebSocket (deferred).
+
+**The STARTTLS framer as built** (`Sources/MatRemoteCore/StartTLSFramer.swift`, `NetworkTransport.swift`; the gate of step 2 passed, so the
+SecureTransport fallback was never built). There is no C# to port here – Matgate uses `TcpClient` + `SslStream` – so every test is our own.
+- **Stack** `[NWProtocolTLS, StartTLSFramer, TCP]`. Network.framework makes the framer itself through `init(framer:)`, without arguments of ours, so
+  each connection gets its own `NWProtocolFramer.Options` carrying its `StartTLSLink` under `framer["info.schmoldt.matremote.starttls.link"]`; the
+  instance reads it back through `NWProtocolFramer.Instance.options` (iOS 15.4 / macOS 12.3). One framer definition, one link per connection.
+- **Before `startTLS()`:** `start` answers `.willMarkReady` (a TLS connection is never `.ready` before TLS); `handleInput` copies what arrives into the
+  link's buffer, writes go out with `writeOutput` on the framer's queue. **`startTLS()`:** the framer switches to pass-through both ways and calls
+  `markReady()`, then waits for the connection's `.ready`; from then on reads and writes are `connection.receive`/`send`.
+- **TLS options:** SNI = the host, at least TLS 1.2 (`minimumTLS12`, default on), no session resumption and no tickets (a resumed session would skip
+  the verify block: no certificate for the check, no public key for CredSSP), and a verify block that evaluates the SecTrust (→ `systemTrusted`),
+  parses the leaf (`Certificate`: SHA-256, subject, issuer, the subjectPublicKey BIT STRING = `TLSPeer.publicKey`, what CredSSP binds) and asks
+  `TLSSettings.check` asynchronously – the handshake timeout pauses while a person decides. `check` always decides (trust on first use); the system's
+  verdict is only reported. Keep-alive as Matgate's VNC socket (30 s idle, then every 10 s, 3 tries).
+- **Errors:** a refused certificate `.certificate` (the stream is dead), a handshake failure or timeout `.network`, plaintext still unread at
+  `startTLS()` `.protocolError`, `startTLS()` on a connection without `tls:` or twice `.other`; ports outside 1…65535 are refused; reads and writes
+  after `close()` throw `StreamClosed`; a stream dropped without `close()` cancels its connection (`deinit`).
+- **Limits:** no read may be pending while `startTLS()` is called (a plaintext read waiting then never returns – RDP and VNC read one step at a time
+  in the handshake, so they are fine); a connection opened with `tls:` that never starts TLS stays on the slightly slower framer path, and its
+  plaintext buffer has no backpressure (a flooding server could fill memory before TLS); `serverName` is sent as SNI even for an IP literal (RFC 6066
+  does not allow it; xrdp and FreeRDP accept it); `SecTrustEvaluateWithError` may fetch intermediates over the network inside the handshake timeout.
+- VNC opens plain and, for VeNCrypt's X509 types only, connects again with `tls:` and replays the prelude (version, type 19, VeNCrypt 0.2, the
+  sub-type and its ack) in plaintext before `startTLS()` – plain VNC never depends on the framer.
 
 ---
 
@@ -162,8 +189,15 @@ Not changed: library, screen socket, `/app/api/me`.
 **App side (MatKit `MatClient`, base `{server}/app/api`):**
 - Recognise a Matgate: `GET {server}/health` must return `app == "matgate"`.
 - Sign in: `DeviceSignIn.start(client: "matgate-ios", deviceName: UIDevice.current.name)`, then SafariView, then `waitForToken`.
-- Then `GET me`.
-- Library: `GET library` with `If-None-Match` (304 keeps the cache). Refreshed at start, on foreground (at most once a minute), on pull-to-refresh, and every 5 min while active.
+- Then `GET me` (`MatgateAccounts.signIn`): once Matgate gave the token the device is listed there, so the token is never dropped – `me` is tried
+  again after 1 and 2 s, and when it still cannot be read the account is kept with the sign-in's `accountName` (the next library read fills in the
+  person); only a 401 keeps nothing; an account that cannot be saved restores the keychain and signs the token out at Matgate.
+- Library: `GET library` with `If-None-Match: "<revision>"` (304 keeps the cache). Before every read `GET /health`, as ThixGate's
+  `RefreshLibraryAsync`: an address that no longer answers `app: "matgate"` gets no token (`notMatgate`), one that cannot be reached is not asked
+  further (`unreachable`), the version is noted (`lastVersion`). Refreshed at start, on foreground (at most once a minute), on pull-to-refresh, and
+  every 5 min while active.
+- The library's JSON is camelCase (`JsonSerializerDefaults.Web`: `revision`, `user`, `folders {path,name,parent}`, `connections {id,name,protocol,
+  host,port,…,level,hasStoredLogin}`); the copy keeps the bytes as they came.
 - `POST logout`. A 401 anywhere means signed out and the token is deleted.
 - Only https in Release, except LAN/`.local`/private-IP hosts, which show a "unverschlüsselt" warning.
 
@@ -219,7 +253,8 @@ Every Matgate RDP/VNC item, with or without a stored login, opens through the sc
 
 ## 7. Input
 
-All of this sits in MatRemoteCore, without UIKit, with an injected clock; the numbers come from Matgate `AgentScreenPage.cs` L1190–1614.
+All of this sits in MatRemoteCore, without UIKit, with an injected clock; the numbers come from Matgate `AgentScreenPage.cs` (the touch code at
+L1651–2083 of 11.12.2026).
 
 **Touch (`TouchInterpreter`).** Default mode is touchpad when the shorter side is under 640 pt (phones) and direct otherwise (iPad). The mode toggle is persisted per connection.
 
@@ -229,8 +264,8 @@ All of this sits in MatRemoteCore, without UIKit, with an injected clock; the nu
 | Move threshold | touchpad 6 pt, direct 8 pt |
 | Touchpad move | relative; gain = remoteW / displayedW × (1 + min(2, \|d\|/15)); at most one move per display frame |
 | Direct drag | left drag from the start point |
-| Hold | holdMs → right click. Ring appears at 150 ms. `UIImpactFeedbackGenerator(.light)` when it fires. |
-| Drag window | a touch within 600 ms of a tap starts a left drag (direct: within 80 pt). Button goes down after 100 ms or on move/lift. No right click in the window. |
+| Hold | holdMs → right click. The ring appears at `max(200, holdMs/2)` and fills over `max(50, holdMs − that)` (Matgate's current page). `UIImpactFeedbackGenerator(.light)` when it fires. |
+| Drag window | a touch within 300 ms of a tap starts a left drag (direct: within 80 pt) – Matgate's current page (600 ms made "tap, then move" drag by mistake). Button goes down after 100 ms or on move/lift. No right click in the window. |
 | Two fingers "moved" | distance change > 12 pt or centre move > 8 pt |
 | Pinch | distance change > 30 pt, or already zoomed → zoom 1–5 plus pan |
 | Two-finger scroll | dy = round(centreΔy × 4), natural direction; direct mode moves the pointer to the centre first |
@@ -255,7 +290,10 @@ Sticky modifiers drop after the next key or text. Layout: one scrolling row on i
 
 **Hardware keyboard.**
 - `pressesBegan/Ended/Cancelled` → `UIKey.keyCode` (HID usage) → `KeyTables.hid` → (set-1 scancode, E0, keysym).
-- `keys.json` is generated by `scripts/gen-keys.mjs` from Matgate's `SCAN`/`EXTENDED`/`KEYSYM` tables through the standard USB-HID↔DOM-code map. A parity test keeps it in line with the JS tables and ThixGate `KeyMap.cs`.
+- The tables are Swift literals in `KeyTables.swift` (Matgate's `SCAN`/`EXTENDED`/`KEYSYM` of the screen page, through the standard USB-HID↔DOM-code
+  map; no `keys.json`). `KeyTablesTests` embeds the JavaScript and ThixGate `KeyMap.cs` pairs as a parity check, with the known exceptions: NumLock
+  E0 0x45 (the browser's; ThixGate without E0), AltRight keysym 0xffea (the browser's; ThixGate 0xFE03 – AltGr on the key bar uses 0xfe03), no
+  scancode for Pause, F20–F24 and the Lang keys (as the browser), HID 0x32 (ISO #) = Backslash 0x2B.
 - Printable keysyms come from `UIKey.characters`.
 - When Option (without Ctrl/Cmd) produces a printable character that differs from the unmodified key, send `.text` instead (German Mac layouts, e.g. Option-L = @).
 - Cmd → Ctrl by default; a setting switches it to Win.
@@ -309,7 +347,10 @@ Sticky modifiers drop after the next key or text. Layout: one scrolling row on i
 
 ## 9. Data model and keychain
 
-- **`library.json`** in the app group (`group.info.schmoldt.matgate/MatGate/`), ThixGate-compatible `LibraryData`:
+- **`library.json`** in the app group (`group.info.schmoldt.matgate/MatGate/`), ThixGate-compatible `LibraryData`. **Its keys are PascalCase**
+  (`Folders`, `Connections`, `Id`, `Name`, `Protocol`, …): ThixGate writes it with System.Text.Json's defaults, so that is the real format, though the
+  lists below write the keys in lowercase. MatGate reads any case and writes PascalCase; the test fixture is a file written by ThixGate's own records
+  and serializer on .NET 10 (`Apps/MatGate/Tests`), and the round trip is unchanged. Matgate's `/app/api/library` is camelCase – another format.
   - `RemoteFolder {id, name, parentId?, createDate, updateDate}`.
   - `RemoteConnection {id, name, protocol "Rdp"|"Vnc" (other ThixGate cases decode and are kept, shown as unsupported), host, port (0 = 3389/5900), folderId?, credentialId?, userName, domain, notes ≤4000, tags, isFavorite, quality, resolution, ignoreCertificate (new: false; imported items keep theirs), keyboardLayout UInt32 = 0x407, playSound, via, matgateAccountId?, matgateConnectionId?, sessionOnMatgate, lastUsed?, createDate, updateDate}`.
   - MatGate additions: `pointerMode?`, `cmdKey`, `gfxVideo`.
@@ -353,12 +394,12 @@ Lanes run in parallel, each with an adversarial review. Every check runs headles
 |---|---|---|
 | 0 | `MatRemoteCore`: the contract, `Framebuffer`, `Wire`, `ByteStream`, zlib | `swift test` green on the Mac – **done** |
 | 1 | Infra: `~/matgate-mobile-test` on ve-docker-2 (Matgate's test desktop + a throwaway Matgate); simulators "MatGate iPhone 18 Pro Max" and "MatGate iPad Pro 13 (M5)" | `nc -z` 14850–14853 from the Mac; `/health` – **targets done** |
-| 2 | **Gate: transport.** `NetworkTransport` + `StartTLSFramer` | Live: X.224 to xrdp :14851 in plaintext, then TLS on the same connection – certificate with SHA-256 and public key; a plain VNC handshake to :14853 |
-| 3 | Matgate device sign-in (section 5) | tests green – **done**; the throwaway switched to the branch image; `scripts/matgate-test-token.mjs` prints a token |
-| 4 | **RDP port** (Security, core, Graphics, Orders, Channels, backend) | Matgate's test vectors green; live against :14851 (TLS) and :14852 (NLA), demo/demo-only-pw: a picture (> 5 % not background) within 15 s, keys and pointer, DisplayControl resize to 1024×768 → `resized`, a wrong password asks again, clean close |
-| 5 | **VNC port** | Matgate's Vnc tests (scripted server) green; live :14853 (VNC auth demo-pw1): picture, keys, SetDesktopSize 1280×800, cut text both ways |
-| 6 | Matgate screen backend and REST | wire round-trip, tiles before `screen.ready`, an ack per tile, TileDecoder against .NET `ZLibStream` fixtures, library decode, ETag 304 / 401; live: the library of the throwaway, one RDP and one VNC session via `screen.auth` |
-| 7 | App scaffold: `project.yml` targets, `build.sh`/`mac.sh` (`MATGATE_`)/`testflight.sh` (hooks), check-strings folders, resources (AppIcon from Matgate's mark, Logo, `MatTheme.gate`), model, stores, tree, sign-in, views | `APP=MatGate scripts/mac.sh test`: library (ThixGate fixture round-trip), tree, keychain, Matgate API (stub); `check-strings` |
+| 2 | **Gate: transport.** `NetworkTransport` + `StartTLSFramer` | Live: X.224 to xrdp :14851 in plaintext, then TLS on the same connection – certificate with SHA-256 and public key; a plain VNC handshake to :14853 – **done** (MatRemoteCoreTests 30/30 with the live targets; three connections in a row each ask the check; the NLA server :14852 selects HYBRID, then TLS) |
+| 3 | Matgate device sign-in (section 5) | tests green – **done**; the throwaway runs the branch image; `scripts/matgate-test-token.mjs` prints a token; the app signs in live (`MatgateSignInTests`) |
+| 4 | **RDP port** (Security, core, Graphics, Orders, Channels, backend) | Matgate's test vectors green; live against :14851 (TLS) and :14852 (NLA), demo/demo-only-pw: a picture (> 5 % not background) within 15 s, keys and pointer, DisplayControl resize to 1024×768 → `resized`, a wrong password asks again, clean close – Security (live NLA sign-in), Graphics, Orders, Channels **done**; the core and the backend under way |
+| 5 | **VNC port** | Matgate's Vnc tests (scripted server) green; live :14853 (VNC auth demo-pw1): picture, keys, SetDesktopSize 1280×800, cut text both ways – **done** (151 tests) |
+| 6 | Matgate screen backend and REST | wire round-trip, tiles before `screen.ready`, an ack per tile, TileDecoder against .NET `ZLibStream` fixtures, library decode, ETag 304 / 401; live: the library of the throwaway, one RDP and one VNC session via `screen.auth` – **done** for the backend (31 tests, live "Test RDP" and "Test RDP ohne Passwort") and the REST (`LiveMatgateAPITests`) |
+| 7 | App scaffold: `project.yml` targets, `build.sh`/`mac.sh` (`MATGATE_`)/`testflight.sh` (hooks), check-strings folders, resources (AppIcon from Matgate's mark, Logo, `MatTheme.gate`), model, stores, tree, sign-in, views | `APP=MatGate scripts/mac.sh test`: library (ThixGate fixture round-trip), tree, keychain, Matgate API (stub and live); `check-strings` – **done** |
 | 8 | Session UI: renderer, input, key bar, SessionManager, scenes, reconnect | TouchInterpreter vectors from Matgate's `touch-pointer.js`/`pan-and-zoom.js`, key-table parity, ViewTransform, reconnect with a fake clock; UI tests: demo session, live local RDP/VNC and a Matgate session in the simulator |
 | 9 | Tours | `ScreenshotTests` + `IPadScreenshotTests` (across/upright, light/dark, narrow), no address visible; `docs/images/matgate/`, `docs/images/ipad/matgate-*` |
 | 10 | Docs and release | CLAUDE.md, README, RELEASE.md; `APP=MatGate scripts/mac.sh archive` (hooks absent, PrivacyInfo, build number); one `testflight` at a time (`pgrep -fl testflight`), upload (the user said yes, 11.12.2026) |
@@ -398,5 +439,59 @@ Lanes run in parallel, each with an adversarial review. Every check runs headles
    Desktop on pc-terminal are not touched.
 7. **Device-code phishing**: the wording, time and address on the page, full sign-in with TOTP, single use, 10 minutes, devices revocable.
 8. **Matgate's tiles on cellular**: `quality=low` on expensive paths; H.264 for apps is a later Matgate stage.
+
+---
+
+## 14. Maintenance: where each module comes from
+
+The engines are ports: **a fix in one belongs in the other** (Matgate's `Mat.Remote`, ThixGate, here). Matgate paths are of the Matgate repository
+(origin/main, v0.73.1–0.74.0); the tests were ported from `tests/unit/<X>.Tests` with the same names and vectors.
+
+| MatRemote | Ported from | Tests (ported) | What differs on purpose |
+|---|---|---|---|
+| `MatRemoteCore/ScreenBackend.swift`, `Framebuffer`, `Wire`, `Zlib` | `Mat.Remote/ScreenBackend.cs` (`IScreenHost`/`IScreenBackend`), `Rdp/RdpWire.cs` | `WireTests` | BGRX top-down, 64-byte aligned, `stride == width*4`; ≤ 16 dirty rects |
+| `NetworkTransport`, `StartTLSFramer`, `Certificate` | nothing (Matgate: `TcpClient` + `SslStream`) | own: `StartTLSTests`, `LoopbackTLSTests` (a PKCS#12 test identity), `LiveTLSTests`, `StreamEndTests`, `CertificateTests` | the check always decides (TOFU); the C# accepted only `SslPolicyErrors.None` |
+| `KeyTables`, `KeyBar` | Matgate `Agent/AgentScreenPage.cs` (`SCAN`/`EXTENDED`/`KEYSYM`), `Matgate/Models/KeyBar.cs` (screen part); ThixGate `src/ThixGate/Sessions/KeyMap.cs` | `KeyTablesTests`, `KeyBarTests` (`KeyBar.Tests`) | AltGr is a key of MatGate's bar (not a modifier: it cannot be sticky); label length in graphemes |
+| `TouchInterpreter`, `ViewTransform` | `AgentScreenPage.cs` (`touch-pointer.js`, `pan-and-zoom.js` inside it) | vectors of both scripts | positions clamped to the desktop (`clamped: false` for the raw value); the touchpad cursor kept on a smaller desktop |
+| `ReconnectPolicy`, `DemoBackend` | no C# (concept § 8) | own | retries only `EndReason.mayReconnect` (network, server closed without reason); waits 1, 2, 4, 8, 15, 15, 15 s, gives up after 60 s |
+| `MatRDP/Security` | `Mat.Remote/Rdp/Security/*` (Md4, Rc4, Ntlm*, TsRequest, CredSspClient) | `Security.Tests` (incl. the recorded FreeRDP/pyspnego exchanges, live `NlaServerTests`) | a hand-written BER reader for `System.Formats.Asn1`; `ToUpperInvariant` as .NET's simple mapping (ß stays, ı stays, ᾀ → ᾈ); workstation "MatGate"; zeroing secrets is best effort |
+| `MatRDP/Graphics`, `Orders` | `Mat.Remote/Rdp/Graphics/*`, `Rdp/Orders/*` | `Graphics.Tests` (FreeRDP's 2548 bitmap and 126 pointer vectors, as xz instead of Brotli – same bytes), `Orders.Tests` (MS-RDPEGDI § 4 dumps) | plain loops for `System.Numerics.Vector`; an unaligned framebuffer is refused, not read; the allocation tests (GC counters) are not ported |
+| `MatRDP/Channels` | `Mat.Remote/Rdp/Channels/*` (without `DriveDevice`) | `Channels.Tests` (without `DriveTests`) | events are single `on…` closures; an open dynamic channel keeps its manager (as the C#): the core must call `closed()` on every channel when a session ends |
+| `MatRDP/RdpBackend` (+ `RdpClient`) | `Mat.Remote/RdpBackend.cs`, `Rdp/RdpClient*.cs` | `Rdp.Tests` | under way (an interface stub today) |
+| `MatVNC` | `Mat.Remote/Vnc/*`, `Vnc/Decoders/*`, `Mat.Remote/VncBackend.cs` | `Vnc.Tests` (scripted server; `ServerTests.cs` replaced by `LiveVncTests`) | VeNCrypt X509 only with a certificate check, over a second connection; one keysym per Unicode scalar (Matgate's surrogate bug not ported); the wheel accumulated to 120s, ≤ 10 notches; the read loop on a thread of its own; `HandlerProxy` holds the backend weakly (no cycle) |
+| `MatgateScreen` | ThixGate `src/ThixGate.Core/Business/MatgateScreen.cs`; the wire of Matgate's screen socket | ThixGate's session-on-Matgate test; .NET `ZLibStream` tile vectors | `ScreenJSON` (MatRemote cannot use MatKit's `JSONValue`); input, clipboard and Ctrl+Alt+Del not sent while watch-only; no `screen.close` (not in the allow-list) – the socket is closed; a refused upgrade is diagnosed by a second plain request (Network.framework only says "aborted") |
+
+App side (`Apps/MatGate/Shared`): `Library`/`LibraryStore` = ThixGate `src/ThixGate.Core/Models/Library.cs` + its `Normalize`/`Validate`;
+`LibraryTree` = ThixGate's `LibraryService.Tree` and `LibraryTreeRow.MatgateFolderId`; `MatgateAccount`/`MatgateAPI` = ThixGate's
+`Business/MatgateService.cs` (accounts, `CheckAsync`, `RefreshLibraryAsync`, `SignOutAsync`) over Matgate's `Web/EndpointMapping.App.cs` and
+`.AppDevice.cs`.
+
+**Known open points of the port** (from the lanes' reviews, 11.12.2026): a VNC resize goes into the framebuffer in two locked steps (a black frame is
+possible); `VncInflater` and the core's `Inflater` pass `&stream` of a class property to zlib (works for a final class, not guaranteed);
+CredSSP v2–5 only against the recorded exchange and the fake server (no pyspnego server); VeNCrypt X509 never ran over real TLS (no target offers
+it); nothing of the channels ran live yet (needs the RDP core).
+
+---
+
+## 15. Testing against the throwaway
+
+- **A token:** `MATGATE_TEST_DEVICE="MatGate-<lane>" node scripts/matgate-test-token.mjs http://10.10.238.204:14850 [--seed] > <scratchpad>/token.txt`
+  signs in as admin@example.com / Start12345 (`/login?local=1`), starts a device sign-in of `matgate-ios`, allows it on `/app/device` and prints
+  ONLY the token (keep it in a scratchpad, never in a log or a commit). Matgate keeps one device per person, app and name: every run revokes the
+  previous token of that device name – parallel work uses a name each. `--seed` first makes the four connections in "Labor" (passwords stored in
+  Matgate; kept when they exist): "Test RDP" `8fbccea2-f2b8-46e4-8c68-f2ced6fbeb26`, "Test RDP NLA" `20859be7-b09a-4ccc-ad2e-f1d2315766bc`,
+  "Test VNC" `062dc545-5b7d-4053-a48c-99a4280b0a2c`, "Test RDP ohne Passwort" `1dd6412d-c360-49fe-baff-bb64c104b2f7`.
+- **Engines** (`scripts/mac-package.sh MatRemote test --filter <Module>Tests`, every `MATGATE_*` goes along; skipped without):
+  - `MATGATE_LIVE_RDP_TLS=10.10.238.204:14851`, `MATGATE_LIVE_RDP_NLA=10.10.238.204:14852` (`LiveTLSTests`), `MATGATE_LIVE_VNC=10.10.238.204:14853`
+    (+ `MATGATE_LIVE_VNC_PASSWORD`, default demo-pw1; `LiveTransportTests`, `LiveVncTests` – its wrong-password test costs one of TigerVNC's five tries).
+  - `MATGATE_NLA_TEST_HOST=10.10.238.204:14852`, `MATGATE_NLA_TEST_USER=demo`, `MATGATE_NLA_TEST_PASSWORD=demo-only-pw` (+ `_DOMAIN`;
+    `NlaServerTests`), `MATGATE_NLA_TEST_SECOND_HOST` (a pyspnego server – none set up).
+  - `MATGATE_LIVE_SERVER=http://10.10.238.204:14850`, `MATGATE_LIVE_TOKEN`, `MATGATE_LIVE_CONNECTION` (= "Test RDP"), `MATGATE_LIVE_CONNECTION_ASK`
+    (= "Test RDP ohne Passwort") – `LiveMatgateScreenTests`.
+  - `MATGATE_GRAPHICS_BENCHMARK=1` (`SpeedTests`, best in release: `test -c release -Xswiftc -enable-testing`).
+- **App** (`APP=MatGate scripts/mac.sh test|screenshots`): `MATGATE_SERVER` + `MATGATE_TOKEN` → `LiveMatgateAPITests` (health, me, the library
+  and its 304, the store; a device signed in by the test itself and revoked by `logout` = `signedOut` everywhere – `MATGATE_REVOKE_DEVICE` names it;
+  a refused code ends the wait with 400); `MATGATE_SIGNIN_SERVER` + `SCREENSHOT_CLASS=MatgateSignInTests` → the UI test of the device sign-in (the
+  test allows the code on `/app/device` itself, `Tests/MatgateWebSignIn.swift`) – its screenshots show the address: never into the docs.
 
 Research: `C:/Users/Matthias/AppData/Local/Claude-Data/…/matgate-ios/understand.md` and `design.md` (the session's notes, not in the repo).
