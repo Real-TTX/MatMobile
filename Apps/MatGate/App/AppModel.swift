@@ -40,6 +40,7 @@ final class AppModel {
         vault = Vault(secrets: vaultSecrets)
         self.temporary = temporary
         self.started = started ?? AppGroup.defaults.bool(forKey: "started")
+        sessions.context = SessionContext.live(self)
     }
 
     var tree: LibraryTree {
@@ -90,6 +91,14 @@ final class AppModel {
         data = await library.read()
         markStarted()
         return saved
+    }
+
+    /// The pointer mode a session chose for an own connection (MatGate's field; ThixGate leaves it alone).
+    func setPointerMode(_ mode: String, of id: UUID) async {
+        guard var connection = data.connection(id), connection.pointerMode != mode else { return }
+        connection.pointerMode = mode
+        _ = try? await library.save(connection, accounts: nil)
+        data = await library.read()
     }
 
     func delete(connection id: UUID) async {
@@ -199,6 +208,7 @@ final class AppModel {
     }
 
     func becameActive() {
+        sessions.enterForeground()
         loop?.cancel()
         loop = Task { [weak self] in
             await self?.refreshAll()
@@ -211,6 +221,7 @@ final class AppModel {
     }
 
     func wentToBackground() {
+        sessions.enterBackground()
         loop?.cancel()
         loop = nil
     }

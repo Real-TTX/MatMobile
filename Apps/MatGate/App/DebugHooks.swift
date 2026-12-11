@@ -34,8 +34,14 @@ enum DebugHooks {
             let model = AppModel(folder: folder, accountSecrets: secrets, vaultSecrets: MemorySecrets(), temporary: true, started: true)
             let seeded = DispatchSemaphore(value: 0)
             let library = model.library, accounts = model.accountStore
+            var data = DemoLibrary.library()
+            for (connection, password) in liveConnections() {
+                data.connections.append(connection)
+                if !password.isEmpty { model.vault.setPassword(password, for: connection.id) }
+            }
+            let seededData = data
             Task.detached {
-                try? await library.replace(DemoLibrary.library())
+                try? await library.replace(seededData)
                 try? await accounts.seed(DemoLibrary.account(), library: DemoLibrary.matgateLibrary())
                 if let server, let token {
                     _ = try? await accounts.signedIn(server: server, token: token, me: testMe(), version: "", name: "Matgate", id: testAccountID)
@@ -64,6 +70,54 @@ enum DebugHooks {
         }
         seeded.wait()
         return model
+    }
+
+    static let liveVncID = UUID(uuidString: "6d617467-6174-4500-8000-0000000000f1")!
+    static let liveRdpID = UUID(uuidString: "6d617467-6174-4500-8000-0000000000f2")!
+
+    /// The throwaway targets of the live UI tests as own connections (beside the invented library of `MATGATE_DEMO`), their passwords in the vault
+    /// of this run: `MATGATE_LIVE_VNC=host:port` (+ `MATGATE_LIVE_VNC_PASSWORD`, default demo-pw1) = "Live VNC", `MATGATE_LIVE_RDP_TLS=host:port` (+
+    /// `MATGATE_LIVE_RDP_USER`, `MATGATE_LIVE_RDP_PASSWORD`) = "Live RDP". The VNC one keeps the desktop's own size ("native"): the test desktop is
+    /// shared with the tests of the engines.
+    static func liveConnections() -> [(RemoteConnection, String)] {
+        func split(_ address: String) -> (String, Int)? {
+            guard let colon = address.lastIndex(of: ":"), let port = Int(address[address.index(after: colon)...]) else { return nil }
+            return (String(address[..<colon]), port)
+        }
+        var result: [(RemoteConnection, String)] = []
+        if let address = environment["MATGATE_LIVE_VNC"], let (host, port) = split(address) {
+            var c = RemoteConnection()
+            c.id = liveVncID
+            c.name = "Live VNC"
+            c.protocolKind = .vnc
+            c.host = host
+            c.port = port
+            c.resolution = "native"
+            c.ignoreCertificate = false
+            result.append((c, environment["MATGATE_LIVE_VNC_PASSWORD"] ?? "demo-pw1"))
+        }
+        if let address = environment["MATGATE_LIVE_RDP_TLS"], let (host, port) = split(address) {
+            var c = RemoteConnection()
+            c.id = liveRdpID
+            c.name = "Live RDP"
+            c.protocolKind = .rdp
+            c.host = host
+            c.port = port
+            c.userName = environment["MATGATE_LIVE_RDP_USER"] ?? "demo"
+            c.ignoreCertificate = false
+            result.append((c, environment["MATGATE_LIVE_RDP_PASSWORD"] ?? ""))
+        }
+        return result
+    }
+
+    /// Whether a session opens the invented desktop (`MATGATE_DEMO`): every connection of the invented library and the invented Matgate – not
+    /// the live targets and not the test Matgate.
+    @MainActor
+    static func opensDemo(_ target: SessionTarget) -> Bool {
+        guard flag("DEMO") else { return false }
+        if let id = target.connectionID, id == liveVncID || id == liveRdpID { return false }
+        if target.matgateAccountID == testAccountID { return false }
+        return true
     }
 
     private static func testMe() -> MatgateMe {

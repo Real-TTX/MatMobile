@@ -90,7 +90,7 @@ struct SessionWindow: View {
 
     var body: some View {
         if let id, let session = model.sessions.session(id) {
-            SessionView(session: session, manager: model.sessions)
+            SessionView(session: session, manager: model.sessions, inWindow: true)
         } else {
             ContentUnavailableView("The session has ended", systemImage: "rectangle.slash")
         }
