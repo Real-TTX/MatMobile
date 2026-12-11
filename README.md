@@ -2,6 +2,12 @@
 
 # MatMobile
 
+> **Moved (11.12.2026):** every app now has a repository of its own, with its history –
+> [MatPhotoMobile](https://github.com/Real-TTX/MatPhotoMobile), [MatPaperMobile](https://github.com/Real-TTX/MatPaperMobile) and
+> [MatDoMobile](https://github.com/Real-TTX/MatDoMobile) (each `ios/` and `android/`), the shared package [MatKit](https://github.com/Real-TTX/MatKit).
+> Work on MatPhoto, MatPaper, MatDo and MatKit goes on there; what is below is the state of the move. MatGate (`feature/matgate`) stays here until it is
+> done and then moves to MatGateMobile; after that this repository is archived.
+
 The iOS apps of the Mat family – native SwiftUI, each one talking to its server of the family through the API for apps of that server. They share
 **MatKit**: the address of a server, the sign-in of a device (a code confirmed in the browser, no password in the app), the token in the keychain, the
 HTTP client with the errors of the Mat APIs, multipart bodies for uploads and the colours of MatUi.
