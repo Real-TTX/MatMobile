@@ -261,7 +261,7 @@ public final class MatCloudClient: @unchecked Sendable {
     public let session: URLSession
 
     /// - Parameters:
-    ///   - server: the address of the cloud (`https://cloud.matthix.de`), without `/api`.
+    ///   - server: the address of the cloud (`https://cloud.bymat.net`), without `/api`.
     ///   - userAgent: the app and its version (`MatDo/0.1.0 (ios)`).
     public init(server: URL, token: String?, userAgent: String, session: URLSession = .shared) {
         self.server = server

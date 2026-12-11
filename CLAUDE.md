@@ -223,7 +223,7 @@ MatCloud app id `do` (the cloud data of the task family, shared with ThixDo; con
 `matdo-ios` (MatDo names it "MatDo für iPhone" and still accepts the old `thixdo-ios`). User agent `MatDo/<version> (ios)`. One extension: the widgets (`MatDoWidgets`, below).
 
 - **Connections** (`Shared/Account.swift`): two kinds (user 10.12.2026: "Lokal ist immer der Sync zur ThixCloud – nicht separat führen"):
-  `local` = a list on this iPhone, optionally **synced with ThixCloud** (`server` = the cloud, default https://cloud.matthix.de, + `accountName`; empty =
+  `local` = a list on this iPhone, optionally **synced with ThixCloud** (`server` = the cloud, default https://cloud.bymat.net, + `accountName`; empty =
   not synced; `syncsWithCloud`) – like a folder of ThixDo on the desktop that MatCloud mirrors; and `matdo` (a server: the server is the truth). Several
   local lists; at most ONE per cloud account syncs (FORMAT.md: an account has one cloud list; `isSameCloudAccount`). A `matcloud` connection of 0.1 is read
   as `local` with the sync on (`wasCloudList`; `Connections.stored` moves its snapshot into the folder of the local lists and saves – same id, same token,
