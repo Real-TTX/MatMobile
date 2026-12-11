@@ -455,4 +455,43 @@ final class LibraryTests: XCTestCase {
         let names = try FileManager.default.contentsOfDirectory(atPath: folder.path)
         XCTAssertTrue(names.contains { $0.hasPrefix("library.json.broken-") })
     }
+
+    /// The host check is ThixGate's `HostRegex` – the same strings pass – without its nested repetition: a long computer name typed with its port
+    /// made ICU backtrack exponentially (minutes for 40 letters; the app froze in the form).
+    func testTheHostPatternIsThixGatesWithoutBacktracking() {
+        let thixGate = try! NSRegularExpression(pattern: #"^([A-Za-z0-9_]([A-Za-z0-9_\-]*[A-Za-z0-9_])?\.?)+$|^[0-9A-Fa-f:.%]+$"#)
+        func original(_ text: String) -> Bool {
+            thixGate.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+        }
+
+        let alphabet = ["a", "1", "_", "-", ".", ":", "%", "!"]
+        var level = [""]
+        for _ in 1...5 {
+            level = level.flatMap { prefix in alphabet.map { prefix + $0 } }
+            for text in level {
+                XCTAssertEqual(LibraryRules.isHost(text), original(text), "“\(text)”")
+            }
+        }
+        for text in ["pc.local", "pc.local.", "a--b.c_d", "fe80::1%4", "192.168.1.5", "-a", "a-", "a.-b", "a..b", ".a", "a b", "[fe80::1]"] {
+            XCTAssertEqual(LibraryRules.isHost(text), original(text), "“\(text)”")
+        }
+
+        let started = Date()
+        XCTAssertFalse(LibraryRules.isHost(String(repeating: "verylongcomputername", count: 12) + ":3389"))
+        var c = RemoteConnection()
+        c.name = "Rechner"
+        c.host = String(repeating: "x", count: 200) + ":3389"  // "a" would be hex: an IPv6 address to the second pattern
+        XCTAssertEqual(LibraryRules.problem(c, in: LibraryData())?.field, "Host")
+        XCTAssertLessThan(Date().timeIntervalSince(started), 1, "no backtracking")
+    }
+
+    /// The limits count as C#'s `string.Length`: UTF-16 units.
+    func testTheLimitsCountUTF16UnitsAsThixGate() {
+        var c = RemoteConnection()
+        c.host = "pc.local"
+        c.name = String(repeating: "🖥", count: 60)
+        XCTAssertNil(LibraryRules.problem(c, in: LibraryData()), "120 units")
+        c.name = String(repeating: "🖥", count: 61)
+        XCTAssertEqual(LibraryRules.problem(c, in: LibraryData())?.field, "Name", "122 units: ThixGate refuses it")
+    }
 }

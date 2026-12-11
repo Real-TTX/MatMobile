@@ -118,10 +118,10 @@ final class AppModel {
 
     // MARK: - sessions
 
-    /// Opens a session of a connection (or shows the one that runs).
-    func open(_ entry: ConnectionEntry) {
+    /// Opens a session of a connection (or shows the one that runs); `present: false` for a window of its own.
+    func open(_ entry: ConnectionEntry, present: Bool = true) {
         guard let target = SessionTarget(entry) else { return }
-        sessions.open(target)
+        sessions.open(target, present: present)
         if case .local(let connection) = entry {
             Task {
                 try? await library.markUsed(connection.id)

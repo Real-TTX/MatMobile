@@ -8,6 +8,8 @@ final class MatgateStub: URLProtocol {
         var status: Int
         var body: String = ""
         var headers: [String: String] = [:]
+        /// Seconds before the answer comes (a request still under way while the test does something else).
+        var delay: TimeInterval = 0
     }
 
     nonisolated(unsafe) static var answers: [String: [Answer]] = [:]
@@ -66,9 +68,17 @@ final class MatgateStub: URLProtocol {
         }
 
         let response = HTTPURLResponse(url: request.url!, statusCode: answer.status, httpVersion: "HTTP/1.1", headerFields: answer.headers)!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(answer.body.utf8))
-        client?.urlProtocolDidFinishLoading(self)
+        let send = { [self] in
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(answer.body.utf8))
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        if answer.delay > 0 {
+            // later, without holding the loading thread (other requests of the session go on meanwhile)
+            DispatchQueue.global().asyncAfter(deadline: .now() + answer.delay, execute: send)
+        } else {
+            send()
+        }
     }
 
     override func stopLoading() {}
@@ -245,5 +255,61 @@ final class MatgateAPITests: XCTestCase {
         XCTAssertEqual(secrets.read(account.id.uuidString.lowercased()), "mgd_two")
         let second = try await accounts.signedIn(server: URL(string: "https://other.example.invalid")!, token: "mgd_three", me: meAnswer, version: "")
         XCTAssertEqual(second.name, "Matgate 2")
+    }
+
+    /// The actor is free while Matgate answers: an account removed (or signed out) meanwhile is neither brought back nor marked signed in again by
+    /// the answer that comes late, and its copy is not written.
+    func testARefreshUnderWayDoesNotBringBackARemovedAccount() async throws {
+        let place = folder()
+        let secrets = MemorySecrets()
+        let accounts = MatgateAccounts(folder: place, secrets: secrets, session: MatgateStub.session())
+        let meAnswer = try JSONDecoder().decode(MatgateMe.self, from: Data(me.utf8))
+        let account = try await accounts.signedIn(server: server, token: "mgd_one", me: meAnswer, version: "0.74.0")
+        MatgateStub.answer("GET /app/api/library", .init(status: 200, body: library, delay: 0.6))
+        MatgateStub.answer("POST /app/api/logout", .init(status: 204))
+
+        let refresh = Task { try await accounts.refresh(account.id) }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        await accounts.remove(account.id)
+        do {
+            _ = try await refresh.value
+            XCTFail("the account was removed")
+        } catch let error as MatgateError {
+            XCTAssertEqual(error, .signedOut)
+        }
+
+        let left = await accounts.all()
+        XCTAssertTrue(left.isEmpty, "not brought back")
+        let copy = place.appendingPathComponent("matgate/\(account.id.uuidString.lowercased()).json")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: copy.path), "no copy of a removed account")
+        let file = try String(contentsOf: place.appendingPathComponent("accounts.json"), encoding: .utf8)
+        XCTAssertFalse(file.contains(account.id.uuidString.lowercased()))
+
+        // signed out (not removed) while the library was under way: it stays signed out
+        let second = try await accounts.signedIn(server: server, token: "mgd_two", me: meAnswer, version: "0.74.0")
+        MatgateStub.reset()
+        MatgateStub.answer("GET /app/api/library", .init(status: 200, body: library, delay: 0.6))
+        MatgateStub.answer("POST /app/api/logout", .init(status: 204))
+        let again = Task { try await accounts.refresh(second.id) }
+        try await Task.sleep(nanoseconds: 200_000_000)
+        await accounts.signOut(second.id)
+        _ = try? await again.value
+        let stored = await accounts.account(second.id)
+        XCTAssertEqual(stored?.isSignedIn, false)
+        XCTAssertEqual(stored?.libraryRevision, "")
+    }
+
+    /// The page of the sign-in is a web page of the Matgate signed in to – never another scheme (SFSafariViewController stops the app on one) or
+    /// another host.
+    func testTheSignInPageIsAWebPageOfThatMatgate() {
+        let own = "https://gate.example.invalid/app/device?code=KQPM-4821"
+        XCTAssertEqual(SignInView.page(own, server: server, code: "KQPM-4821")?.absoluteString, own)
+        let fallback = "https://gate.example.invalid/app/device?code=KQPM-4821"
+        XCTAssertEqual(SignInView.page("javascript:alert(1)", server: server, code: "KQPM-4821")?.absoluteString, fallback)
+        XCTAssertEqual(SignInView.page("https://elsewhere.example.invalid/app/device", server: server, code: "KQPM-4821")?.absoluteString, fallback)
+        XCTAssertEqual(SignInView.page("", server: server, code: "KQPM-4821")?.absoluteString, fallback)
+        let lan = URL(string: "http://10.0.0.5:8080")!
+        XCTAssertEqual(SignInView.page("https://gate.example.invalid/app/device?code=A", server: lan, code: "A")?.absoluteString,
+                       "http://10.0.0.5:8080/app/device?code=A", "a public address of Matgate other than the one used: the one used")
     }
 }

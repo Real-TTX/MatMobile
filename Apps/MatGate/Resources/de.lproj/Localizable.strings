@@ -185,3 +185,4 @@
 "A forgotten certificate is shown and asked for again at the next connection." = "Ein vergessenes Zertifikat wird beim nächsten Verbinden wieder gezeigt und erfragt.";
 "The engines of MatGate (RDP and VNC) are Swift ports of Mat.Remote, the engine of Matgate (MIT licence, by the maker of MatGate). VNC's DES is Matgate's VncDes, written from the standard (FIPS 46-3)." = "Die Engines von MatGate (RDP und VNC) sind Swift-Portierungen von Mat.Remote, der Engine von Matgate (MIT-Lizenz, vom Hersteller von MatGate). Das DES von VNC ist Matgates VncDes, nach dem Standard geschrieben (FIPS 46-3).";
 "TLS, the network and the cryptography of the sign-ins are those of iOS. No code of others is bundled." = "TLS, das Netzwerk und die Kryptografie der Anmeldungen sind die von iOS. Code anderer ist nicht enthalten.";
+"Opens the session" = "Öffnet die Sitzung";

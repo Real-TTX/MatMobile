@@ -189,12 +189,13 @@ struct SearchResults: View {
     let term: String
 
     var body: some View {
-        let found = model.tree(search: term).allConnections
+        let tree = model.tree(search: term)
+        let found = tree.allConnections
         if found.isEmpty {
             ContentUnavailableView.search(text: term)
         } else {
             let sections = Dictionary(grouping: found, by: \.section.id)
-            ForEach(model.tree(search: term).sections.filter { sections[$0.id] != nil }) { section in
+            ForEach(tree.sections.filter { sections[$0.id] != nil }) { section in
                 Section {
                     ForEach(sections[section.id] ?? []) { result in
                         ConnectionRow(entry: result.entry, folderPath: result.path)
@@ -337,7 +338,9 @@ struct ConnectionRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(!entry.isSupported)
+        // not `.disabled` for a protocol MatGate cannot open: that took the context menu and the swipes too, so a connection of ThixGate (SSH, a
+        // website …) could not be edited or deleted here; a tap on it does nothing (`AppModel.open` opens only RDP and VNC)
+        .accessibilityHint(entry.isSupported ? Text("Opens the session") : Text("Not yet in MatGate"))
         .accessibilityIdentifier("connection")
         .contextMenu { menu }
         .swipeActions(edge: .trailing) {
@@ -389,7 +392,7 @@ struct ConnectionRow: View {
             Button("Connect", systemImage: "play.fill") { model.open(entry) }
             if multipleWindows && UIDevice.current.userInterfaceIdiom == .pad, let target = SessionTarget(entry) {
                 Button("Open in new window", systemImage: "macwindow.badge.plus") {
-                    model.open(entry)
+                    model.open(entry, present: false)
                     openWindow(id: "session", value: target.id)
                 }
             }

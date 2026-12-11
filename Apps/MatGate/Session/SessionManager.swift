@@ -22,13 +22,16 @@ final class SessionManager {
     /// The session shown full screen on the iPhone (and chosen in the iPad's sidebar).
     var presented: String?
 
-    /// Opens a session, or shows the one of this target that runs.
+    /// Opens a session, or shows the one of this target that runs. `present: false` (a window of its own on the iPad): it is not also shown in the
+    /// window it was opened from.
     @discardableResult
-    func open(_ target: SessionTarget) -> String {
+    func open(_ target: SessionTarget, present: Bool = true) -> String {
         if !sessions.contains(where: { $0.id == target.id }) {
             sessions.append(Session(target: target, opened: Date()))
         }
-        presented = target.id
+        if present {
+            presented = target.id
+        }
         return target.id
     }
 

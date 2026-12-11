@@ -60,4 +60,28 @@ final class KnownHostsTests: XCTestCase {
         XCTAssertEqual(AppGroup.matgateKeychain.accessible, .afterFirstUnlockThisDeviceOnly)
         XCTAssertEqual(AppGroup.matgateKeychain.accessGroup, "group.info.schmoldt.matgate")
     }
+
+    /// What is no SHA-256 fingerprint is never trusted and never matches: an empty one would otherwise have matched an entry that normalised to
+    /// empty too.
+    func testOnlyAFingerprintIsTrustedOrKnown() {
+        let hosts = KnownHosts(folder: folder())
+        XCTAssertFalse(hosts.trust(host: "pc.local", port: 3389, sha256: ""))
+        XCTAssertFalse(hosts.trust(host: "pc.local", port: 3389, sha256: "zz:zz"))
+        XCTAssertFalse(hosts.trust(host: "pc.local", port: 3389, sha256: String(repeating: "ab", count: 20)), "SHA-1 length")
+        XCTAssertTrue(hosts.all().isEmpty)
+
+        XCTAssertTrue(hosts.trust(host: "pc.local", port: 3389, sha256: fingerprint))
+        XCTAssertEqual(hosts.verdict(host: "pc.local", port: 3389, sha256: ""), .changed(previous: KnownHosts.normalized(fingerprint)))
+        XCTAssertEqual(hosts.verdict(host: "pc.local", port: 3389, sha256: fingerprint + "zz"), .changed(previous: KnownHosts.normalized(fingerprint)))
+    }
+
+    /// Sessions trust certificates at the same time: every one is in the file afterwards.
+    func testTrustingFromManyThreadsKeepsEveryEntry() {
+        let place = folder()
+        let hosts = KnownHosts(folder: place)
+        DispatchQueue.concurrentPerform(iterations: 40) { index in
+            hosts.trust(host: "pc\(index).local", port: 3389, sha256: fingerprint)
+        }
+        XCTAssertEqual(KnownHosts(folder: place).all().count, 40)
+    }
 }

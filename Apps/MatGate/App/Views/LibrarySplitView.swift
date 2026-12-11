@@ -30,6 +30,15 @@ struct LibrarySplitView: View {
                 selection = .session(id)
             }
         }
+        // `presented` follows the sidebar: leaving a session for a folder clears it, so opening that connection again changes it and shows the
+        // session (else the second `open` of a running session left the folder on screen)
+        .onChange(of: selection) { _, item in
+            if case .session(let id) = item {
+                model.sessions.presented = id
+            } else {
+                model.sessions.presented = nil
+            }
+        }
         .onChange(of: model.sessions.sessions) { _, sessions in
             if case .session(let id) = selection, !sessions.contains(where: { $0.id == id }) {
                 selection = .scope(.own(folder: nil))

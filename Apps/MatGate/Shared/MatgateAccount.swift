@@ -305,10 +305,21 @@ actor MatgateAccounts {
             throw MatgateError.signedOut
         }
 
+        // the actor was free while Matgate answered: the person may have signed out or removed the account meanwhile (or signed in again with
+        // another token) – then this answer is not kept, and the account is neither brought back nor marked signed in again
+        guard let current = self.account(id), current.isSignedIn, self.token(id) == token else {
+            throw MatgateError.signedOut
+        }
+        account = current
+
         let library: MatgateLibrary
         switch answer {
         case .notModified:
-            library = cached ?? MatgateLibrary()
+            // ThixGate's: a 304 without a copy is no library (the copy was asked for with its revision, so there was one)
+            guard let kept = cached else {
+                throw MatgateError.server(status: 304, message: String(localized: "Matgate sent a library the app cannot read."))
+            }
+            library = kept
         case .changed(let fresh, let bytes):
             library = fresh
             try FileManager.default.createDirectory(at: libraryFile(id).deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -316,7 +327,6 @@ actor MatgateAccounts {
             libraries[id] = fresh
         }
 
-        account = self.account(id) ?? account
         account.libraryRevision = library.revision
         account.libraryFetched = Date()
         if !library.user.userName.isEmpty {

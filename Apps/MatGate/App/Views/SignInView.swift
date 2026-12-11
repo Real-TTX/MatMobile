@@ -194,7 +194,8 @@ struct SignInView: View {
                 let start = try await api.startSignIn(deviceName: deviceName)
                 address = MatServer.display(server)
                 code = start.userCode
-                page = URL(string: start.verificationUrl)
+                // only a web page (SFSafariViewController stops the app on any other scheme): the page of THIS Matgate, else its /app/device
+                page = Self.page(start.verificationUrl, server: server, code: start.userCode)
                 busy = false
                 #if DEBUG
                 // the tests open the page themselves (a fresh simulator shows no browser)
@@ -220,6 +221,23 @@ struct SignInView: View {
                 reset(error.localizedDescription)
             }
         }
+    }
+
+    /// The page where the person allows the device: the `verificationUrl` Matgate sent when it is an http(s) page on the Matgate's own host (a
+    /// Matgate behind a proxy may name another scheme or port), else `<server>/app/device?code=` – never a page elsewhere, never another scheme.
+    static func page(_ verificationUrl: String, server: URL, code: String) -> URL? {
+        if let url = URL(string: verificationUrl), let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http",
+           let host = url.host?.lowercased(), host == server.host?.lowercased() {
+            return url
+        }
+
+        var components = URLComponents(url: server.appendingPathComponent("app").appendingPathComponent("device"), resolvingAgainstBaseURL: false)
+        components?.queryItems = [URLQueryItem(name: "code", value: code)]
+        guard let url = components?.url, let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else {
+            return nil
+        }
+
+        return url
     }
 
     private func reset(_ message: String) {

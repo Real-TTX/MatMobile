@@ -53,31 +53,41 @@ final class KnownHosts: @unchecked Sendable {
         sha256.lowercased().filter { $0.isHexDigit }
     }
 
+    /// A SHA-256 fingerprint: 64 hex digits once the separators are gone.
+    static func isFingerprint(_ sha256: String) -> Bool {
+        let hex = normalized(sha256)
+        return hex.count == 64 && sha256.allSatisfy { $0.isHexDigit || $0 == ":" || $0 == " " || $0 == "-" }
+    }
+
+    /// What the certificate is to this device. A fingerprint that is not one (empty, cut short, garbage) is never `.known` – an empty one would
+    /// otherwise match an entry that normalised to empty.
     func verdict(host: String, port: Int, sha256: String) -> Verdict {
         let key = Self.key(host: host, port: port)
         guard let entry = lock.withLock({ entries[key] }) else {
             return .unknown
         }
 
-        return Self.normalized(entry.sha256) == Self.normalized(sha256) ? .known : .changed(previous: entry.sha256)
+        return Self.isFingerprint(sha256) && Self.normalized(entry.sha256) == Self.normalized(sha256) ? .known : .changed(previous: entry.sha256)
     }
 
-    func trust(host: String, port: Int, sha256: String, subject: String = "", now: Date = Date()) {
-        let key = Self.key(host: host, port: port)
-        lock.withLock {
-            entries[key] = Entry(sha256: Self.normalized(sha256), subject: subject, trustedAt: now)
+    /// Trusts a certificate at this host and port; false (nothing kept) for a value that is no SHA-256 fingerprint.
+    @discardableResult
+    func trust(host: String, port: Int, sha256: String, subject: String = "", now: Date = Date()) -> Bool {
+        guard Self.isFingerprint(sha256) else {
+            return false
         }
-        save()
+
+        let key = Self.key(host: host, port: port)
+        change { $0[key] = Entry(sha256: Self.normalized(sha256), subject: subject, trustedAt: now) }
+        return true
     }
 
     func forget(_ key: String) {
-        _ = lock.withLock { entries.removeValue(forKey: key) }
-        save()
+        change { _ = $0.removeValue(forKey: key) }
     }
 
     func forgetAll() {
-        lock.withLock { entries.removeAll() }
-        save()
+        change { $0.removeAll() }
     }
 
     /// Every trusted certificate, by host.
@@ -111,9 +121,12 @@ final class KnownHosts: @unchecked Sendable {
         return decoder
     }()
 
-    private func save() {
-        let snapshot = lock.withLock { entries }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? Self.encoder.encode(snapshot).write(to: file, options: [.atomic])
+    /// Changes the entries and writes the file under the same lock: two sessions trusting at once never write an older state last.
+    private func change(_ body: (inout [String: Entry]) -> Void) {
+        lock.withLock {
+            body(&entries)
+            try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? Self.encoder.encode(entries).write(to: file, options: [.atomic])
+        }
     }
 }

@@ -11,6 +11,7 @@ struct LibraryError: LocalizedError, Equatable {
 
 /// The rules of the library – ThixGate's `LibraryService.Normalize` and `Validate` (the same limits, the messages in the app's language).
 enum LibraryRules {
+    /// The limits count UTF-16 units, as C#'s `string.Length` does (an emoji is two).
     static let maxNameLength = 120
 
     /// What a connection keeps: trimmed, the tags cleaned, the fields that do not apply to its protocol emptied (ThixGate's `Normalize`).
@@ -59,22 +60,22 @@ enum LibraryRules {
         if c.name.isEmpty {
             return LibraryError(message: String(localized: "Please give the connection a name."), field: "Name")
         }
-        if c.name.count > maxNameLength {
+        if c.name.utf16.count > maxNameLength {
             return LibraryError(message: String(localized: "The name may be at most \(maxNameLength) characters long."), field: "Name")
         }
         if c.host.isEmpty {
             return LibraryError(message: String(localized: "Please enter the address (computer name or IP)."), field: "Host")
         }
-        if c.host.count > 253 || !isHost(c.host) {
+        if c.host.utf16.count > 253 || !isHost(c.host) {
             return LibraryError(message: String(localized: "The address is not valid (a computer name, IPv4 or IPv6, without spaces and without a port)."), field: "Host")
         }
         if c.port < 0 || c.port > 65535 {
             return LibraryError(message: String(localized: "The port must be between 1 and 65535 (empty: the default)."), field: "Port")
         }
-        if c.userName.count > 256 || c.domain.count > 256 {
+        if c.userName.utf16.count > 256 || c.domain.utf16.count > 256 {
             return LibraryError(message: String(localized: "User name and domain may be at most 256 characters long."), field: "UserName")
         }
-        if c.notes.count > 4000 {
+        if c.notes.utf16.count > 4000 {
             return LibraryError(message: String(localized: "The note may be at most 4000 characters long."), field: "Notes")
         }
         if c.resolution != "auto" && c.resolution != "native" && c.resolution.range(of: #"^\d{3,5}x\d{3,5}$"#, options: .regularExpression) == nil {
@@ -95,9 +96,14 @@ enum LibraryRules {
         return nil
     }
 
-    /// A host name (letters, digits, '-', '.', '_'), an IPv4 or an IPv6 address (with ':' – no brackets, no port): ThixGate's `HostRegex`.
+    /// A host name (letters, digits, '-', '.', '_'), an IPv4 or an IPv6 address (with ':' – no brackets, no port): ThixGate's `HostRegex`
+    /// (`^([A-Za-z0-9_]([A-Za-z0-9_\-]*[A-Za-z0-9_])?\.?)+$|^[0-9A-Fa-f:.%]+$`) written without its nested repetition, which backtracks
+    /// exponentially in ICU: a long computer name typed with ":3389" froze the app. The same language – labels of letters, digits and '_' joined
+    /// by runs of '-', separated by single dots, a dot at the end allowed (compared with ThixGate's pattern over every string of up to six
+    /// characters of `ab1_-.:%!x`; `LibraryTests.testTheHostPatternIsThixGatesWithoutBacktracking`).
     static func isHost(_ text: String) -> Bool {
-        text.range(of: #"^([A-Za-z0-9_]([A-Za-z0-9_\-]*[A-Za-z0-9_])?\.?)+$|^[0-9A-Fa-f:.%]+$"#, options: .regularExpression) != nil
+        text.range(of: #"^[A-Za-z0-9_]+(?:-+[A-Za-z0-9_]+)*(?:\.[A-Za-z0-9_]+(?:-+[A-Za-z0-9_]+)*)*\.?$|^[0-9A-Fa-f:.%]+$"#,
+                   options: .regularExpression) != nil
     }
 
     /// ThixGate's `SaveFolder` checks.
@@ -106,7 +112,7 @@ enum LibraryRules {
         if name.isEmpty {
             return LibraryError(message: String(localized: "Please give the folder a name."), field: "Name")
         }
-        if name.count > maxNameLength {
+        if name.utf16.count > maxNameLength {
             return LibraryError(message: String(localized: "The name may be at most \(maxNameLength) characters long."), field: "Name")
         }
         if let parent = folder.parentId {

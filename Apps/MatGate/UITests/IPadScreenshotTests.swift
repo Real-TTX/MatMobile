@@ -59,6 +59,11 @@ final class IPadScreenshotTests: IPadScreenshotCase {
         XCTAssertTrue(item(app, "sidebar.session").waitForExistence(timeout: 5), "the session is in the sidebar")
         sleep(1)
         shot(app, "ipad-04-session-across-\(look)")
+        // back to the library and the same connection again: its running session shows (the second open once left the folder on screen)
+        item(app, "sidebar.own").tap()
+        expect(item(app, "connection"), in: app, "ipad-04b-reopen-\(look)")
+        item(app, "connection").tap()
+        expect(item(app, "disconnect"), in: app, "ipad-04b-reopen-\(look)")
         XCUIDevice.shared.orientation = .portrait
         sleep(2)
         shot(app, "ipad-05-session-upright-\(look)")
