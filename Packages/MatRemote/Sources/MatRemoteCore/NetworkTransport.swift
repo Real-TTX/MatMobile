@@ -334,6 +334,20 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
         markClosed(StreamClosed())
         connection.cancel()
     }
+
+    /// This side's address of the connection ("10.0.0.5", "fe80::1"; without an IPv6 zone) and whether it is IPv6 – RDP's Client Info names it
+    /// (the C#: `TcpClient.Client.LocalEndPoint`). Nil before the connection stands or when the system does not say.
+    public var localAddress: (address: String, isIPv6: Bool)? {
+        guard case let .hostPort(host, _)? = connection.currentPath?.localEndpoint else { return nil }
+        switch host {
+        case let .ipv4(address):
+            return ("\(address)".split(separator: "%").first.map(String.init) ?? "\(address)", false)
+        case let .ipv6(address):
+            return ("\(address)".split(separator: "%").first.map(String.init) ?? "\(address)", true)
+        default:
+            return nil
+        }
+    }
 }
 
 /// Runs its block once – for continuations that several callbacks may want to resume.
