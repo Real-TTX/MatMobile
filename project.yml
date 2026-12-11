@@ -514,6 +514,8 @@ targets:
     sources:
       - path: Apps/MatGate/UITests
       - path: UITestSupport
+      # the approval of a device code on the TEST Matgate, shared with the unit tests (MatgateSignInTests)
+      - path: Apps/MatGate/Tests/MatgateWebSignIn.swift
     dependencies:
       - target: MatGate
     settings:

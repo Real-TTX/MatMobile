@@ -132,11 +132,10 @@ final class AppModel {
 
     // MARK: - Matgate
 
-    /// A sign-in finished: a new account (or the same one with the new token), its library read at once.
-    func signedIn(server: URL, token: String, version: String) async throws {
-        let api = MatgateAPI(server: server, token: token)
-        let me = try await api.me()
-        let account = try await accountStore.signedIn(server: server, token: token, me: me, version: version)
+    /// A sign-in finished: a new account (or the same one with the new token), its library read at once. The token is kept even when `me` cannot
+    /// be read right now (`MatgateAccounts.signIn`): the device is listed in Matgate from this moment.
+    func signedIn(server: URL, token: String, accountName: String? = nil, version: String) async throws {
+        let account = try await accountStore.signIn(server: server, token: token, accountName: accountName, version: version)
         markStarted()
         accounts = await accountStore.all()
         await refresh(account.id)
