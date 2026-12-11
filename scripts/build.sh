@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs on the Mac: generates the Xcode project and builds, tests or starts an app in the simulator. APP picks the app (MatPhoto, the default, MatDo or MatPaper).
+# Runs on the Mac: generates the Xcode project and builds, tests or starts an app in the simulator. APP picks the app (MatPhoto, the default, MatDo, MatPaper or MatGate).
 #   scripts/build.sh kit           MatKit's tests (swift test, no simulator)
 #   scripts/build.sh build         builds the app for the simulator
 #   scripts/build.sh test          unit tests of MatKit and the app in the simulator
@@ -20,7 +20,8 @@ case "$app" in
   MatPhoto) bundle=info.schmoldt.matphoto; prefix=MATPHOTO_; icon_source="ThixPhoto's branding/png/thixphoto-ios-1024.png (the mark of the photo family)" ;;
   MatDo)   bundle=info.schmoldt.matdo;   prefix=MATDO_;   icon_source="MatDo's mark docs/logo/matdo-mark.svg drawn at 1024 px" ;;
   MatPaper) bundle=info.schmoldt.matpaper; prefix=MATPAPER_; icon_source="MatPaper's mark wwwroot/icons/maskable.svg drawn at 1024 px without alpha" ;;
-  *) echo "unknown APP: $app (MatPhoto, MatDo or MatPaper)" >&2; exit 2 ;;
+  MatGate) bundle=info.schmoldt.matgate; prefix=MATGATE_; icon_source="Matgate's own mark (Matgate Web/EndpointMapping.cs FaviconSvg) drawn full bleed at 1024 px without alpha" ;;
+  *) echo "unknown APP: $app (MatPhoto, MatDo, MatPaper or MatGate)" >&2; exit 2 ;;
 esac
 
 command -v xcodegen >/dev/null || { echo "xcodegen is missing: brew install xcodegen (or its release in ~/bin)" >&2; exit 1; }

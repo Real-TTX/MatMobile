@@ -488,6 +488,64 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   the icon of its web app on the home screen), rendered with resvg at 1024 px (`AppIcon.png`) and 256 px (`Logo.imageset`, the head of the settings and
   the welcome) as RGB without an alpha channel. Never draw another mark here: when MatPaper's logo changes, render its `maskable.svg` again.
 
+### MatGate (`Apps/MatGate`)
+
+The remote desktop client of the gate family (Matgate on the server, ThixGate on Windows and macOS): RDP and VNC with OUR OWN engines (Swift ports of
+Matgate's `Mat.Remote` in `Packages/MatRemote`, user 11.12.2026: "rdp selbst implementieren ist die bessere wahl"), first without any server, Matgate as
+an add-on. The concept, the engines and the build steps: `docs/MATGATE.md`. Bundle `info.schmoldt.matgate`, app group `group.info.schmoldt.matgate`
+(also the keychain access group), Matgate device client `matgate-ios`, iPhone and iPad, iOS 17, `UIApplicationSupportsIndirectInputEvents`,
+`UIApplicationSceneManifest.UIApplicationSupportsMultipleScenes` (sessions in windows of their own: `WindowGroup(id: "session", for: String.self)`),
+`ITSAppUsesNonExemptEncryption` NO (TLS is the system's). Accent: `MatTheme.gate` #0a7d57 (Matgate's MatUi accent, `MatgatePlatform.Accent`) only as a
+FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for text, symbols and the tint; AccentColor the same, `LaunchBackground` #0a7d57.
+
+- **Library** (`Shared/Library.swift`, `LibraryStore.swift`): ThixGate's `library.json` (ThixGate `src/ThixGate.Core/Models/Library.cs`, written by
+  System.Text.Json with its defaults and string enums): PascalCase keys (read in any case), lowercase GUIDs, `null` written, moments as .NET writes them
+  (`NetDate` keeps the text it came as while unchanged – seven digits of a second, the offset), enums by name (numbers read too). `RemoteFolder`,
+  `RemoteConnection` with ALL of ThixGate's fields (monitors, drives, key file, URL … kept) and MatGate's own `PointerMode`/`CmdKey`/`GfxVideo` (written
+  only when set), unknown keys of every record in `others`; `LibraryData` keeps ThixGate's credentials, tombstones and sync marks as they came.
+  `RemoteProtocol`: `rdp`, `vnc`, `other(name)` – ThixGate's other protocols are kept and shown dimmed ("In MatGate noch nicht"). `LibraryRules` =
+  ThixGate's `Normalize` + `Validate` (name ≤ 120, its host pattern, port, resolution `auto|native|WxH`, notes ≤ 4000, folders: no twin names on a
+  level, no folder in itself) with English keys (German "du"); `NextStamp`; deleting a folder moves its content up; deletes leave ThixGate's tombstones.
+  `LibraryStore` is an actor writing atomically into `MatGate/` of the app group; a broken file is kept as `library.json.broken-<time>`. A connection
+  made in MatGate checks its certificate (`ignoreCertificate` false; ThixGate's default stays true for read files).
+- **Tree** (`Shared/LibraryTree.swift`): ThixGate's `LibraryService.Tree` – own folders, then connections, by name; then one section per SIGNED-IN
+  Matgate from the copy of its library (the folders of the library and the paths of its connections, protocols ThixGate knows), Matgates by name; a search
+  keeps the matches and the folders above them. Matgate folder ids = ThixGate's `LibraryTreeRow.MatgateFolderId` (SHA-256 of `"{accountId:N}/{path.lower}"`,
+  the first 16 bytes read as .NET's `new Guid(bytes)` – vectors computed by .NET in the tests). `ConnectionEntry` (`local:<uuid>` /
+  `matgate:<account>:<connection>` = the SessionID), `SessionTarget`.
+- **Secrets** (`Shared/AppGroup.swift`): MatKit `KeychainStore(…, accessible: .afterFirstUnlockThisDeviceOnly)` – `Vault` (service
+  `info.schmoldt.matgate.vault`, account `conn:<uuid>`, only with "Im Schlüsselbund speichern") and the Matgate tokens (`info.schmoldt.matgate.matgate`,
+  account `<accountId>`). Never in a file, the defaults or a screenshot. `MemorySecrets` for the tests and `MATGATE_RESET`/`MATGATE_DEMO`.
+- **Certificates** (`Shared/KnownHosts.swift`): `known-hosts.json`, `host:port` (lowercase, IPv6 in brackets) → SHA-256 (+ subject, trusted at);
+  `verdict` = known / unknown / changed(previous). Thread-safe (the sessions ask while they connect). Settings › Zertifikate forgets one or all.
+- **Matgate** (`Shared/MatgateAPI.swift`, `MatgateAccount.swift`): MatKit `MatClient` on `<server>/app/api`; `health` (`GET <server>/health`, `app ==
+  "matgate"`), `startSignIn` (`device/start`, client `matgate-ios`), `waitForToken`, `me`, `library(revision:)` (`If-None-Match: "<revision>"` → 304 =
+  `.notModified`; its own `URLSession` without a cache), `logout`; every 401 = `MatgateError.signedOut`. `MatgateAccounts` (actor): `accounts.json`
+  (`MatgateAccount`, never the address as the default name: "Matgate", "Matgate 2"), the copies `matgate/<id>.json` (the bytes as Matgate sent them), a
+  sign-in of the same server and person keeps the account; `refresh` (304 keeps the copy; 401 deletes token and copy, the account stays signed out),
+  `signOut` (`POST logout`, best effort). `AppModel.refreshAll`: at the start, on returning (at most once a minute), pull to refresh, every 5 min.
+- **Views** (`App/`): `WelcomeView` ("Auf diesem Gerät loslegen" first, "Mit Matgate anmelden"), `SignInView` (address → `/health` → the code; the code
+  step never shows the address; `SFSafariViewController` unless `MATGATE_NO_BROWSER`), phone: `PhoneRootView` tabs Verbindungen · Sitzungen · Einstellungen
+  (`LibraryHome`: Favoriten, Auf diesem Gerät, one section per Matgate, a search over all; `ScopeView` = a level; the session full screen), wide
+  (`@WideLayout`): `LibrarySplitView` – sidebar Offene Sitzungen, Favoriten, Auf diesem Gerät (folder tree, `OutlineGroup`), one section per Matgate, the
+  settings as a sheet; detail = a `ScopeView` or the session. `ConnectionRow` (tap = connect; context menu Verbinden, In neuem Fenster öffnen (iPad),
+  Bearbeiten, Favorit, Löschen; swipes; badges Unverschlüsselt (VNC), Zertifikat nicht geprüft, Nur ansehen, In MatGate noch nicht). `LibraryEditor` +
+  `libraryEditing()` (the form, folder names, the questions before deleting – presented at the root of the window). `ConnectionForm` (name, RDP/VNC,
+  host, port, user, domain (RDP), password + "Im Schlüsselbund speichern", folder, quality, resolution, keyboard layout and certificate (RDP), notes,
+  favourite). `SettingsView` (`MatAppHeader` – logo, name, version only –, Matgate accounts → `AccountView`, Touch, Tastatur, Zwischenablage – the keys
+  in `Shared/Preferences.swift` –, Zertifikate → `KnownHostsView`, Lizenzen → `LicencesView`). Every Form/List `.matReadableWidth()`.
+- **Sessions** (`Session/`): a STUB of the app's lane – `SessionManager` (open targets, one per target, `presented`) and `SessionView` (the name and
+  "Trennen"); the session lane fills the folder (MatRemote backends, rendering, input) keeping that API.
+- DEBUG hooks (`App/DebugHooks.swift`): `MATGATE_RESET=1` (a first start; everything in a throwaway folder and memory), `MATGATE_DEMO=1` (an invented
+  library – Büro, Zuhause/Werkstatt, RDP, VNC, an SSH one – and the invented Matgate "Matgate Büro" with its library, never refreshed; seeded anew each
+  start), `MATGATE_SERVER` + `MATGATE_TOKEN` (the test Matgate as account `DebugHooks.testAccountID`, kept only with `MATGATE_KEEP=1`),
+  `MATGATE_APPEARANCE`, `MATGATE_NARROW=1`, `MATGATE_NO_BROWSER=1`. `testflight.sh` refuses a Release binary with `MATGATE_(RESET|KEEP|SERVER|TOKEN|
+  NO_BROWSER|APPEARANCE|NARROW|DEMO|RENDER|LIVE_…)` or `gate.example.invalid`.
+- Strings: English keys, `Resources/de.lproj` ("du"); `check-strings.mjs` checks `App`, `Shared` and `Session`. Texts say "device", never "iPhone".
+- Icon: Matgate's OWN mark (Matgate `Web/EndpointMapping.cs` `FaviconSvg` = `docs/matos/matgate.svg`: the white gate on the gradient #176b5b → #2b5876),
+  the tile without its rounded corners, rendered with sharp (librsvg) at 1024 px (`AppIcon.png`) and 256 px (`Logo.imageset`) as RGB without alpha
+  (11.12.2026). Never draw another mark: when Matgate's logo changes, render it again.
+
 ## Build / test
 
 - The project is generated: `xcodegen generate` (`project.yml`); never commit `*.xcodeproj`.
@@ -588,6 +646,16 @@ AccentColor the same, `LaunchBackground` #268538. iOS 17 (the widgets 18).
   blocked: trash, blocklist, journal) and
   the tour `test5Library` (documents, the text search, a saved search, a document, QuickLook, the inbox, a scan into Eingang, deleted and
   blocked by a swipe, settings, the setup) / `test6LibraryDark`.
+- **MatGate**: `APP=MatGate scripts/mac.sh test|screenshots|run|archive`; its own simulators "MatGate iPhone 18 Pro Max"
+  (`SIM_UDID=0E0E172D-63E4-438E-B289-E8B2698A04B4`) and "MatGate iPad Pro 13 (M5)" (`SIM_UDID=8CE75E6A-3313-4F49-9A5D-43629776D371`, iOS 27.2); a
+  worktree builds in `MAC_DIR=Development/MatMobile-<name>`. Unit tests (`Apps/MatGate/Tests`): `LibraryTests` (a library.json written by ThixGate's own
+  records and serializer on .NET 10 as the fixture: every field, an unchanged round trip, unknown keys and other cases kept, enums as numbers, the rules,
+  the store), `LibraryTreeTests` (own and Matgate folders, ThixGate's folder ids, search), `KnownHostsTests` (+ vault, the keychains), `MatgateAPITests`
+  (`MatgateStub` URLProtocol: health, the device sign-in, me, library 200/304 with If-None-Match, the accounts – copy, 304, 401 signs out, logout).
+  Screenshots: `ScreenshotTests` (`test1FirstStart` with `MATGATE_RESET`: welcome, sign-in, empty, the form, the first connection; `test2Library` /
+  `test3LibraryDark` with `MATGATE_DEMO`: library, the Matgate, a folder, the menu, the form, a session, sessions, settings, search) and
+  `SCREENSHOT_CLASS=IPadScreenshotTests` on the iPad simulator (sidebar, a folder, the Matgate, a session across and upright, settings – light and dark –,
+  `test3Narrow`). The engines are tested with `swift test` on the Mac: `MAC_PKG_DIR=Development/MatRemote-<lane> scripts/mac-package.sh MatRemote test`.
 - MatDo's icon: MatDo's mark (`MatDo/docs/logo/matdo-mark.svg`: two checks and two lines on #d03d33), drawn at 1024 px full bleed without alpha with
   CoreGraphics on the Mac (9.12.2026). Once MatDo has an iOS icon of its own in its branding, `AppIcon.png` becomes a COPY of it – then never draw it here.
 - CI: `.github/workflows/ios.yml` (macos-15, dispatch and pull requests; GitHub's macOS runners sometimes get no machine – dispatch again).

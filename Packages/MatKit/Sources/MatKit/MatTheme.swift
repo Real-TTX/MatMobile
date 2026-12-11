@@ -26,6 +26,13 @@ public enum MatTheme {
     /// The green for TEXT, symbols and the tint: #1b6b2d on light (6.6:1 on white), #7fd98f on dark (12:1 on black) – readable on the glass of
     /// iOS 26, where #268538 alone is too dark on black.
     public static let paperGreenText = Color(light: 0x1B6B2D, dark: 0x7FD98F)
+
+    /// The accent of the gate family (Matgate, ThixGate, MatGate) as a FILL: Matgate's MatUi accent #0a7d57 (`MatgatePlatform.Accent`) with white on
+    /// it (5.1:1) – the connect button, a badge.
+    public static let gate = Color(hex: 0x0A7D57)
+
+    /// The gate green for TEXT, symbols and the tint: Matgate's own palette – #176b5b on light (6.4:1 on white), #5bc2a8 on dark (9.7:1 on black).
+    public static let gateText = Color(light: 0x176B5B, dark: 0x5BC2A8)
 }
 
 public extension Color {
