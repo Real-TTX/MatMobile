@@ -263,7 +263,7 @@ struct KnownHostsView: View {
                                         .font(.footnote)
                                         .foregroundStyle(.secondary)
                                 }
-                                Text(verbatim: KnownHosts.display(item.entry.sha256))
+                                Text(verbatim: KnownHosts.display(key: item.key, sha256: item.entry.sha256))
                                     .font(.caption2.monospaced())
                                     .foregroundStyle(.secondary)
                                     .lineLimit(2)
@@ -313,7 +313,7 @@ struct LicencesView: View {
         Form {
             Section {
                 Text("The engines of MatGate (RDP and VNC) are Swift ports of Mat.Remote, the engine of Matgate (MIT licence, by the maker of MatGate). VNC's DES is Matgate's VncDes, written from the standard (FIPS 46-3).")
-                Text("TLS, the network and the cryptography of the sign-ins are those of iOS. No code of others is bundled.")
+                Text("TLS, the network and the cryptography of the sign-ins are those of iOS. The terminal (SSH) uses SwiftNIO SSH (Apache 2.0, its cryptography is CryptoKit of iOS) and SwiftTerm (MIT).")
             } header: {
                 Text("MatGate")
             }
@@ -333,6 +333,16 @@ struct LicencesView: View {
                 .font(.footnote.monospaced())
             } header: {
                 Text(verbatim: "Mat.Remote (Matgate)")
+            }
+
+            if let notices = Bundle.main.url(forResource: "ThirdPartyNotices", withExtension: "txt").flatMap({ try? String(contentsOf: $0, encoding: .utf8) }) {
+                Section {
+                    Text(verbatim: notices)
+                        .font(.footnote.monospaced())
+                        .textSelection(.enabled)
+                } header: {
+                    Text(verbatim: "SwiftTerm, SwiftNIO SSH")
+                }
             }
         }
         .matReadableWidth()

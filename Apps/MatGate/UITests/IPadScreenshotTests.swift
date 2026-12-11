@@ -37,6 +37,52 @@ final class IPadScreenshotTests: IPadScreenshotCase {
         disconnect.tap()
     }
 
+    /// A terminal (the invented shell of "NAS-Konsole") beside a desktop session: the tab strip shows both, held across and upright – the
+    /// terminal's columns follow the window – light and dark.
+    func test4Terminal() throws {
+        for look in ["light", "dark"] {
+            let app = launchDemo(look)
+            XCUIDevice.shared.orientation = .landscapeLeft
+            expect(item(app, "sidebar.own"), in: app, "ipad-40-terminal-\(look)", timeout: 30)
+            item(app, "sidebar.own").tap()
+            // a desktop first, then the terminal: two tabs
+            expect(item(app, "connection"), in: app, "ipad-40-terminal-\(look)")
+            item(app, "connection").tap()
+            waitForPicture(app, "ipad-40-terminal-\(look)")
+            item(app, "sidebar.own").tap()
+            let row = app.staticTexts["NAS-Konsole"].firstMatch
+            expect(row, in: app, "ipad-40-terminal-\(look)")
+            row.tap()
+            let trust = item(app, "certificateTrust")
+            expect(trust, in: app, "ipad-40-terminal-\(look)")
+            trust.tap()
+            let terminal = item(app, "terminal")
+            waitForText(app, terminal, "demo@werkstatt", "ipad-40-terminal-\(look)")
+            app.typeText("ls\n")
+            waitForText(app, terminal, "projekte", "ipad-40-terminal-\(look)")
+            XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "sessionTab").count, 2, "a desktop and a terminal")
+            let across = terminal.value as? String ?? ""
+            sleep(1)
+            shot(app, "ipad-40-terminal-across-\(look)")
+            XCUIDevice.shared.orientation = .portrait
+            sleep(2)
+            XCTAssertNotEqual(terminal.value as? String ?? "", across, "upright: another size")
+            shot(app, "ipad-41-terminal-upright-\(look)")
+            app.terminate()
+        }
+    }
+
+    private func waitForText(_ app: XCUIApplication, _ terminal: XCUIElement, _ text: String, _ name: String, timeout: TimeInterval = 20) {
+        expect(terminal, in: app, name, timeout: 20)
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if let value = terminal.value as? String, value.hasPrefix("phase=live"), value.contains(text) { return }
+            sleep(1)
+        }
+        shot(app, name + "-failed")
+        XCTFail("\(name): no \(text) – \(terminal.value as? String ?? "no value")")
+    }
+
     /// Waits until the session is live and shows a picture (the DEBUG probe of its screen: frames > 0, more than 5 % not one colour).
     private func waitForPicture(_ app: XCUIApplication, _ name: String, timeout: TimeInterval = 30) {
         let screen = item(app, "sessionScreen")

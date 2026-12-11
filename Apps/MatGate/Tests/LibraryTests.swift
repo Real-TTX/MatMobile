@@ -238,8 +238,8 @@ final class LibraryTests: XCTestCase {
         XCTAssertEqual(gateway.credentialId, UUID(uuidString: "e5f6a7b8-c9d0-4e1f-8a3b-4c5d6e7f8091"))
 
         let ssh = data.connections[3]
-        XCTAssertEqual(ssh.protocolKind, .other("Ssh"))
-        XCTAssertFalse(ssh.protocolKind.isSupported)
+        XCTAssertEqual(ssh.protocolKind, .ssh)
+        XCTAssertTrue(ssh.protocolKind.isSupported, "a terminal since 11.12.2026")
         XCTAssertEqual(ssh.effectivePort, 22)
         XCTAssertEqual(ssh.keyFile, #"C:\Users\anna\.ssh\id_ed25519"#)
 

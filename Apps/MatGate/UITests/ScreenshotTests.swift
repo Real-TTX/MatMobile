@@ -1,7 +1,7 @@
 import XCTest
 
 /// Walks through MatGate on the iPhone and keeps a screenshot of every screen in `SCREENSHOT_DIR`: the first start on this device (`MATGATE_RESET`,
-/// nothing kept), then the invented library of `MATGATE_DEMO` (folders, RDP and VNC, an SSH connection shown as unsupported, the invented Matgate
+/// nothing kept), then the invented library of `MATGATE_DEMO` (folders, RDP and VNC, an SSH connection opening the invented shell, the invented Matgate
 /// "Matgate Büro"), light and dark. No screen shows the address of a real server.
 final class ScreenshotTests: XCTestCase {
     private var environment: [String: String] { ProcessInfo.processInfo.environment }
@@ -333,6 +333,154 @@ final class ScreenshotTests: XCTestCase {
             item(app, "disconnect").tap()
             sleep(1)
         }
+    }
+
+    // MARK: - terminals (SSH)
+
+    /// The invented shell of `MATGATE_DEMO` ("NAS-Konsole"): its invented host key asked first (Vertrauen), the greeting and the prompt, `ls`
+    /// typed, Ctrl of the key bar and C (^C), the second page of the keys, the text size, held across (the server is told the new size); the
+    /// form of an SSH connection with its key. Light library, the terminal dark.
+    func test9Terminal() throws {
+        let app = launch(demo: true)
+        openConnection(app, "NAS-Konsole")
+        let trust = item(app, "certificateTrust")
+        expect(trust, in: app, "40-host-key")
+        sleep(1)
+        shot(app, "40-host-key")
+        trust.tap()
+
+        let terminal = item(app, "terminal")
+        waitForTerminal(app, terminal, containing: "demo@werkstatt", "41-terminal")
+        app.typeText("ls\n")
+        waitForTerminal(app, terminal, containing: "projekte", "41-terminal")
+        app.typeText("uptime\n")
+        waitForTerminal(app, terminal, containing: "12 days", "41-terminal")
+        sleep(1)
+        shot(app, "41-terminal")
+
+        item(app, "key.ctrl").tap()
+        XCTAssertTrue(item(app, "key.ctrl").isSelected, "Ctrl stays down for the next key")
+        app.typeText("c")
+        waitForTerminal(app, terminal, containing: "^C", "42-ctrl-c")
+        XCTAssertFalse(item(app, "key.ctrl").isSelected, "and lets go after it")
+        item(app, "key.page").tap()
+        expect(item(app, "key.f1"), in: app, "42-keys-page-2")
+        sleep(1)
+        shot(app, "42-keys-page-2")
+        item(app, "key.page").tap()
+
+        // the text size
+        item(app, "textSize").tap()
+        let larger = app.buttons["Größere Schrift"].firstMatch
+        expect(larger, in: app, "43-text-size")
+        larger.tap()
+        // and back: the tour keeps the default size
+        item(app, "textSize").tap()
+        let smaller = app.buttons["Kleinere Schrift"].firstMatch
+        expect(smaller, in: app, "43-text-size")
+        smaller.tap()
+
+        // held across: more columns, the shell is told (the demo answers stty size)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        expectSizeAnswer(app, terminal, command: "stty size", prefix: "", "44-across")
+        shot(app, "44-across")
+        XCUIDevice.shared.orientation = .portrait
+        sleep(1)
+
+        // exit: the shell ends, "Neu verbinden" brings a new one below a line
+        app.typeText("exit\n")
+        let reconnect = item(app, "reconnect")
+        expect(reconnect, in: app, "45-ended")
+        sleep(1)
+        shot(app, "45-ended")
+        reconnect.tap()
+        waitForTerminal(app, terminal, containing: "Neue Verbindung", "45-reconnected")
+        item(app, "disconnect").tap()
+
+        // the form of an SSH connection: the key section
+        let row = app.staticTexts["NAS-Konsole"].firstMatch
+        expect(row, in: app, "46-form")
+        row.press(forDuration: 1.2)
+        app.buttons["Bearbeiten"].firstMatch.tap()
+        expect(app.textFields["connectionName"], in: app, "46-form")
+        app.swipeUp()
+        expect(item(app, "importKey"), in: app, "46-form")
+        sleep(1)
+        shot(app, "46-form-ssh")
+        app.buttons["cancelConnection"].tap()
+    }
+
+    /// The throwaway SSH server (`MATGATE_LIVE_SSH=10.10.238.204:14854`, `MATGATE_LIVE_SSH_USER`, `MATGATE_LIVE_SSH_PASSWORD`): its host key asked
+    /// ("Nur diesmal"), signed in with the saved password, a command, `stty size` as the terminal says, the size after turning, exit. Its screens
+    /// show the test server: never for the docs.
+    func test10LiveSSH() throws {
+        try XCTSkipIf((environment["MATGATE_LIVE_SSH"] ?? "").isEmpty, "MATGATE_LIVE_SSH is not set")
+        let app = launch(demo: true, live: true)
+        openConnection(app, "Live SSH")
+        let once = item(app, "certificateOnce")
+        expect(once, in: app, "live-ssh-host-key", timeout: 30)
+        shot(app, "live-ssh-host-key")
+        once.tap()
+
+        let terminal = item(app, "terminal")
+        waitForTerminal(app, terminal, containing: "$", "live-ssh", timeout: 30)
+        app.typeText("echo MATGATE-$((6*7))\n")
+        waitForTerminal(app, terminal, containing: "MATGATE-42", "live-ssh")
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
+            XCUIDevice.shared.orientation = orientation
+            sleep(2)
+            expectSizeAnswer(app, terminal, command: "clear; echo SIZE $(stty size)", prefix: "SIZE ", "live-ssh-size-\(orientation.rawValue)")
+        }
+        XCUIDevice.shared.orientation = .portrait
+        shot(app, "live-ssh")
+        app.typeText("exit\n")
+        expect(item(app, "reconnect"), in: app, "live-ssh-ended")
+        XCTAssertTrue((item(app, "endReason").label).contains("beendet"), item(app, "endReason").label)
+        item(app, "disconnect").tap()
+    }
+
+    /// The DEBUG probe of the terminal: phase, size (columns x rows), text (the last lines).
+    private func terminalProbe(_ terminal: XCUIElement) -> [String: String] {
+        var values: [String: String] = [:]
+        let value = terminal.value as? String ?? ""
+        for part in value.split(separator: " ", maxSplits: 3) {
+            let pair = part.split(separator: "=", maxSplits: 1)
+            if pair.count == 2 { values[String(pair[0])] = String(pair[1]) }
+        }
+        if let range = value.range(of: "text=") { values["text"] = String(value[range.upperBound...]) }
+        return values
+    }
+
+    /// The size reaches the shell: the probe's `sent` (what the engine was told last) is the terminal's size, and `stty size` ("rows columns")
+    /// answers its columns. (Not its rows: XCUITest types with hardware key events, so iOS hides the on-screen keyboard while it types and the
+    /// terminal is taller for that moment – the shell rightly says so.)
+    private func expectSizeAnswer(_ app: XCUIApplication, _ terminal: XCUIElement, command: String, prefix: String, _ name: String) {
+        let end = Date().addingTimeInterval(20)
+        var last = ""
+        while Date() < end {
+            app.typeText(command + "\n")
+            sleep(2)
+            let values = terminalProbe(terminal)
+            last = terminal.value as? String ?? ""
+            let size = (values["size"] ?? "0x0").split(separator: "x")
+            guard size.count == 2, values["sent"] == values["size"], let text = values["text"] else { continue }
+            if text.range(of: NSRegularExpression.escapedPattern(for: prefix) + "[0-9]+ \(size[0])\\b", options: .regularExpression) != nil { return }
+        }
+        shot(app, name + "-failed")
+        XCTFail("\(name): the shell does not have the terminal's size – \(last)")
+    }
+
+    private func waitForTerminal(_ app: XCUIApplication, _ terminal: XCUIElement, containing text: String, _ name: String, timeout: TimeInterval = 15) {
+        expect(terminal, in: app, name, timeout: 20)
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            let values = terminalProbe(terminal)
+            if values["phase"] == "live", values["text"]?.contains(text) == true { return }
+            usleep(300_000)
+        }
+        shot(app, name + "-failed")
+        XCTFail("\(name): no \(text) – \(terminal.value as? String ?? "no value")")
     }
 
     private func openConnection(_ app: XCUIApplication, _ name: String) {

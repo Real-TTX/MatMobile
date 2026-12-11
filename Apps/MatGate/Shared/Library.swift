@@ -49,11 +49,12 @@ struct NetDate: Codable, Hashable, Comparable, Sendable {
     }
 }
 
-/// The protocol of a connection, stored by its name as ThixGate's `ConnectionProtocol` ("Rdp", "Vnc", …). MatGate opens RDP and VNC; the others
-/// (SSH, files, websites, databases of ThixGate) are kept as they are and shown as not supported.
+/// The protocol of a connection, stored by its name as ThixGate's `ConnectionProtocol` ("Rdp", "Vnc", "Ssh", …). MatGate opens RDP, VNC and SSH; the others
+/// (files, websites, databases of ThixGate) are kept as they are and shown as not supported.
 enum RemoteProtocol: Hashable, Sendable, Codable {
     case rdp
     case vnc
+    case ssh
     case other(String)
 
     /// ThixGate's names in the order of its enum (its numbers, for a file written with numbers).
@@ -63,6 +64,7 @@ enum RemoteProtocol: Hashable, Sendable, Codable {
         switch name.lowercased() {
         case "rdp": self = .rdp
         case "vnc": self = .vnc
+        case "ssh": self = .ssh
         default: self = .other(Self.thixGateNames.first { $0.caseInsensitiveCompare(name) == .orderedSame } ?? name)
         }
     }
@@ -90,12 +92,16 @@ enum RemoteProtocol: Hashable, Sendable, Codable {
         switch self {
         case .rdp: return "Rdp"
         case .vnc: return "Vnc"
+        case .ssh: return "Ssh"
         case .other(let name): return name
         }
     }
 
-    /// What MatGate opens: RDP and VNC.
-    var isSupported: Bool { self == .rdp || self == .vnc }
+    /// What MatGate opens: RDP, VNC and SSH (a terminal).
+    var isSupported: Bool { self == .rdp || self == .vnc || self == .ssh }
+
+    /// A terminal, not a desktop.
+    var isTerminal: Bool { self == .ssh }
 
     /// RDP and SMB have a domain.
     var hasDomain: Bool { self == .rdp || self == .other("Smb") }
@@ -133,6 +139,7 @@ enum RemoteProtocol: Hashable, Sendable, Codable {
         case .rdp: return "desktopcomputer"
         // Matgate's icons: a remote desktop a screen, VNC a television
         case .vnc: return "tv"
+        case .ssh: return "terminal"
         case .other(let name):
             switch name {
             case "Ssh": return "terminal"

@@ -21,6 +21,10 @@ packages:
   # MatGate's engines (RDP, VNC, a session on Matgate): Swift ports of Matgate's Mat.Remote, tested on the Mac with swift test (scripts/mac-package.sh)
   MatRemote:
     path: Packages/MatRemote
+  # MatGate's terminal (SSH): the emulator, its view on iOS and the keyboard (MIT); v1.10.1 is the last release without build plugins
+  SwiftTerm:
+    url: https://github.com/migueldeicaza/SwiftTerm
+    exactVersion: 1.10.1
   # SMB2 in Swift (MIT): the backup onto a NAS without a server ("Light")
   SMBClient:
     url: https://github.com/kishikawakatsumi/SMBClient
@@ -460,6 +464,9 @@ targets:
       - package: MatKit
       - package: MatRemote
         product: MatRemote
+      - package: MatRemote
+        product: MatSSH
+      - package: SwiftTerm
     info:
       path: Apps/MatGate/App/Info.plist
       properties:

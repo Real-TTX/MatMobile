@@ -75,9 +75,10 @@ final class AppModel {
 
     // MARK: - the own library
 
-    /// Saves a connection; the password goes into the keychain only with "Im Schlüsselbund speichern" (off: a saved one is forgotten).
+    /// Saves a connection; the password goes into the keychain only with "Im Schlüsselbund speichern" (off: a saved one is forgotten). An SSH key
+    /// (`key`): `.set` keeps the text of the file in the keychain, `.remove` forgets it and its passphrase.
     @discardableResult
-    func save(_ connection: RemoteConnection, password: String, keepPassword: Bool) async throws -> RemoteConnection {
+    func save(_ connection: RemoteConnection, password: String, keepPassword: Bool, key: KeyChange = .keep) async throws -> RemoteConnection {
         // ThixGate checks that a connection "über Matgate" names one of its accounts; a connection of ThixGate's library names ThixGate's accounts,
         // which this device does not have – MatGate keeps such fields as they are (it opens the connection directly)
         let saved = try await library.save(connection, accounts: nil)
@@ -86,7 +87,12 @@ final class AppModel {
                 vault.setPassword(password, for: saved.id)
             }
         } else {
-            vault.forget(saved.id)
+            vault.forgetPassword(saved.id)
+        }
+        switch key {
+        case .keep: break
+        case .set(let text): vault.setPrivateKey(text, for: saved.id)
+        case .remove: vault.setPrivateKey(nil, for: saved.id)
         }
         data = await library.read()
         markStarted()
@@ -237,4 +243,12 @@ extension AppModel {
         #endif
         return AppModel(folder: AppGroup.folder, accountSecrets: AppGroup.matgateKeychain, vaultSecrets: AppGroup.vaultKeychain, temporary: false)
     }
+}
+
+/// What saving a connection does with its SSH key in the keychain.
+enum KeyChange: Equatable {
+    case keep
+    /// The text of a key file (imported or pasted).
+    case set(String)
+    case remove
 }

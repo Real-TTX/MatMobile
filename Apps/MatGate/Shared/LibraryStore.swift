@@ -37,14 +37,16 @@ enum LibraryRules {
                 c.monitors = ""
                 c.drives = ""
             }
-            c.keyFile = ""
+            if c.protocolKind != .ssh {
+                c.keyFile = ""
+            }
             c.url = ""
             c.rootPath = ""
             c.database = ""
         }
 
         // a session on Matgate is for remote desktops über Matgate only
-        if c.via == .direct || !c.protocolKind.isSupported {
+        if c.via == .direct || !c.protocolKind.isSupported || c.protocolKind.isTerminal {
             c.sessionOnMatgate = false
         }
         if c.via == .direct {

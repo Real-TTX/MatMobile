@@ -42,8 +42,12 @@ enum ConnectionEntry: Identifiable, Hashable, Sendable {
         }
     }
 
-    /// RDP and VNC open; the others are shown, not opened ("in MatGate noch nicht").
-    var isSupported: Bool { protocolKind.isSupported }
+    /// RDP, VNC and SSH open; the others are shown, not opened ("in MatGate noch nicht"). An SSH connection of a Matgate not yet: Matgate's app
+    /// API has no terminal for a device token (its SSH terminal takes a browser's sign-in only – docs/MATGATE.md › 16).
+    var isSupported: Bool {
+        if case .matgate = self, protocolKind.isTerminal { return false }
+        return protocolKind.isSupported
+    }
 
     /// What a row says under the name: the address (a Matgate's connection: the host Matgate goes to).
     var address: String {

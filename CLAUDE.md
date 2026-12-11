@@ -531,6 +531,13 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
     second connection –, Tight/ZRLE/Hextile/RRE/CopyRect/Raw, cursor, desktop size, fence, extended clipboard).
   - `MatgateScreen`: Matgate's screen socket `/app/api/screen/{id}` as ThixGate `ThixGate.Core/Business/MatgateScreen.cs` (`MatgateScreenBackend`,
     `WebSocketChannel` – `NWProtocolWebSocket` with the Bearer header –, `ScreenWire`, `TileDecoder`, `ScreenJSON`).
+  - `MatSSH` (its own product – only it pulls in SwiftNIO; our own, no C# – Matgate's `EndpointMapping.Ssh.cs` is the reference of behaviour):
+    `SSHTerminal` on SwiftNIO SSH 0.15.4 (Apache 2.0) over NIO Transport Services (Network.framework): host key → `SSHHost.trust`
+    (`SSHHostKey`: SHA-256 hex + OpenSSH's "SHA256:…"), sign-in key first (passphrase asked, three tries) then the stored password once then asked
+    three times (cancel = `.cancelled`, out of tries = `.logonFailure`; MatGate closes the connection itself when it gives up), a PTY
+    (`xterm-256color`) and a shell, `resize` = window change, `exit N`/signal = `.remoteClosed("exit N")` (never reconnected by itself).
+    `SSHPrivateKey`: OpenSSH files (bcrypt_pbkdf ported from OpenBSD – `BcryptPBKDF`, `BlowfishConstants` from π – AES CTR/CBC), PKCS#8, SEC1;
+    Ed25519 and ECDSA only – SwiftNIO SSH signs nothing else: RSA is refused with words, no keyboard-interactive (docs/MATGATE.md › 16).
   - **The contract**: `ScreenBackend` (`connect(host:)`, `run() -> EndReason`, `send(RemoteInput)`, `resize(to:)`, `setClipboard(_:paste:)`,
     `secureAttention()`, `requestFullUpdate()`, `setQuality(_:)`, `close()`, `framebuffer`, `capabilities`), `ScreenHost` (`credentials`, `trust`,
     `event`), `RemoteInput` (the browser's `t` = m/b/w/k/u/r), `BackendEvent`, `EndReason`, `ScreenError`. The app talks to the engines only through it.
@@ -540,7 +547,7 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   (`NetDate` keeps the text it came as while unchanged – seven digits of a second, the offset), enums by name (numbers read too). `RemoteFolder`,
   `RemoteConnection` with ALL of ThixGate's fields (monitors, drives, key file, URL … kept) and MatGate's own `PointerMode`/`CmdKey`/`GfxVideo` (written
   only when set), unknown keys of every record in `others`; `LibraryData` keeps ThixGate's credentials, tombstones and sync marks as they came.
-  `RemoteProtocol`: `rdp`, `vnc`, `other(name)` – ThixGate's other protocols are kept and shown dimmed ("In MatGate noch nicht"). `LibraryRules` =
+  `RemoteProtocol`: `rdp`, `vnc`, `ssh` (`isTerminal`), `other(name)` – ThixGate's other protocols are kept and shown dimmed ("In MatGate noch nicht"); an SSH connection keeps `KeyFile` (the NAME of the key here, its text in the vault). `LibraryRules` =
   ThixGate's `Normalize` + `Validate` (name ≤ 120, its host pattern, port, resolution `auto|native|WxH`, notes ≤ 4000, folders: no twin names on a
   level, no folder in itself) with English keys (German "du"); `NextStamp`; deleting a folder moves its content up; deletes leave ThixGate's tombstones.
   `LibraryStore` is an actor writing atomically into `MatGate/` of the app group; a broken file is kept as `library.json.broken-<time>`. A connection
@@ -596,8 +603,20 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   `toLibrary`/`switchSession`/`keyboard`/`pointerMode`/`secureAttention`/`paste`/`display`/`disconnect`, `showToolbar`; iPad: a tab strip
   `sessionTabs` above the session, "In neuem Fenster öffnen"; one view shows a session at a time – `claim`; a window that closes hands it back to the tab on screen; black only behind the picture – painted into
   the safe areas it greyed the light window under iPadOS 26's glass). DEBUG: `MATGATE_DEMO` opens every
-  invented connection as `DemoBackend`; `MATGATE_LIVE_VNC` (+ `_PASSWORD`) and `MATGATE_LIVE_RDP_TLS` (+ `_USER`, `_PASSWORD`) add "Live VNC"/"Live
-  RDP" to the demo library (`DebugHooks.liveConnections`).
+  invented connection as `DemoBackend` ("NAS-Konsole" as `DemoTerminal`, an invented shell that asks an invented host key); `MATGATE_LIVE_VNC` (+ `_PASSWORD`), `MATGATE_LIVE_RDP_TLS` (+ `_USER`, `_PASSWORD`) and `MATGATE_LIVE_SSH` (+ `_USER`, `_PASSWORD`) add "Live VNC"/"Live
+  RDP"/"Live SSH" to the demo library (`DebugHooks.liveConnections`).
+- **Terminals (SSH)** (`Session/TerminalModel.swift`, `TerminalSessionView.swift`, `DemoTerminal.swift`; docs/MATGATE.md › 16): an own SSH
+  connection opens a `TerminalModel` (the manager keeps it beside the desktop models: `terminal(_:)`, the same `sessions`, caps and background) –
+  `SessionView` only branches to `TerminalScreen`. The model OWNS SwiftTerm's view (`MatTerminalView`, SwiftTerm 1.10.1, MIT – the last release
+  without build plugins): screen and scrollback stay while views come and go (`TerminalContainer` re-parents it; `claim` as for desktops); a
+  steady cursor (a blinking one keeps XCUITest from ever seeing the app idle); Option left to the keyboard layout (`optionAsMetaKey = false`).
+  Sheets: `CredentialSheet` (reused), `PassphraseSheet`, `HostKeySheet` (the known hosts under `ssh://host:port`, "SHA256:…"). The size in
+  characters follows the view (turning, keyboard, text size 9–28 pt `terminal.fontSize`) → a window change. `TerminalKeyBarView`: Esc, Tab, Ctrl/Alt
+  sticky (SwiftTerm's modifiers), arrows, | ~ / -, page 2 Pos1/Ende/Bild/Entf/F1–F12 (iPad: one row of all), `UIPasteControl` →
+  `paste(itemProviders:)` (bracketed), hide. "Neu verbinden" = a new shell under "— Neue Verbindung —"; no reconnect by itself (a new connection is
+  a new shell); suspended when iOS's time is up, connected again on return. The form: SSH with the section Schlüssel (import a file, paste, remove;
+  `Vault` `key:<uuid>`, `passphrase:<uuid>`; `AppModel.save(…, key: KeyChange)`). A Matgate's SSH connections stay dimmed: Matgate's app API has no
+  terminal for a device token (the server change is proposed in docs/MATGATE.md › 16). Licences: `Resources/ThirdPartyNotices.txt` under Lizenzen.
 - DEBUG hooks (`App/DebugHooks.swift`): `MATGATE_RESET=1` (a first start; everything in a throwaway folder and memory), `MATGATE_DEMO=1` (an invented
   library – Büro, Zuhause/Werkstatt, RDP, VNC, an SSH one – and the invented Matgate "Matgate Büro" with its library, never refreshed; seeded anew each
   start), `MATGATE_SERVER` + `MATGATE_TOKEN` (the test Matgate as account `DebugHooks.testAccountID`, kept only with `MATGATE_KEEP=1`),
@@ -606,7 +625,9 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   TOKEN|NO_BROWSER|APPEARANCE|NARROW|DEMO|RENDER|LIVE_…)` or `gate.example.invalid`.
 - **Live variables** (only for the TEST Matgate and the throwaway targets of `docs/MATGATE.md` › 15; never a real Matgate): the app's tests read
   `MATGATE_SERVER` + `MATGATE_TOKEN` (`LiveMatgateAPITests`; `MATGATE_REVOKE_DEVICE` names the device it signs in and revokes) and
-  `MATGATE_SIGNIN_SERVER` (`MatgateSignInTests`); the engines' tests `MATGATE_LIVE_RDP_TLS`, `MATGATE_LIVE_RDP_NLA`, `MATGATE_LIVE_VNC`
+  `MATGATE_SIGNIN_SERVER` (`MatgateSignInTests`); `MATGATE_LIVE_SSH` (+ `_USER`, `_PASSWORD`; `test10LiveSSH`; the engine's `LiveSSHTests` also
+  `MATGATE_LIVE_SSH_KEYS`, the Mac's throwaway keys `~/matgate-ssh-test/keys`) = the throwaway SSH server ve-docker-2 `~/matgate-ssh-test`
+  (`10.10.238.204:14854`, demo / demo-ssh-pw); the engines' tests `MATGATE_LIVE_RDP_TLS`, `MATGATE_LIVE_RDP_NLA`, `MATGATE_LIVE_VNC`
   (+ `_PASSWORD`), `MATGATE_NLA_TEST_HOST`/`_USER`/`_PASSWORD`/`_DOMAIN`/`_SECOND_HOST`, `MATGATE_LIVE_SERVER`/`_TOKEN`/`_CONNECTION`/
   `_CONNECTION_ASK`, `MATGATE_GRAPHICS_BENCHMARK`. The token comes from `MATGATE_TEST_DEVICE="MatGate-<name>" node scripts/matgate-test-token.mjs
   http://10.10.238.204:14850 [--seed]` (signs in as admin@example.com / Start12345, allows a `matgate-ios` device, prints ONLY the token; one device
@@ -732,11 +753,13 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   Screenshots: `ScreenshotTests` (`test1FirstStart` with `MATGATE_RESET`: welcome, sign-in, empty, the form, the first connection; `test2Library` /
   `test3LibraryDark` with `MATGATE_DEMO`: library, the Matgate, a folder, the menu, the form, a session, sessions, settings, search;
   `test4DemoSession`/`test5DemoSessionDark`: a picture, a click, typing, the key bar and its second page, the display menu, held across;
-  `test6LiveVNC`, `test7LiveRDP` (needs the RDP engine), `test8Matgate` ("Test VNC", "Test RDP" of the test Matgate) – skipped without their
-  variables, their screens `live-*` never for the docs), `SessionModelTests` (a fake backend and clock) and
+  `test6LiveVNC`, `test7LiveRDP` (needs the RDP engine), `test8Matgate` ("Test VNC", "Test RDP" of the test Matgate), `test9Terminal` (the demo shell:
+  host key, `ls`, Ctrl+C from the bar, page 2, text size, across, exit and "Neu verbinden", the SSH form – 40…46), `test10LiveSSH` – skipped without their
+  variables, their screens `live-*` never for the docs), `SessionModelTests` (a fake backend and clock), `TerminalModelTests` (a fake SSH backend) and
   `SCREENSHOT_CLASS=IPadScreenshotTests` on the iPad simulator (sidebar, a folder, the Matgate, a session across and upright, settings – light and dark –,
+  `test4Terminal` a desktop and a terminal in two tabs,
   `test3Narrow`). The engines are tested with `swift test` on the Mac (no simulator): `MAC_PKG_DIR=Development/MatRemote-<name>
-  scripts/mac-package.sh MatRemote test --filter <Module>Tests` (MatRemoteCoreTests, MatRDPTests, MatVNCTests, MatgateScreenTests; every `MATGATE_*`
+  scripts/mac-package.sh MatRemote test --filter <Module>Tests` (MatRemoteCoreTests, MatRDPTests, MatVNCTests, MatgateScreenTests, MatSSHTests; every `MATGATE_*`
   goes along; `MAC_TAIL` lines of output; a release run: `test -c release -Xswiftc -enable-testing`). Parallel work: a Mac folder each
   (`MAC_DIR`, `MAC_PKG_DIR`), one build at a time per folder; the two MatGate simulators are shared – check `ssh mac-mini "pgrep -fl xcodebuild"`
   first, else `xcrun simctl create "MatGate <name> iPhone" com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max

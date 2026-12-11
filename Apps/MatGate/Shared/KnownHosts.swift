@@ -42,10 +42,11 @@ final class KnownHosts: @unchecked Sendable {
         entries = (try? Self.decoder.decode([String: Entry].self, from: Data(contentsOf: file))) ?? [:]
     }
 
-    /// `host:port` as the key: the host in lowercase, an IPv6 address in brackets.
-    static func key(host: String, port: Int) -> String {
+    /// `host:port` as the key: the host in lowercase, an IPv6 address in brackets; an SSH host key under `ssh://host:port` (a key is no certificate,
+    /// and a server may have both on one address).
+    static func key(host: String, port: Int, scheme: String = "") -> String {
         let host = host.trimmingCharacters(in: CharacterSet(charactersIn: "[] ")).lowercased()
-        return (host.contains(":") ? "[\(host)]" : host) + ":\(port)"
+        return (scheme.isEmpty ? "" : scheme + "://") + (host.contains(":") ? "[\(host)]" : host) + ":\(port)"
     }
 
     /// A fingerprint as it is compared: hex without separators, lowercase.
@@ -61,8 +62,8 @@ final class KnownHosts: @unchecked Sendable {
 
     /// What the certificate is to this device. A fingerprint that is not one (empty, cut short, garbage) is never `.known` – an empty one would
     /// otherwise match an entry that normalised to empty.
-    func verdict(host: String, port: Int, sha256: String) -> Verdict {
-        let key = Self.key(host: host, port: port)
+    func verdict(host: String, port: Int, sha256: String, scheme: String = "") -> Verdict {
+        let key = Self.key(host: host, port: port, scheme: scheme)
         guard let entry = lock.withLock({ entries[key] }) else {
             return .unknown
         }
@@ -72,12 +73,12 @@ final class KnownHosts: @unchecked Sendable {
 
     /// Trusts a certificate at this host and port; false (nothing kept) for a value that is no SHA-256 fingerprint.
     @discardableResult
-    func trust(host: String, port: Int, sha256: String, subject: String = "", now: Date = Date()) -> Bool {
+    func trust(host: String, port: Int, sha256: String, subject: String = "", scheme: String = "", now: Date = Date()) -> Bool {
         guard Self.isFingerprint(sha256) else {
             return false
         }
 
-        let key = Self.key(host: host, port: port)
+        let key = Self.key(host: host, port: port, scheme: scheme)
         change { $0[key] = Entry(sha256: Self.normalized(sha256), subject: subject, trustedAt: now) }
         return true
     }
@@ -106,6 +107,25 @@ final class KnownHosts: @unchecked Sendable {
             index = next
         }
         return pairs.joined(separator: ":")
+    }
+
+    /// An SSH host key's fingerprint as OpenSSH writes it ("SHA256:" + base64 without padding – what `ssh-keygen -lf` shows on the server).
+    static func sshDisplay(_ sha256: String) -> String {
+        let hex = normalized(sha256)
+        guard hex.count == 64 else { return display(sha256) }
+        var bytes: [UInt8] = []
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            bytes.append(UInt8(hex[index..<next], radix: 16) ?? 0)
+            index = next
+        }
+        return "SHA256:" + Data(bytes).base64EncodedString().replacingOccurrences(of: "=", with: "")
+    }
+
+    /// The fingerprint of an entry as it is shown: an SSH host key as OpenSSH writes it, a certificate in hex pairs.
+    static func display(key: String, sha256: String) -> String {
+        key.hasPrefix("ssh://") ? sshDisplay(sha256) : display(sha256)
     }
 
     private static let encoder: JSONEncoder = {
