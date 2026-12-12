@@ -19,6 +19,8 @@ final class RenderView: UIView {
 
     /// How many times the picture was drawn (the DEBUG probe).
     private(set) var drawn = 0
+    /// How many of them showed something new of the remote desktop (not only a zoom or a pan): the meter's pictures a second.
+    private(set) var pictures = 0
 
     override init(frame: CGRect) {
         var useMetal = true
@@ -126,6 +128,7 @@ final class RenderView: UIView {
             CATransaction.commit()
         }
         drawn += 1
+        if !dirty.isEmpty { pictures += 1 }
     }
 
     /// The framebuffer as a CGImage (BGRX → 32 bits little-endian, alpha skipped).

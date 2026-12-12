@@ -10,6 +10,59 @@ public enum NetworkTransport {
     /// Connects to `host:port` within `timeout`. With `tls`, the connection can later turn into TLS (`startTLS`); the TLS handshake gets the same
     /// `timeout` (not counting the time `TLSSettings.check` takes – a person may be deciding).
     public static func connect(host: String, port: Int, timeout: Duration = .seconds(10), tls: TLSSettings? = nil) async throws -> StartTLSStream {
+        do {
+            if !systemLookup && !isAddress(host) { throw ScreenError(.network, unknownName) }
+            return try await open(host: host, name: host, port: port, timeout: timeout, tls: tls)
+        } catch let error as ScreenError where error.message == unknownName || (error.message == noAnswer && asksFurther(host)) {
+            // A name the system could not resolve (or whose lookup only hung until the timeout). iOS asks every *.local name only by multicast
+            // DNS, never the network's DNS server: with a router's search domain "Schmoldt.local", "pc-terminal" becomes
+            // "pc-terminal.schmoldt.local", which no one answers by multicast, while the router's DNS server knows it (the Mac asks the server
+            // and gets it). So, as Microsoft's RDP client finds it:
+            // 1. the network's DNS servers asked directly (`UnicastDNS`), with the search domains – an answer in milliseconds;
+            // 2. a bare name once more as "<name>.local" – the computer answers it itself (Windows 10/11 and macOS by multicast DNS).
+            // The certificate, the known hosts and SNI keep the name given.
+            if let address = await UnicastDNS.ipv4(for: host).address {
+                // found: what this connection then says (refused, no answer, TLS) is the answer
+                return try await open(host: host, name: address, port: port, timeout: timeout, tls: tls)
+            }
+            guard let local = localName(for: host) else { throw error }
+            do {
+                return try await open(host: host, name: local, port: port, timeout: timeout, tls: tls)
+            } catch let second as ScreenError where second.message == unknownName || second.message == noAnswer {
+                // nobody answered "<name>.local" either (multicast DNS gives no "no such name": it waits): the name is not known
+                throw error
+            }
+        }
+    }
+
+    /// The message of a name the system could not resolve (`NWError.dns`).
+    static let unknownName = "The host's name is not known."
+    static let noAnswer = "The host did not answer in time."
+
+    /// Tests only: false = the system's resolver "does not know" any name (as an iPhone with a .local search domain), so the fallbacks run.
+    nonisolated(unsafe) static var systemLookup = true
+
+    /// An IPv4 or IPv6 address as typed – never looked up.
+    static func isAddress(_ host: String) -> Bool {
+        IPv4Address(host) != nil || IPv6Address(host) != nil
+    }
+
+    /// A hanging lookup is worth the fallbacks only for a bare name or a name under .local (the cases iOS sends to multicast DNS).
+    static func asksFurther(_ host: String) -> Bool {
+        localName(for: host) != nil || host.lowercased().hasSuffix(".local")
+    }
+
+    /// "<name>.local" for a bare computer name – no dot, no colon (IPv6), not only digits; nil for anything else. Public: an engine names it in
+    /// its message when neither name was found, so a report says this build asked for it.
+    public static func localName(for host: String) -> String? {
+        let name = host.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty, !name.contains("."), !name.contains(":"), !name.allSatisfy(\.isNumber),
+              name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }
+        return name + ".local"
+    }
+
+    /// One try: `name` is what is resolved, `host` what the certificate is checked for.
+    private static func open(host: String, name: String, port: Int, timeout: Duration, tls: TLSSettings?) async throws -> StartTLSStream {
         // 1…65535 – a port out of range is refused, not clamped to 65535.
         guard (1...65535).contains(port), let nwPort = NWEndpoint.Port(rawValue: UInt16(port)) else {
             throw ScreenError(.network, "The port \(port) is not valid.")
@@ -37,22 +90,34 @@ public enum NetworkTransport {
         } else {
             parameters = NWParameters(tls: nil, tcp: tcp)
         }
-        let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: parameters)
+        let connection = NWConnection(host: NWEndpoint.Host(name), port: nwPort, using: parameters)
         let stream = NetworkStream(connection: connection, link: link, timeout: timeout)
         try await stream.open(timeout: timeout)
         return stream
     }
 
-    /// errSSLIllegalParam: the system's TLS ended the handshake with "illegal parameter".
+    /// errSSLIllegalParam: the system's TLS ended the handshake with "illegal parameter" (BoringSSL's KEY_USAGE_BIT_INCORRECT among others).
     public static let tlsIllegalParameter: Int32 = -9830
 
-    /// True for the failure of a TLS 1.3 handshake with a server whose certificate has no "digital signature" key usage – Windows' own
-    /// self-signed RDP certificate has only "key encipherment, data encipherment". In TLS 1.3 the server signs with that key; the system's TLS
-    /// (BoringSSL) holds the key usage to it and aborts with "illegal parameter" before the certificate is even shown to the check, where
-    /// OpenSSL (Matgate's .NET on Linux) and Schannel (mstsc) do not look. TLS 1.2 is not held to it: the RDP engine tries again with 1.2.
-    public static func isTLS13KeyUsageRefusal(_ error: Error) -> Bool {
-        (error as? ScreenError)?.tlsStatus == tlsIllegalParameter
+    /// True when the system's TLS itself ended the handshake (`NWError.tls`: an OSStatus in `ScreenError.tlsStatus`) – not a certificate the
+    /// check refused, not the network. The case it is for: a TLS 1.3 handshake with a server whose certificate has no "digital signature" key
+    /// usage – Windows' own self-signed RDP certificate has only "key encipherment, data encipherment". In TLS 1.3 the server signs with that key;
+    /// the system's TLS (BoringSSL) holds the key usage to it and aborts with "illegal parameter" (-9830) before the certificate is even shown to
+    /// the check, where OpenSSL (Matgate's .NET on Linux) and Schannel (mstsc) do not look. In TLS 1.2 Windows then picks RSA key exchange
+    /// (TLS_RSA_WITH_AES_256_GCM_SHA384), which needs "key encipherment" only: the RDP engine tries again with 1.2 after ANY such failure, as a
+    /// device may say it with another code than the Mac and the simulator.
+    public static func isTLSHandshakeFailure(_ error: Error) -> Bool {
+        (error as? ScreenError)?.tlsStatus != nil
     }
+
+    /// What a TLS 1.2 connection (`TLSSettings.maximumTLS12`) offers, in order: ECDHE (forward secrecy) first, then RSA key exchange for a
+    /// certificate that cannot sign (Windows' own RDP certificate) – the suites Windows 11 enables, AEAD before CBC.
+    static let tls12Suites: [tls_ciphersuite_t] = [
+        .ECDHE_ECDSA_WITH_AES_256_GCM_SHA384, .ECDHE_ECDSA_WITH_AES_128_GCM_SHA256, .ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
+        .ECDHE_RSA_WITH_AES_256_GCM_SHA384, .ECDHE_RSA_WITH_AES_128_GCM_SHA256, .ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
+        .RSA_WITH_AES_256_GCM_SHA384, .RSA_WITH_AES_128_GCM_SHA256, .RSA_WITH_AES_256_CBC_SHA256, .RSA_WITH_AES_128_CBC_SHA256,
+        .RSA_WITH_AES_256_CBC_SHA, .RSA_WITH_AES_128_CBC_SHA,
+    ]
 
     /// TLS 1.0 (0x0301) without the deprecation warning of its name: only when `minimumTLS12` is off.
     static let tlsVersion10 = tls_protocol_version_t(rawValue: 0x0301)!
@@ -70,6 +135,13 @@ public enum NetworkTransport {
         sec_protocol_options_set_min_tls_protocol_version(security, settings.minimumTLS12 ? .TLSv12 : tlsVersion10)
         if settings.maximumTLS12 {
             sec_protocol_options_set_max_tls_protocol_version(security, .TLSv12)
+            // The suites named, not the system's default: Windows' own RDP certificate cannot sign ("digital signature" missing), so in TLS 1.2
+            // Windows picks RSA key exchange (TLS_RSA_WITH_AES_256_GCM_SHA384), which needs "key encipherment" only. The Mac and the simulator
+            // offer it by default; a device whose default list leaves it out would get an ECDHE suite signed with that key – refused again with
+            // -9830. ECDHE first: a server whose certificate can sign keeps forward secrecy.
+            for suite in NetworkTransport.tls12Suites {
+                sec_protocol_options_append_tls_ciphersuite(security, suite)
+            }
         }
         // Every connection shows its certificate: a session resumed from an earlier connection may skip the verify block – no decision
         // asked and no public key for CredSSP.
@@ -212,10 +284,11 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
         case .posix(let code) where code == .ECONNREFUSED: return "The host refused the connection."
         case .posix(let code) where code == .ETIMEDOUT: return "The host did not answer in time."
         case .posix(let code) where code == .EHOSTUNREACH || code == .ENETUNREACH: return "The host cannot be reached."
-        case .dns: return "The host's name is not known."
+        case .dns: return NetworkTransport.unknownName
         case .tls(let status):
             let text = SecCopyErrorMessageString(status, nil) as String? ?? "OSStatus \(status)"
-            return "TLS failed: \(text)"
+            // The code too: the text is the system's, in its language, and two codes may read alike.
+            return "TLS failed: \(text) (\(status))"
         default: return error.localizedDescription
         }
     }

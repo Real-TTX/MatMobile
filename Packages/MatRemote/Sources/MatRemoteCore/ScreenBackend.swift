@@ -102,7 +102,17 @@ public struct SessionStats: Sendable, Equatable {
     public var kbps: Double
     /// Round trip in milliseconds, when known.
     public var rttMs: Double?
-    public init(fps: Double = 0, kbps: Double = 0, rttMs: Double? = nil) { self.fps = fps; self.kbps = kbps; self.rttMs = rttMs }
+    /// Matgate's screen.stats (nil where the backend does not say): the way on from Matgate to the remote desktop (hostRtt), what one picture
+    /// cost to make (agentMs), the encoder, the frames a second asked for (fpsLimit).
+    public var hostRttMs: Double?
+    public var agentMs: Double?
+    public var encoder: String?
+    public var fpsLimit: Double?
+    public init(fps: Double = 0, kbps: Double = 0, rttMs: Double? = nil, hostRttMs: Double? = nil, agentMs: Double? = nil, encoder: String? = nil,
+                fpsLimit: Double? = nil) {
+        self.fps = fps; self.kbps = kbps; self.rttMs = rttMs
+        self.hostRttMs = hostRttMs; self.agentMs = agentMs; self.encoder = encoder; self.fpsLimit = fpsLimit
+    }
 }
 
 /// What a backend tells its host. Called on any thread; the host hops to its own.
@@ -164,8 +174,8 @@ public struct ScreenError: Error, Sendable, Equatable, CustomStringConvertible {
     }
     public var kind: Kind
     public var message: String
-    /// The system's code when the TLS handshake failed (`NWError.tls`), else nil – RDP falls back to TLS 1.2 on one of them
-    /// (`NetworkTransport.isTLS13KeyUsageRefusal`).
+    /// The system's code when the TLS handshake failed (`NWError.tls`), else nil – RDP falls back to TLS 1.2 on any of them
+    /// (`NetworkTransport.isTLSHandshakeFailure`).
     public var tlsStatus: Int32?
     public init(_ kind: Kind, _ message: String, tlsStatus: Int32? = nil) { self.kind = kind; self.message = message; self.tlsStatus = tlsStatus }
     public var description: String { message }

@@ -104,10 +104,36 @@ SecureTransport fallback was never built). There is no C# to port here – Matga
   it): the certificate Windows makes for RDP (`CN=<computer>`, self-signed, RSA) has the key usage "key encipherment, data encipherment" and no
   "digital signature". Windows speaks TLS 1.3 for RDP, where the server SIGNS with that key; the system's TLS (BoringSSL) holds the key usage to it and
   ends the handshake with errSSLIllegalParam (-9830) – before the verify block, so nobody was asked. OpenSSL (Matgate's .NET on Linux, ThixGate's
-  FreeRDP) and Schannel (mstsc) do not look. TLS 1.2 is not held to it. So `RdpClient.openTransport` tries TLS 1.3 and, on exactly that code
-  (`ScreenError.tlsStatus`, `NetworkTransport.isTLS13KeyUsageRefusal`), connects again with `TLSSettings.maximumTLS12` (the X.224 negotiation
-  anew, the certificate checked as always) and keeps `host:port` in `RdpClient.tls12Servers` for the app's lifetime (a reconnect goes with 1.2 at
-  once). Another TLS failure is told as before; a server whose certificate has the right key usage keeps TLS 1.3. Tests `RdpTLSFallbackTests`.
+  FreeRDP) and Schannel (mstsc) do not look (the simulator logs BoringSSL's `KEY_USAGE_BIT_INCORRECT`). In TLS 1.2 Windows picks RSA key exchange
+  for that certificate (`TLS_RSA_WITH_AES_256_GCM_SHA384`, 0x9d – it signs nothing, "key encipherment" is enough). So `RdpClient.openTransport`
+  tries TLS 1.3 and, on ANY failure of the system's TLS itself (`ScreenError.tlsStatus` set, `NetworkTransport.isTLSHandshakeFailure` – not a
+  certificate the check refused, not the network), connects again with `TLSSettings.maximumTLS12` (the X.224 negotiation anew, the certificate
+  checked as always) and keeps `host:port` in `RdpClient.tls12Servers` for the app's lifetime (a reconnect goes with 1.2 at once). The first build
+  (20261211.1406) tried again only on -9830 – the user still saw the error on the device (the Mac and the simulator got through), hence any code. The
+  error names the code ("TLS failed: illegal parameter (-9830)") and, after the second try, "failed with TLS 1.2 too" – so a report says which build
+  and which try it was. The TLS 1.2 try offers a list of its own (`NetworkTransport.tls12Suites`: ECDHE first, then RSA key exchange), not the
+  system's default – a device whose default leaves RSA key exchange out would get an ECDHE suite signed with that key and -9830 again. A server whose
+  certificate has the right key usage keeps TLS 1.3. Tests `RdpTLSFallbackTests`; end to end: `test7LiveRDP` with `MATGATE_LIVE_RDP_TLS` = such a
+  Windows PC and an invented account (a LOCAL connection of the library: the certificate sheet, then Windows refusing the sign-in).
+- **A bare computer name** (11.12.2026, "host unknown" for `pc-terminal` on the iPhone, while Microsoft's RDP client found it): the network's
+  search domain was `Schmoldt.local` (from the router). iOS asks every `*.local` name only by multicast DNS, never the network's DNS server, so
+  `pc-terminal.schmoldt.local` is never answered there (the Mac asks the server – the simulator and every test on the Mac found it). Windows 10/11
+  and macOS answer `<name>.local` themselves. So `NetworkTransport.connect` tries a bare name (no dot, no colon, not only digits:
+  `localName(for:)`) that the system could not resolve once more as `<name>.local`; the certificate, the known hosts and SNI keep the name
+  given. Nobody answering that either (multicast DNS waits, it never says "no such name") ends as "The host's name is not known." – after the
+  connect timeout. RDP and VNC alike. Tests `LocalNameTests`; checked against a name only multicast DNS knew (`dns-sd -P` on the Mac mini).
+  On the user's iPhone neither "pc-terminal" nor "PC-Terminal.local" was found (11.12.2026, build 20261211.1925; the IP worked, Microsoft's RDP
+  client found the name): the WLAN does not carry multicast DNS to the wired PC. So FIRST the network's DNS servers are asked directly
+  (`UnicastDNS`, the C target `CResolv` over libresolv: `res_ninit` reads the system's servers and search domains, `res_nsearch` sends plain UDP to
+  them – the router answers "pc-terminal.schmoldt.local", which iOS itself only asks by multicast), THEN "<name>.local". No entitlement needed.
+  `NetworkTransport.systemLookup = false` (tests only) stands for the iPhone: `UnicastDNSTests` (live with `MATGATE_UNICAST_DNS_NAME`), checked on
+  macOS and in the iOS 27.2 simulator (its libresolv: server 10.10.0.1 found, RDP to "pc-terminal" up to Windows' sign-in). Not known: whether
+  `res_ninit` on a device returns the servers – the message says "no DNS server known" then.
+  `.local` is also tried when the lookup of a bare name only hangs until the timeout. RDP's message then names it: "The host name could not be
+  resolved (also tried: DNS server 10.10.0.1; pc-terminal.local)." – a report says which build it was (`RdpTLSFallbackTests.testAnUnknownBareNameSaysWhatWasTried`). What
+  the simulator cannot show: it resolves with the Mac's resolver (`pc-terminal` via the search domain), so only a name DNS does not know imitates a
+  device. The PC answers NetBIOS too (first with its Hyper-V/WSL addresses 172.x) and LLMNR – a query of our own for them would need Apple's multicast
+  entitlement (`com.apple.developer.networking.multicast`, granted on request): not done.
 - **TLS options:** SNI = the host, at least TLS 1.2 (`minimumTLS12`, default on; at most 1.2 with `maximumTLS12`, see above), no session resumption and no tickets (a resumed session would skip
   the verify block: no certificate for the check, no public key for CredSSP), and a verify block that evaluates the SecTrust (→ `systemTrusted`),
   parses the leaf (`Certificate`: SHA-256, subject, issuer, the subjectPublicKey BIT STRING = `TLSPeer.publicKey`, what CredSSP binds) and asks
@@ -295,7 +321,7 @@ Right-click style (both/two/long) and the hold ring are local settings.
 - Ctrl+C, Ctrl+V, Ctrl+Alt+Del (`secureAttention`);
 - a second page with F1–F12 (0x3B–0x44, 0x57, 0x58; keysyms 0xFFBE+n−1), Home/End/PgUp/PgDn, PrintScreen, Menu, AltGr;
 - **Einfügen** as a `UIPasteControl`, keyboard hide, pointer-mode toggle, zoom reset.
-Sticky modifiers drop after the next key or text. Layout: one scrolling row on iPhone, two rows on iPad.
+Sticky modifiers drop after the next key or text. Layout: one scrolling row on iPhone, two rows on iPad. Every key is ONE line (11.12.2026, the user: "Die Custom Buttons bei dem Keyboard brechen komisch um"): a title of a `UIButton.Configuration` wraps by itself when the stack measures the button narrower than its text ("Strg+" over "V"), so `titleLineBreakMode = .byClipping`, the compression resistance required (the row scrolls, a key keeps its width) and a pressed sticky key changes only its colour, not its weight. `test12SafeArea` (the smallest iPhone width: iPhone 13 mini) and the iPad `test5SafeArea` check that every key of both pages is one line high.
 
 **Hardware keyboard.**
 - `pressesBegan/Ended/Cancelled` → `UIKey.keyCode` (HID usage) → `KeyTables.hid` → (set-1 scancode, E0, keysym).
@@ -332,6 +358,8 @@ Sticky modifiers drop after the next key or text. Layout: one scrolling row on i
   - One session per connection; opening it again focuses it.
   - Soft caps of 4 sessions (iPhone) and 8 (iPad), with a warning above that.
 - **iPhone.** `fullScreenCover`, full screen (`statusBarHidden`, `persistentSystemOverlays(.hidden)`). The auto-hiding toolbar has switch, keyboard, mode, quality, resolution, "Zur Bibliothek" (the session keeps running) and "Trennen". Portrait and landscape.
+- **The safe area** (11.12.2026, the user: "dass man die SAFE SPACES (Dynamic Island, rounded corner etc) nicht mitverwendet! Option!"): `Preferences.safeArea` (`screen.safeArea`, default on) – Einstellungen › Bildschirm › "Sicheren Bereich einhalten", and the same switch ("Sicherer Bereich") in the display panel of the phone's session. On: the picture stays clear of the Dynamic Island, the rounded corners and the home indicator (until then the phone drew under them); off: the whole screen. Only the phone's full screen (and an iPad's narrow window, which is the phone's layout): the detail of the iPad's split view reaches the bottom edge already, and ignoring the bottom edge there made the picture 20 points shorter (measured). The keyboard never shrinks the picture by its height (`ignoresSafeArea(.keyboard)`; on the iPad it shrank to a third and resized an "auto" desktop each time the keyboard came; the split view still takes the home indicator's 20 points while it is up – open). The resolution "auto" follows the area used: `SessionInputView` reports its bounds, the model resizes 400 ms later. Tests `test12SafeArea` (iPhone 13 mini and 18 Pro: the desktop grows when it is off, upright and across) and the iPad's `test5SafeArea`.
+- **Numbers in the picture and the status chips** (11.12.2026, the user: "Können wir auch den Graph anzeigen den Desktop und Web hat? Kann man doch Optionen rein machen."): as Matgate's page (`#perf`, `.perf-graph`) and ThixGate (`SessionView.Status.cs`). Einstellungen › Bildschirm and the display panel: Zahlen im Bild Aus / Klein (one line: fps, latency) / Mittel (two lines: frames sent/shown, latency, data rate; the desktop's size, encoder, ms a picture) / Groß (and the last minute as a graph), the corner. What is measured: the pictures this device drew with something new (every protocol); latency ("12 + 30 ms": to Matgate and on to the remote desktop), data rate, encoder, agent ms and the fps limit only where the backend reports them – a session on Matgate (`screen.stats`). A direct RDP or VNC connection shows no data rate and no latency: MatGate's engines count no bytes and measure no round trip yet (ThixGate's `IScreenMeter`: `BytesReceived`, `RoundTrip`) – a follow-up in `NetworkStream`, never a guessed value. The status line shows chips while live (fps; the latency green < 60 ms, amber < 150, red; the data rate). The overlay is a SwiftUI layer changed once a second: the remote picture is not drawn again for it.
 - **iPad.**
   - `NavigationSplitView`. Sidebar sections: "Offene Sitzungen", "Favoriten", "Auf diesem Gerät" (folder tree), one section per Matgate account.
   - The detail column shows a tab strip above the active session.
@@ -461,7 +489,7 @@ The engines are ports: **a fix in one belongs in the other** (Matgate's `Mat.Rem
 | MatRemote | Ported from | Tests (ported) | What differs on purpose |
 |---|---|---|---|
 | `MatRemoteCore/ScreenBackend.swift`, `Framebuffer`, `Wire`, `Zlib` | `Mat.Remote/ScreenBackend.cs` (`IScreenHost`/`IScreenBackend`), `Rdp/RdpWire.cs` | `WireTests` | BGRX top-down, 64-byte aligned, `stride == width*4`; ≤ 16 dirty rects |
-| `NetworkTransport`, `StartTLSFramer`, `Certificate` | nothing (Matgate: `TcpClient` + `SslStream`) | own: `StartTLSTests`, `LoopbackTLSTests` (a PKCS#12 test identity), `LiveTLSTests`, `StreamEndTests`, `CertificateTests` | the check always decides (TOFU); the C# accepted only `SslPolicyErrors.None`; `ScreenError.tlsStatus` and `maximumTLS12` for RDP's TLS 1.2 fallback (§ 2: Windows' own RDP certificate) – the C# needs none |
+| `NetworkTransport`, `StartTLSFramer`, `Certificate` | nothing (Matgate: `TcpClient` + `SslStream`) | own: `StartTLSTests`, `LoopbackTLSTests` (a PKCS#12 test identity), `LiveTLSTests`, `StreamEndTests`, `CertificateTests` | the check always decides (TOFU); the C# accepted only `SslPolicyErrors.None`; `ScreenError.tlsStatus` (also named in the message) and `maximumTLS12` for RDP's TLS 1.2 fallback (§ 2: Windows' own RDP certificate) – the C# needs none |
 | `KeyTables`, `KeyBar` | Matgate `Agent/AgentScreenPage.cs` (`SCAN`/`EXTENDED`/`KEYSYM`), `Matgate/Models/KeyBar.cs` (screen part); ThixGate `src/ThixGate/Sessions/KeyMap.cs` | `KeyTablesTests`, `KeyBarTests` (`KeyBar.Tests`) | AltGr is a key of MatGate's bar (not a modifier: it cannot be sticky); label length in graphemes |
 | `TouchInterpreter`, `ViewTransform` | `AgentScreenPage.cs` (`touch-pointer.js`, `pan-and-zoom.js` inside it) | vectors of both scripts | positions clamped to the desktop (`clamped: false` for the raw value); the touchpad cursor kept on a smaller desktop |
 | `ReconnectPolicy`, `DemoBackend` | no C# (concept § 8) | own | retries only `EndReason.mayReconnect` (network, server closed without reason); waits 1, 2, 4, 8, 15, 15, 15 s, gives up after 60 s |

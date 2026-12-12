@@ -93,16 +93,20 @@ final class KeyBarView: UIInputView {
         refresh()
     }
 
+    /// A key: its label on ONE line, always – a title of a configuration wraps by itself where it may ("Strg+" over "V" when the stack measured
+    /// the button narrower than its text), so the line break clips (it never has to: the row scrolls and the key keeps its width), and a pressed
+    /// sticky key changes only its colour, not its weight (a wider title re-laid the row).
     static func keyConfiguration(_ label: String, on: Bool = false) -> UIButton.Configuration {
         var configuration = on ? UIButton.Configuration.filled() : UIButton.Configuration.gray()
         configuration.title = label
+        configuration.titleLineBreakMode = .byClipping
         configuration.buttonSize = .small
         configuration.cornerStyle = .medium
         configuration.contentInsets = NSDirectionalEdgeInsets(top: 5, leading: 9, bottom: 5, trailing: 9)
         configuration.baseForegroundColor = on ? .white : .label
         configuration.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
             var attributes = attributes
-            attributes.font = UIFont.systemFont(ofSize: 15, weight: on ? .semibold : .medium)
+            attributes.font = UIFont.systemFont(ofSize: 15, weight: .medium)
             return attributes
         }
         return configuration
@@ -117,7 +121,9 @@ final class KeyBarView: UIInputView {
         stack.translatesAutoresizingMaskIntoConstraints = false
         for key in keys {
             let button = UIButton(configuration: Self.keyConfiguration(key.label))
+            button.titleLabel?.numberOfLines = 1
             button.setContentHuggingPriority(.required, for: .horizontal)
+            button.setContentCompressionResistancePriority(.required, for: .horizontal)
             button.widthAnchor.constraint(greaterThanOrEqualToConstant: 38).isActive = true
             button.accessibilityLabel = key.title
             button.accessibilityIdentifier = "key." + key.id

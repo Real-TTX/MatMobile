@@ -514,12 +514,14 @@ an add-on. The concept, the engines and the build steps: `docs/MATGATE.md`. Bund
 `ITSAppUsesNonExemptEncryption` NO (TLS is the system's). Accent: `MatTheme.gate` #0a7d57 (Matgate's MatUi accent, `MatgatePlatform.Accent`) only as a
 FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for text, symbols and the tint; AccentColor the same, `LaunchBackground` #0a7d57.
 
-- **Scale** (11.12.2026, as Matgate's page): "An Fenster anpassen" (`auto`) takes `SessionModel.scale` (25–300 %, default 50 % phone / 100 % tablet, `screen.scale.<SessionID>` in the defaults): `fit` = view ÷ scale, `fitSize` clamps 320×200…4096×2304. The toolbar's display button opens `DisplayPanel` (a popover: quality, resolution, scale steps + slider, Ganzes Bild); the bar stays while it is open. Tests: `SessionModelTests.testTheScaleOfFitToWindow…`, tour `test4DemoSession` (33, 33b).
+- **Scale** (11.12.2026, as Matgate's page): "An Fenster anpassen" (`auto`) takes `SessionModel.scale` (25–300 %, default 50 % phone / 100 % tablet, `screen.scale.<SessionID>` in the defaults): `fit` = view ÷ scale, `fitSize` clamps 320×200…4096×2304. The toolbar's display button opens `DisplayPanel` (a popover: quality, resolution, scale steps + slider, the numbers in the picture and their corner, the safe area on the phone, Ganzes Bild); the bar stays while it is open. Tests: `SessionModelTests.testTheScaleOfFitToWindow…`, tour `test4DemoSession` (33, 33b).
 - **Engines** (`Packages/MatRemote`, iOS 17 / macOS 14, no UIKit, no MatKit; tested with `swift test` on the Mac, not in a simulator). PORTS of
   Matgate's `Mat.Remote` (and of ThixGate where noted) with their names, comments and unit tests as vectors – **change both** (Matgate and here; the
   table of origins and deviations is `docs/MATGATE.md` › 14):
   - `MatRemoteCore`: the contract `ScreenBackend.swift` (Matgate `Mat.Remote/ScreenBackend.cs`), `Framebuffer` (BGRX top-down, 64-byte aligned,
     `stride == width*4`, dirty rects ≤ 16 taken by the renderer), `Wire`, `ByteStream`, `Zlib` (`Inflater` over the system's libz, `CZlib`);
+    `UnicastDNS` (`CResolv` over libresolv: the network's DNS servers asked directly when the system's resolver – iOS sends *.local only by
+    multicast – does not find a name; then `<name>.local`; MATGATE.md › 2);
     `NetworkTransport` + `StartTLSFramer` + `Certificate` (our own – Matgate uses `SslStream`: TCP, a framer below TLS for the plaintext part, then
     `startTLS()` on the same connection; the certificate to `TLSSettings.check`, `TLSPeer.publicKey` for CredSSP; no resumption; MATGATE.md › 2 has its
     design and limits); `KeyTables`/`KeyBar` (Matgate `Agent/AgentScreenPage.cs` tables, `Matgate/Models/KeyBar.cs`; ThixGate `Sessions/KeyMap.cs` as
@@ -581,7 +583,8 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   settings as a sheet; detail = a `ScopeView` or the session. `ConnectionRow` (tap = connect; context menu Verbinden, In neuem Fenster öffnen (iPad),
   Bearbeiten, Favorit, Löschen; swipes; badges Unverschlüsselt (VNC), Zertifikat nicht geprüft, Nur ansehen, In MatGate noch nicht). `LibraryEditor` +
   `libraryEditing()` (the form, folder names, the questions before deleting – presented at the root of the window). `ConnectionForm` (name, RDP/VNC,
-  host, port, user, domain (RDP), password + "Im Schlüsselbund speichern", folder, quality, resolution, keyboard layout and certificate (RDP), notes,
+  host, port, user, domain (RDP), password + "Im Schlüsselbund speichern" – typing a password switches it on unless it was set by hand (11.12.2026:
+  a typed password was thrown away with the switch off and asked for again) –, folder, quality, resolution, keyboard layout and certificate (RDP), notes,
   favourite). `SettingsView` (`MatAppHeader` – logo, name, version only –, Matgate accounts → `AccountView`, Touch, Tastatur, Zwischenablage – the keys
   in `Shared/Preferences.swift` –, Zertifikate → `KnownHostsView`, Lizenzen → `LicencesView`). Every Form/List `.matReadableWidth()`.
 - **Sessions** (`Session/`, docs/MATGATE.md › 6–8): `SessionManager` (one `SessionModel` per target, kept across scenes; `open(_:present:)`,
@@ -598,8 +601,9 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   only dirty rects, alpha forced 1, linear < zoom 2 ≤ nearest; CoreGraphics without Metal or with `MATGATE_RENDER=cg`). `SessionInputView` (touches →
   `TouchInterpreter` with the settings right click, hold ring and `Preferences.holdMs` 400/550/850, iPad mouse/trackpad: hover, `.indirectPointer` buttons, scroll ×1.2, pinch; hardware keys → `KeyTables.hardwareKey` with ⌘ = Ctrl
   or Win and ⌥-characters as text; `UIKeyInput`; paste via `UIPasteControl`/⌘V only; the remote cursor layer, the hold ring; a `CADisplayLink`;
-  DEBUG `accessibilityValue` "phase=… size=WxH frames=N variety=0.xx" of `sessionScreen`). `KeyBarView` (the inputAccessoryView: MatRemoteCore's
-  `KeyBar` + page 2, paste, pointer mode, zoom, hide; one row on a phone, two on an iPad). `SessionView` (phone: full screen, auto-hiding toolbar
+  DEBUG `accessibilityValue` "phase=… size=WxH frames=N variety=0.xx … view=WxH" of `sessionScreen`). `KeyBarView` (the inputAccessoryView: MatRemoteCore's
+  `KeyBar` + page 2, paste, pointer mode, zoom, hide; one row on a phone, two on an iPad; every key ONE line – `titleLineBreakMode` clipping,
+  compression resistance required, a pressed sticky key changes only its colour). `SessionView` (phone: full screen, auto-hiding toolbar
   `toLibrary`/`switchSession`/`keyboard`/`pointerMode`/`secureAttention`/`paste`/`display`/`disconnect`, `showToolbar`; iPad: a tab strip
   `sessionTabs` above the session, "In neuem Fenster öffnen"; one view shows a session at a time – `claim`; a window that closes hands it back to the tab on screen; black only behind the picture – painted into
   the safe areas it greyed the light window under iPadOS 26's glass). DEBUG: `MATGATE_DEMO` opens every
@@ -619,6 +623,27 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   0.75.0 on (`MatgateAccount.hasTerminals` → `opensTerminal`; `MatgateScreen/MatgateTerminal` on `/app/api/ssh/{id}/terminal`: Matgate's login or its
   questions in the terminal, no sheets; the background detaches, the return gets the same shell when Matgate keeps it; docs/MATGATE.md › 16); older
   ones stay dimmed. Licences: `Resources/ThirdPartyNotices.txt` under Lizenzen.
+- **Safe area** (11.12.2026, user: "dass man die SAFE SPACES … nicht mitverwendet! Option!"): `Preferences.safeArea` (`screen.safeArea`, default
+  on) – Einstellungen › Bildschirm "Sicheren Bereich einhalten" and the same switch ("Sicherer Bereich") in the display panel of the phone's session: on, the picture keeps
+  clear of the Dynamic Island, the rounded corners and the home indicator (until then the phone drew under them); off, the whole screen. The phone's
+  full screen only (also an iPad's narrow window): the iPad's split view already reaches the bottom edge, and `ignoresSafeArea(.container, edges:
+  .bottom)` there made the picture 20 points SHORTER. The keyboard never shrinks the picture by its height (`ignoresSafeArea(.keyboard)`; on the
+  iPad it resized an "auto" desktop each time – the split view still takes the home indicator's 20 points then). "auto" follows the area used (the
+  view's bounds → `viewSizeChanged`; the DEBUG probe has `view=WxH`). Tests `test12SafeArea` (iPhone 13 mini – the smallest width – and 18 Pro:
+  the desktop grows when it is off, upright and across; the key bar one line high on both pages) and the iPad's `test5SafeArea`.
+- **Numbers in the picture** (11.12.2026, user: "Können wir auch den Graph anzeigen den Desktop und Web hat?"; Matgate `AgentScreenPage.cs`
+  `#perf`, ThixGate `SessionView.Status.cs`): `Preferences.perfSize` (`screen.perf`: off – the default –, small = one line, medium = two lines, large =
+  two lines and the last minute as a graph) and `perfCorner` (`screen.perfCorner`), in Einstellungen › Bildschirm and the display panel.
+  `SessionMeter` (one per `SessionModel`, a sample a second by the view that owns the session, 60 kept): the pictures with something new this device
+  drew (`RenderView.pictures` → `meter.pictures`, every protocol) and what the backend reports – only Matgate's `screen.stats` (fps sent, rtt to
+  Matgate + `hostRtt` on to the remote desktop as "12 + 30 ms", kbps, encoder, agentMs, fpsLimit; `SessionStats` carries them, stale after 5 s).
+  Direct RDP/VNC: no data rate, no latency – left out, never guessed (the engines count no bytes yet: a counter in `NetworkStream` is the follow-up).
+  `PerformanceOverlay` (Matgate's colours, monospaced, `allowsHitTesting(false)`, a SwiftUI layer: the remote picture is not drawn again) +
+  `PerformanceGraph` (Canvas: fps line against the limit, latency on its own scale, data rate as a faint area); on the phone inside the safe area and
+  below the toolbar while it shows, on the iPad over the picture. The status line shows chips while live (fps, the latency green < 60 / amber < 150 /
+  red, the data rate); its dot takes the latency's colour. The display is a panel (`DisplayPanel` in a popover, with the scale of "fit to window"): the
+  toolbar stays while it is open (it hid and closed the `Menu` under the finger). Tests `test13Performance`/`test14PerformanceDark` (39…39c),
+  the iPad's `test6Performance`/`test7PerformanceDark` (ipad-50, ipad-51).
 - DEBUG hooks (`App/DebugHooks.swift`): `MATGATE_RESET=1` (a first start; everything in a throwaway folder and memory), `MATGATE_DEMO=1` (an invented
   library – Büro, Zuhause/Werkstatt, RDP, VNC, an SSH one – and the invented Matgate "Matgate Büro" with its library, never refreshed; seeded anew each
   start), `MATGATE_SERVER` + `MATGATE_TOKEN` (the test Matgate as account `DebugHooks.testAccountID`, kept only with `MATGATE_KEEP=1`),

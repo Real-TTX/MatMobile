@@ -435,7 +435,7 @@ final class MatgateScreenTests: XCTestCase {
         channel.push("screen.pointer", ["visible": true, "local": true])
         channel.push("screen.pointer", ["x": 50, "y": 60, "server": true])
         channel.push("screen.status", ["state": "clipfailed", "message": "Kein Zugriff"])
-        channel.push("screen.stats", ["fps": 19.5, "kbps": 1200, "rtt": 12, "hostRtt": 1.5, "encoder": "zlib"])
+        channel.push("screen.stats", ["fps": 19.5, "kbps": 1200, "rtt": 12, "hostRtt": 1.5, "encoder": "zlib", "agentMs": 3.5, "fpsLimit": 30])
         channel.push("screen.clip", ["kind": "text"], payload: Array("von drüben".utf8))
         channel.push("screen.clip", ["kind": "image", "format": "bmp"], payload: [1, 2])
         channel.push("screen.unknown", ["x": 1])
@@ -453,7 +453,7 @@ final class MatgateScreenTests: XCTestCase {
             .cursorHidden(false),
             .pointerMoved(x: 50, y: 60),
             .status("clipfailed", message: "Kein Zugriff"),
-            .stats(SessionStats(fps: 19.5, kbps: 1200, rttMs: 12)),
+            .stats(SessionStats(fps: 19.5, kbps: 1200, rttMs: 12, hostRttMs: 1.5, agentMs: 3.5, encoder: "zlib", fpsLimit: 30)),
             .clipboardText("von drüben"),
         ])
         XCTAssertTrue(channel.messages.isEmpty, "nothing answered: \(channel.messages)")
