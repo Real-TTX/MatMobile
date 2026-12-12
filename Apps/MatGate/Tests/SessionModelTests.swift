@@ -244,6 +244,31 @@ final class SessionModelTests: XCTestCase {
         XCTAssertNil(SessionModel.parseResolution("auto"))
     }
 
+    /// A direct RDP or VNC connection: the data rate from the bytes counted between two looks at the same connection, the system's round trip;
+    /// a new connection (a reconnect, the TLS 1.2 retry) starts counting anew – never a rate across two connections.
+    func testADirectConnectionsBytesGiveTheDataRateAndItsRoundTripTheLatency() {
+        let c = connection()
+        let model = SessionModel(target: target(c), context: setup(connections: [c]).context)
+        let start = Date(timeIntervalSinceReferenceDate: 1000)
+        XCTAssertEqual(model.directNumbers(Traffic(received: 4000, sent: 1000), generation: 1, now: start), SessionMeter.Direct(kbps: nil, rttMs: nil))
+        XCTAssertEqual(model.directNumbers(Traffic(received: 104_000, sent: 26_000, rttMs: 12), generation: 1, now: start.addingTimeInterval(1)),
+                       SessionMeter.Direct(kbps: 1000, rttMs: 12), "125,000 bytes in a second = 1 Mbit/s")
+        XCTAssertEqual(model.directNumbers(Traffic(received: 10, sent: 0), generation: 1, now: start.addingTimeInterval(2)).kbps, nil,
+                       "fewer bytes: another connection")
+        XCTAssertEqual(model.directNumbers(Traffic(received: 50_000, sent: 0), generation: 2, now: start.addingTimeInterval(3)).kbps, nil,
+                       "a new backend")
+
+        let meter = SessionMeter()
+        meter.sample(stats: nil, now: 0)
+        meter.sample(stats: nil, direct: SessionMeter.Direct(kbps: 640, rttMs: 18), now: 1)
+        XCTAssertEqual(meter.latest?.kbps, 640)
+        XCTAssertEqual(meter.latest?.rttMs, 18)
+        XCTAssertNil(meter.latest?.sent, "no frames sent are invented for a direct connection")
+        XCTAssertNil(meter.latest?.hostRttMs)
+        meter.sample(stats: nil, direct: SessionMeter.Direct(kbps: nil, rttMs: 0), now: 2)
+        XCTAssertNil(meter.latest?.rttMs, "a round trip of 0 is no measurement")
+    }
+
     func testTheDemoOpensTheInventedDesktop() async {
         let c = connection()
         let s = setup(connections: [c], demo: true)

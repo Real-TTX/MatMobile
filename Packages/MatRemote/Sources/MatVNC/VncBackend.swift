@@ -64,6 +64,10 @@ public final class VncBackend: ScreenBackend, VncHandler, @unchecked Sendable {
 
     private var currentClient: VncClient? { lock.withLock { client } }
 
+    public func traffic() async -> Traffic? {
+        await currentClient?.traffic()
+    }
+
     public func connect(host: ScreenHost) async throws {
         lock.withLock { self.host = host }
         let options = VncOptions(

@@ -207,6 +207,13 @@ public final class RdpClient: @unchecked Sendable {
     }
 
     /// Tells the server this side is leaving, so the session there is disconnected at once instead of timing out.
+    /// The bytes and the round trip of the connection now (a new one after the TLS 1.2 retry starts at zero); nil without one or for a stream
+    /// of the tests.
+    public func traffic() async -> Traffic? {
+        guard let counting = lock.withLock({ stream }) as? TrafficCounting else { return nil }
+        return await counting.traffic()
+    }
+
     public func disconnect() {
         if lock.withLock({ stream != nil }) {
             // MCS Disconnect Provider Ultimatum, reason "user requested".

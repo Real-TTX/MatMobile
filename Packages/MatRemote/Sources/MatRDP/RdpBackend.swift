@@ -107,6 +107,10 @@ public final class RdpBackend: ScreenBackend, @unchecked Sendable {
 
     private var currentClient: RdpClient? { lock.withLock { client } }
 
+    public func traffic() async -> Traffic? {
+        await currentClient?.traffic()
+    }
+
     /// The size asked for when connecting: the viewer's ("auto"), the one written ("WxH") or 1280 × 800 ("native", or nothing usable).
     var desktopSize: PixelSize {
         func clamped(_ width: Int, _ height: Int) -> PixelSize {

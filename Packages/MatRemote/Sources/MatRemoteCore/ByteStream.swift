@@ -67,3 +67,22 @@ public struct TLSSettings: Sendable {
         self.serverName = serverName; self.minimumTLS12 = minimumTLS12; self.maximumTLS12 = maximumTLS12; self.check = check
     }
 }
+
+/// What a connection carried so far, and its round trip as the system measured it – the numbers of a direct RDP or VNC session (a session on
+/// Matgate reports its own `screen.stats`). Counted by `NetworkStream`; a stream of the tests has none.
+public struct Traffic: Sendable, Equatable {
+    /// Bytes read and written since the connection was opened.
+    public var received: UInt64
+    public var sent: UInt64
+    /// The smoothed round trip in milliseconds since the last look; nil when the system did not say.
+    public var rttMs: Double?
+    public init(received: UInt64 = 0, sent: UInt64 = 0, rttMs: Double? = nil) {
+        self.received = received; self.sent = sent; self.rttMs = rttMs
+    }
+}
+
+/// A stream that counts its bytes (`NetworkStream`).
+public protocol TrafficCounting: AnyObject, Sendable {
+    /// The bytes so far and the round trip since the last call.
+    func traffic() async -> Traffic
+}

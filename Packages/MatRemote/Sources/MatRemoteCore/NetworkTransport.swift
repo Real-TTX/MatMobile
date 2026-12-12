@@ -179,7 +179,7 @@ public enum NetworkTransport {
 }
 
 /// A connection's bytes over an `NWConnection`; with a `StartTLSLink`, through the STARTTLS framer until `startTLS`.
-public final class NetworkStream: StartTLSStream, @unchecked Sendable {
+public final class NetworkStream: StartTLSStream, TrafficCounting, @unchecked Sendable {
     let connection: NWConnection
     let queue = DispatchQueue(label: "info.schmoldt.matgate.stream")
     private let link: StartTLSLink?
@@ -194,6 +194,11 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
     private var tlsAsked = false
     private var opening: ((Result<Void, Error>) -> Void)?
     private var handshaking: ((Result<Void, Error>) -> Void)?
+    /// The bytes read and written so far (inside TLS: what the engine saw, not the records on the wire).
+    private var received: UInt64 = 0
+    private var sent: UInt64 = 0
+    /// The data transfer report running since the last `traffic()`: the system's smoothed round trip of this connection.
+    private var report: NWConnection.PendingDataTransferReport?
 
     init(connection: NWConnection, link: StartTLSLink? = nil, timeout: Duration = .seconds(10)) {
         self.connection = connection
@@ -316,13 +321,16 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
 
     public func read(max: Int) async throws -> [UInt8] {
         if let link, lock.withLock({ framed }) {
-            return try await link.read(max: max)
+            let bytes = try await link.read(max: max)
+            lock.withLock { received += UInt64(bytes.count) }
+            return bytes
         }
         if let ready: [UInt8] = lock.withLock({
             guard !buffer.isEmpty else { return nil }
             let count = Swift.min(max, buffer.count)
             let out = Array(buffer[0..<count])
             buffer.removeFirst(count)
+            received += UInt64(count)
             return out
         }) { return ready }
         if let ended { throw ended }
@@ -342,14 +350,22 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
                 }
             }
         }
-        if data.count <= max { return data }
-        lock.withLock { buffer.append(contentsOf: data[max...]) }
+        if data.count <= max {
+            lock.withLock { received += UInt64(data.count) }
+            return data
+        }
+        lock.withLock {
+            buffer.append(contentsOf: data[max...])
+            received += UInt64(max)
+        }
         return Array(data[0..<max])
     }
 
     public func write(_ bytes: [UInt8]) async throws {
         if let link, lock.withLock({ framed }) {
-            return try await link.write(bytes)
+            try await link.write(bytes)
+            lock.withLock { sent += UInt64(bytes.count) }
+            return
         }
         if let ended { throw ended }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
@@ -363,6 +379,29 @@ public final class NetworkStream: StartTLSStream, @unchecked Sendable {
                 }
             })
         }
+        lock.withLock { sent += UInt64(bytes.count) }
+    }
+
+    /// The bytes so far and the round trip the system measured since the last call (TCP's smoothed RTT of the data transfer report – nil the
+    /// first time, before the connection stands, after it ended, or when the system says nothing within a second).
+    public func traffic() async -> Traffic {
+        let (running, received, sent, open) = lock.withLock { (report, received, sent, !closed) }
+        var rtt: Double?
+        if let running {
+            rtt = await withCheckedContinuation { (continuation: CheckedContinuation<Double?, Never>) in
+                let once = Once()
+                running.collect(queue: queue) { report in
+                    let smoothed = report.pathReports.first?.transportSmoothedRTT ?? 0
+                    once.run { continuation.resume(returning: smoothed > 0 ? smoothed * 1000 : nil) }
+                }
+                queue.asyncAfter(deadline: .now() + 1) { once.run { continuation.resume(returning: nil) } }
+            }
+        }
+        let ready: Bool
+        if case .ready = connection.state { ready = true } else { ready = false }
+        let next = open && ready ? connection.startDataTransferReport() : nil
+        lock.withLock { report = next }
+        return Traffic(received: received, sent: sent, rttMs: rtt)
     }
 
     /// Lets TLS run on this connection: the framer passes through and marks itself ready, TLS shakes hands (the verify block asks

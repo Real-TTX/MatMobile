@@ -180,10 +180,34 @@ final class SessionModel: Identifiable, ScreenHost {
         zoomResetToken += 1
     }
 
-    /// One second of the meter (the view that shows the session calls it): the stats only while the backend still sends them.
-    func measure(now: Date = Date()) {
+    /// One second of the meter (the view that shows the session calls it): the stats only while the backend still sends them; without them
+    /// (a direct RDP or VNC connection) what the connection counted – the data rate from its bytes, the system's round trip.
+    func measure(now: Date = Date()) async {
         let fresh = statsAt.map { now.timeIntervalSince($0) < 5 } ?? false
-        meter.sample(stats: fresh ? stats : nil, now: now.timeIntervalSinceReferenceDate)
+        var direct: SessionMeter.Direct?
+        if !fresh, let backend {
+            let generation = backendGeneration
+            if let traffic = await backend.traffic() {
+                direct = directNumbers(traffic, generation: generation, now: Date())
+            } else {
+                lastTraffic = nil
+            }
+        }
+        meter.sample(stats: fresh ? stats : nil, direct: direct, now: now.timeIntervalSinceReferenceDate)
+    }
+
+    /// The bytes of the connection at the last second: a data rate needs two looks at the same connection (a reconnect, the TLS 1.2 retry or
+    /// VeNCrypt's second connection start at zero again).
+    @ObservationIgnored private var lastTraffic: (bytes: UInt64, at: Date, generation: Int)?
+
+    func directNumbers(_ traffic: Traffic, generation: Int, now: Date) -> SessionMeter.Direct {
+        let bytes = traffic.received + traffic.sent
+        var kbps: Double?
+        if let last = lastTraffic, last.generation == generation, bytes >= last.bytes, now > last.at {
+            kbps = Double(bytes - last.bytes) * 8 / 1000 / now.timeIntervalSince(last.at)
+        }
+        lastTraffic = (bytes, now, generation)
+        return SessionMeter.Direct(kbps: kbps, rttMs: traffic.rttMs)
     }
 
     // MARK: - starting

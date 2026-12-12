@@ -76,7 +76,7 @@ struct SessionScreen: View {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 if model.owner == token && model.phase == .live && !model.renderingPaused {
-                    model.measure()
+                    await model.measure()
                 } else {
                     model.meter.restart()
                 }

@@ -637,7 +637,10 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   `SessionMeter` (one per `SessionModel`, a sample a second by the view that owns the session, 60 kept): the pictures with something new this device
   drew (`RenderView.pictures` → `meter.pictures`, every protocol) and what the backend reports – only Matgate's `screen.stats` (fps sent, rtt to
   Matgate + `hostRtt` on to the remote desktop as "12 + 30 ms", kbps, encoder, agentMs, fpsLimit; `SessionStats` carries them, stale after 5 s).
-  Direct RDP/VNC: no data rate, no latency – left out, never guessed (the engines count no bytes yet: a counter in `NetworkStream` is the follow-up).
+  Direct RDP/VNC (12.12.2026): `NetworkStream` counts the bytes read and written and asks the system for TCP's smoothed round trip since the last
+  look (`startDataTransferReport`, `Traffic`/`TrafficCounting`, `ScreenBackend.traffic()` through `RdpClient`/`VncClient`); `SessionModel.measure`
+  makes the data rate of two looks at the same connection (a reconnect or the TLS 1.2 retry starts anew) – no frames sent, no host RTT; nothing
+  guessed. Tests `TrafficTests`, `SessionModelTests.testADirectConnectionsBytes…`.
   `PerformanceOverlay` (Matgate's colours, monospaced, `allowsHitTesting(false)`, a SwiftUI layer: the remote picture is not drawn again) +
   `PerformanceGraph` (Canvas: fps line against the limit, latency on its own scale, data rate as a faint area); on the phone inside the safe area and
   below the toolbar while it shows, on the iPad over the picture. The status line shows chips while live (fps, the latency green < 60 / amber < 150 /

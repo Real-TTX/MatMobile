@@ -5,7 +5,8 @@ import Observation
 /// The numbers of a session, once a second, the last minute kept (as Matgate's page – `#perf`, its status bar – and ThixGate's
 /// `SessionView.Status`): the pictures this device showed (measured here, every protocol), and what the backend reports – only a session on
 /// Matgate does (its `screen.stats`: the frames it sent, the round trip to Matgate and on to the remote desktop, the data rate, the encoder).
-/// A direct RDP or VNC connection has no data rate or latency here: they are left out, never guessed.
+/// A direct RDP or VNC connection: the data rate from the bytes its `NetworkStream` counted, the latency = TCP's smoothed round trip the system
+/// measured (`Traffic`); what is not known is left out, never guessed.
 @MainActor
 @Observable
 final class SessionMeter {
@@ -28,6 +29,12 @@ final class SessionMeter {
         }
     }
 
+    /// What a direct RDP or VNC connection measured in the last second.
+    struct Direct: Equatable {
+        var kbps: Double?
+        var rttMs: Double?
+    }
+
     static let seconds = 60
 
     private(set) var samples: [Sample] = []
@@ -39,7 +46,7 @@ final class SessionMeter {
     @ObservationIgnored private var countedAt: TimeInterval?
 
     /// One second: the pictures since the last sample, and the stats when the backend sent some within the last five seconds.
-    func sample(stats: SessionStats?, now: TimeInterval) {
+    func sample(stats: SessionStats?, direct: Direct? = nil, now: TimeInterval) {
         let pictures = self.pictures
         defer {
             counted = pictures
@@ -56,6 +63,9 @@ final class SessionMeter {
             sample.agentMs = stats.agentMs
             sample.encoder = stats.encoder.flatMap { $0.isEmpty ? nil : $0 }
             sample.fpsLimit = stats.fpsLimit.flatMap { $0 > 0 ? $0 : nil }
+        } else if let direct {
+            sample.kbps = direct.kbps
+            sample.rttMs = direct.rttMs.flatMap { $0 > 0 ? $0 : nil }
         }
         samples.append(sample)
         if samples.count > Self.seconds {

@@ -210,6 +210,8 @@ public protocol ScreenBackend: AnyObject, Sendable {
     /// Asks for the whole picture again (after the app comes back).
     func requestFullUpdate()
     func setQuality(_ quality: Quality)
+    /// The bytes and the round trip of the connection, for the numbers in the picture.
+    func traffic() async -> Traffic?
     /// Ends the session; `run` returns `.userClosed`.
     func close()
 }
@@ -217,4 +219,7 @@ public protocol ScreenBackend: AnyObject, Sendable {
 public extension ScreenBackend {
     func requestFullUpdate() {}
     func setQuality(_ quality: Quality) {}
+    /// What the connection carried and its round trip (a direct RDP or VNC connection: `NetworkStream`); nil where the backend does not
+    /// count (Matgate reports `.stats` itself, the demo invents none).
+    func traffic() async -> Traffic? { nil }
 }

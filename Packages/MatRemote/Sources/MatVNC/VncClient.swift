@@ -151,6 +151,13 @@ public final class VncClient: @unchecked Sendable {
     }
 
     /// Ends the session at once, from anywhere – also from inside a callback of the handler. `run` returns without an error.
+    /// The bytes and the round trip of the connection now (VeNCrypt's second connection starts at zero); nil without one or for a stream of
+    /// the tests.
+    public func traffic() async -> Traffic? {
+        guard let counting = lock.withLock({ line }) as? TrafficCounting else { return nil }
+        return await counting.traffic()
+    }
+
     public func close() {
         let first: Bool = lock.withLock {
             if disposed { return false }
