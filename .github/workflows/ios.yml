@@ -1,4 +1,5 @@
-# Builds and tests the iOS apps (MatPhoto, MatDo) on a macOS runner of GitHub (the Mac mini does the same through scripts/mac.sh, faster).
+# Builds and tests MatGate on a macOS runner of GitHub (the Mac mini does the same through scripts/mac.sh, faster).
+# MatPhoto, MatDo and MatPaper moved to their own repositories (MatPhotoMobile, MatDoMobile, MatPaperMobile) and are tested there.
 name: iOS
 
 on:
@@ -11,26 +12,21 @@ concurrency:
 
 jobs:
   test:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - name: Newest Xcode
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
       - name: XcodeGen
         run: brew install xcodegen
-      - name: MatKit
-        run: cd Packages/MatKit && swift test
-      - name: MatPhoto (simulator)
-        run: bash scripts/build.sh test
-      - name: Screens without a server
-        run: bash scripts/build.sh screenshots
-      - name: MatDo (simulator)
-        run: APP=MatDo bash scripts/build.sh test
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: screenshots
-          path: build/screenshots
-          if-no-files-found: ignore
+      - name: MatRemote
+        run: cd Packages/MatRemote && swift test
+      - name: MatGate (simulator)
+        run: APP=MatGate bash scripts/build.sh test
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
