@@ -686,8 +686,13 @@ final class BitmapSpecificationTests: XCTestCase {
     }
 
     private func pixelValues(_ framebuffer: [UInt8]) -> [UInt32] {
-        stride(from: 0, to: framebuffer.count, by: 4).map {
-            UInt32(framebuffer[$0]) | UInt32(framebuffer[$0 + 1]) << 8 | UInt32(framebuffer[$0 + 2]) << 16 | UInt32(framebuffer[$0 + 3]) << 24
+        // one shift per line: the compiler of Xcode 26 gave up on the single expression
+        stride(from: 0, to: framebuffer.count, by: 4).map { (i: Int) -> UInt32 in
+            let b0 = UInt32(framebuffer[i])
+            let b1 = UInt32(framebuffer[i + 1]) << 8
+            let b2 = UInt32(framebuffer[i + 2]) << 16
+            let b3 = UInt32(framebuffer[i + 3]) << 24
+            return b0 | b1 | b2 | b3
         }
     }
 
