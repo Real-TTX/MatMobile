@@ -388,20 +388,32 @@ public final class NetworkStream: StartTLSStream, TrafficCounting, @unchecked Se
         let (running, received, sent, open) = lock.withLock { (report, received, sent, !closed) }
         var rtt: Double?
         if let running {
-            rtt = await withCheckedContinuation { (continuation: CheckedContinuation<Double?, Never>) in
-                let once = Once()
-                running.collect(queue: queue) { report in
-                    let smoothed = report.pathReports.first?.transportSmoothedRTT ?? 0
-                    once.run { continuation.resume(returning: smoothed > 0 ? smoothed * 1000 : nil) }
-                }
-                queue.asyncAfter(deadline: .now() + 1) { once.run { continuation.resume(returning: nil) } }
-            }
+            rtt = await NetworkStream.roundTrip(of: running, on: queue)
         }
         let ready: Bool
         if case .ready = connection.state { ready = true } else { ready = false }
         let next = open && ready ? connection.startDataTransferReport() : nil
         lock.withLock { report = next }
         return Traffic(received: received, sent: sent, rttMs: rtt)
+    }
+
+    /// The smoothed round trip of a running report in milliseconds, nil when the system says nothing within a second. Kept apart and
+    /// spelled out: the compiler of Xcode 26 crashed on it inline.
+    private static func roundTrip(of running: NWConnection.PendingDataTransferReport, on queue: DispatchQueue) async -> Double? {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Double?, Never>) in
+            let once = Once()
+            running.collect(queue: queue) { (report: NWConnection.DataTransferReport) in
+                let milliseconds: Double? = NetworkStream.milliseconds(of: report)
+                once.run { continuation.resume(returning: milliseconds) }
+            }
+            queue.asyncAfter(deadline: .now() + 1) { once.run { continuation.resume(returning: nil) } }
+        }
+    }
+
+    private static func milliseconds(of report: NWConnection.DataTransferReport) -> Double? {
+        guard let path = report.pathReports.first else { return nil }
+        let seconds: TimeInterval = path.transportSmoothedRTT
+        return seconds > 0 ? seconds * 1000 : nil
     }
 
     /// Lets TLS run on this connection: the framer passes through and marks itself ready, TLS shakes hands (the verify block asks
