@@ -385,7 +385,8 @@ public final class NetworkStream: StartTLSStream, TrafficCounting, @unchecked Se
     /// The bytes so far and the round trip the system measured since the last call (TCP's smoothed RTT of the data transfer report – nil the
     /// first time, before the connection stands, after it ended, or when the system says nothing within a second).
     public func traffic() async -> Traffic {
-        let (running, received, sent, open) = lock.withLock { (report, received, sent, !closed) }
+        let now = counts()
+        let running = now.report, received = now.received, sent = now.sent, open = now.open
         var rtt: Double?
         if let running {
             rtt = await NetworkStream.roundTrip(of: running, on: queue)
@@ -395,6 +396,20 @@ public final class NetworkStream: StartTLSStream, TrafficCounting, @unchecked Se
         let next = open && ready ? connection.startDataTransferReport() : nil
         lock.withLock { report = next }
         return Traffic(received: received, sent: sent, rttMs: rtt)
+    }
+
+    private struct Counts {
+        let report: NWConnection.PendingDataTransferReport?
+        let received: UInt64
+        let sent: UInt64
+        let open: Bool
+    }
+
+    /// The counts under the lock as a named struct, outside of the async function: the compiler of Xcode 26 crashed on a tuple out of withLock there.
+    private func counts() -> Counts {
+        lock.lock()
+        defer { lock.unlock() }
+        return Counts(report: report, received: received, sent: sent, open: !closed)
     }
 
     /// The smoothed round trip of a running report in milliseconds, nil when the system says nothing within a second. Kept apart and
