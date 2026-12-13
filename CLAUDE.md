@@ -2,6 +2,9 @@
 
 Guidance for working in this repository. Keep it in sync with the code.
 
+> **Archived 13.12.2026.** Every app lives in a repository of its own: MatPhotoMobile, MatPaperMobile, MatDoMobile, MatGateMobile (each `ios/`),
+> the package MatKit. Work there; nothing here is built or released any more.
+
 ## What this is
 
 The iOS apps of the Mat family (native SwiftUI, iOS 17+). Each app talks to its server of the family through the server's API for apps with a token of the
