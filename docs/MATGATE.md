@@ -464,7 +464,7 @@ Lanes run in parallel, each with an adversarial review. Every check runs headles
 - **D4.** ~~Merging and deploying the Matgate branch `feature/app-device-signin`~~ – done 11.12.2026 (user: "Ja, mergen"): Matgate 0.74.0 live, MatGate signs in at any Matgate from 0.74.
 - **D5.** A LICENSE for MatMobile.
 - **D6.** A first test against a real Windows (pc-terminal with the real account, or a test VM).
-- **D7.** SSH through Matgate: decided 11.12.2026 – built (section 16), live once Matgate 0.75.0 is.
+- **D7.** SSH through Matgate: decided 11.12.2026 – built (section 16) and live: matgate.schmoldt.it runs 0.77.0 (13.12.2026); on `main` and in TestFlight as MatGate 0.1.0 (20261212.2358).
 - **D8.** Export compliance with SSH: SSH encrypts the session itself (AES-GCM, key exchange), with CryptoKit of iOS through swift-crypto – encryption of the operating system, so `ITSAppUsesNonExemptEncryption = NO` was kept; App Store Connect's questionnaire is the user's to confirm.
 
 **Risks**
