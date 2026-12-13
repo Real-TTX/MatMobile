@@ -793,7 +793,7 @@ FILL, `gateText` (#176b5b light / #5bc2a8 dark – Matgate's own palette) for te
   first, else `xcrun simctl create "MatGate <name> iPhone" com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro-Max
   com.apple.CoreSimulator.SimRuntime.iOS-27-2` and delete it afterwards.
 - MatDo's icon: from the Matthix icon system (Matthix.Apps `docs/ICONS.md`), never drawn by hand – the rule and the commands are in MatDoMobile's CLAUDE.md (the app lives there since 11.12.2026; `Apps/MatDo` here is an old copy).
-- CI: `.github/workflows/ios.yml` (macos-15, dispatch and pull requests; GitHub's macOS runners sometimes get no machine – dispatch again).
+- CI: `.github/workflows/ios.yml` (macos-26 with its newest Xcode – 26.6 on 13.12.2026, older than the Mac mini's 27.2: an expression its compiler cannot type-check is split up –; MatRemote's `swift test` and MatGate's unit tests; dispatch and pull requests; GitHub's macOS runners sometimes get no machine – dispatch again). MatPhoto, MatDo and MatPaper are tested in their own repositories.
 - **Release** (`docs/RELEASE.md`): `scripts/mac.sh archive` = an unsigned Release archive checked (every bundle – MatPhoto: app, share extension, widgets; MatDo: app and `MatDoWidgets.appex`; MatPaper: app, `MatPaperShare.appex`, `MatPaperWidgets.appex`; MatGate: the app – with `PrivacyInfo.xcprivacy`, one build
   number, no `MATPHOTO_*` / `MATDO_*` / `MATPAPER_*` / `MATGATE_*` of the DEBUG hooks in the binary) – run it after a change of `project.yml` or of a DEBUG hook; `scripts/mac.sh testflight` = signed
   (automatic signing with the team key of App Store Connect, `-allowProvisioningUpdates`) and uploaded (`scripts/testflight.sh`). Over SSH the login
